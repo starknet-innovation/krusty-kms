@@ -22,7 +22,7 @@ Modes:
   examples    Check the maintained examples
   test        Run native workspace and NATS-feature tests
   guardrails  Run fast local maintainability fitness checks
-  audit       Check dependency advisories and the temporary chrono exception
+  audit       Check dependency advisories and the temporary audit exceptions
   memory      Inspect native + WASM mnemonic memory with a no-scrub control
   memory-native
               Inspect optimized native mnemonic memory
@@ -75,7 +75,33 @@ check_audit() {
     echo 'chrono is reachable in the workspace dependency graph. Remove the RUSTSEC-2026-0543 exception or disable the dependency.' >&2
     exit 1
   fi
+  # The RUSTSEC-2026-0620 exception (.cargo/audit.toml, deny.toml) only applies
+  # while the lockfile has a single curve25519-dalek 4.x (whose affected backend
+  # needs nightly) reached solely through nkeys -> ed25519-dalek.
+  local dalek_versions dalek_dependents ed25519_dependents
+  dalek_versions="$(grep '^curve25519-dalek v' <<< "$dependency_tree" | awk '{print $2}' | sort -u | paste -sd, - || true)"
+  if [[ ! "$dalek_versions" =~ ^v4\.[0-9.]+$ ]]; then
+    printf 'RUSTSEC-2026-0620 exception expects exactly one curve25519-dalek 4.x, found: %s\n' "${dalek_versions:-none}" >&2
+    echo 'Update or remove the exception in .cargo/audit.toml and deny.toml (see docs/supply-chain.md).' >&2
+    exit 1
+  fi
+  if ! dalek_dependents="$(dependents_of curve25519-dalek)" \
+    || ! ed25519_dependents="$(dependents_of ed25519-dalek)" \
+    || [[ "$dalek_dependents" != 'ed25519-dalek' || "$ed25519_dependents" != 'nkeys' ]]; then
+    echo 'curve25519-dalek is no longer reached only through nkeys -> ed25519-dalek.' >&2
+    echo 'Review RUSTSEC-2026-0620 and update or remove its exception in .cargo/audit.toml and deny.toml.' >&2
+    exit 1
+  fi
   run cargo audit --deny warnings
+}
+
+# Print the sorted, unique names of the crates that directly depend on $1. Fails,
+# with cargo's error on stderr, when $1 is absent or has more than one version.
+dependents_of() {
+  local tree
+  tree="$(cargo tree --locked --workspace --all-features --target all -e normal,build,dev \
+    --invert "$1" --depth 1 --prefix none --format '{p}')" || return 1
+  tail -n +2 <<< "$tree" | awk '{print $1}' | sort -u | paste -sd, -
 }
 
 check_guardrails() {
