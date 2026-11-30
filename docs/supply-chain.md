@@ -86,6 +86,24 @@ marks `chrono` unmaintained. Cargo records it in `Cargo.lock` as an optional
 and targets can reach `chrono` and treats all other audit warnings as errors.
 Remove the exception and its reachability check when `chrono` leaves `Cargo.lock`.
 
+Both `.cargo/audit.toml` and `deny.toml` also ignore
+[RUSTSEC-2026-0620](https://rustsec.org/advisories/RUSTSEC-2026-0620), an AVX-512
+backend bug in `curve25519-dalek` (1.1.0 through 5.0.0). The lockfile has
+`curve25519-dalek` 4.1.3, reached only through
+`krusty-kms-client/nats → async-nats → nkeys → ed25519-dalek 2`, which NATS uses
+for nkey authentication. In 4.x the affected backend is selected only on a nightly
+compiler and an AVX-512 IFMA/VL CPU; Krusty's builds and CI use stable and set no
+`curve25519_dalek_backend` cfg. Even when enabled, the advisory's worst case for
+`ed25519-dalek` is a valid signature being rejected. No Krusty crate uses
+`curve25519-dalek` or `ed25519-dalek` directly. A downstream application that
+enables `nats`, builds with nightly and runs on an AVX-512 IFMA CPU would select the
+affected backend; there the impact is limited to NATS nkey signatures being wrongly
+rejected. `bash tools/check.sh audit` fails unless the dependency graph has exactly one
+`curve25519-dalek` 4.x, its only dependent is `ed25519-dalek`, and the only
+dependent of `ed25519-dalek` is `nkeys` (5.0.0 selects the backend on stable, so
+the exception does not cover it). Remove the exception and that check when `nkeys`
+moves to `curve25519-dalek` 5.1 or later.
+
 ## `account_sdk` (Cartridge Controller, git-only)
 
 - Used only by `crates/controller`, which is **workspace-excluded** and
