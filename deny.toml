@@ -39,6 +39,9 @@ allow = [
     "MPL-2.0",
     "0BSD",
     "BSL-1.0",
+    # fn-dsa (Falcon-512 post-quantum account keys), a public-domain
+    # dedication like CC0.
+    "Unlicense",
 ]
 
 [bans]
@@ -68,8 +71,9 @@ skip = [
     { crate = "num-bigint@0.4", reason = "lambdaworks-math 0.13, starknet-types-core 0.2.4, starknet-rust-crypto 0.20.0; krusty uses num-bigint 0.5" },
     { crate = "sha3@0.10", reason = "lambdaworks-crypto 0.13, starknet-rust-core 0.20.0; krusty uses sha3 0.12" },
     { crate = "keccak@0.1", reason = "sha3 0.10" },
+    { crate = "blake2@0.10", reason = "starknet-types-core 0.2.4, starknet-rust-crypto 0.20.0; krusty uses blake2 0.11 (zeroize) for SLH-DSA-BLAKE2s" },
     { crate = "rand@0.8", reason = "lambdaworks 0.13, starknet-rust-signers 0.20.0, nkeys/nuid (async-nats); krusty uses rand 0.10" },
-    { crate = "rand_core@0.6", reason = "rand 0.8, rand_chacha 0.3, signatory 0.27; krusty uses rand_core 0.10" },
+    { crate = "rand_core@0.6", reason = "rand 0.8, rand_chacha 0.3, signatory 0.27, fn-dsa 0.4; krusty uses rand_core 0.10" },
     # krusty-kms-wasm / mental-poker-wasm deliberately add getrandom 0.2 with
     # the `js` feature so rand_core 0.6 consumers work in browsers
     # (see crates/crypto/Cargo.toml); ring 0.17 also needs it.

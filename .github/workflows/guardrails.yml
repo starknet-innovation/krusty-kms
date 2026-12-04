@@ -117,6 +117,9 @@ jobs:
       - name: WASM export freeze
         run: bash .github/scripts/check-wasm-exports.sh
 
+      - name: Vendored fn-dsa-sign matches crates.io
+        run: bash tools/verify-vendored-fn-dsa-sign.sh
+
       - name: Baselines are in sync
         run: |
           bash .github/scripts/regenerate-guardrail-baselines.sh

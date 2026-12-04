@@ -6,6 +6,17 @@ All notable changes to the published Rust crates are documented here.
 
 ### Added
 
+- Post-quantum account signers in `krusty-kms` (`pq_account`) for the Bramble
+  post-quantum account contract: `pq_public_key`, `sign_pq_hash` (and their
+  `_from_seed` forms) and `verify_pq_hash`, for scheme 1, SLH-DSA-128s with
+  BLAKE2s (non-standard, not FIPS 205 conformant), and scheme 2, Falcon-512
+  with the standard SHAKE-256 hash-to-point (`fn-dsa` 0.4.0, pinned, with a
+  small vendored patch to `fn-dsa-sign`; key generation and signing need the
+  new `pq-falcon` feature).
+  Keys come from the BIP-39 seed through SLIP-0021, per scheme and account
+  index, and share nothing with the Stark keys. Both signers are deterministic
+  and output the contract's felt layout. WASM: `pqPublicKey`, `signPqHash`
+  and `verifyPqHash`. Vectors in `crates/kms/tests/fixtures/pq_account_vectors.json`.
 - Secret-returning derivation in `krusty-kms`:
   `derive_secret_key_with_coin_type`, `derive_argent_legacy_secret_key`,
   `derive_stark_secret_key_from_eth_key`, `grind_secret_key`,

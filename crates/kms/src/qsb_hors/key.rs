@@ -14,10 +14,10 @@ use super::{
     QSB_SECRETS_PER_ROUND, QSB_SECRET_LEN,
 };
 use crate::mnemonic::mnemonic_to_seed;
-use crate::zeroizing_hmac::hmac;
+use crate::zeroizing_hmac::{hmac, slip21_child_key};
 use bitcoin_hashes::{ripemd160, Hash as _};
 use krusty_kms_common::Result;
-use sha2::{Digest, Sha256, Sha512};
+use sha2::{Digest, Sha256};
 use zeroize::{Zeroize, Zeroizing};
 
 const PROFILE: &[u8; 11] = b"QSB-HORS-v1";
@@ -93,13 +93,6 @@ impl QsbKey {
         }
         Ok(preimages)
     }
-}
-
-/// The key of the SLIP-0021 node at the single label `label`.
-pub(super) fn slip21_child_key(seed: &[u8], label: &[u8]) -> Result<Zeroizing<[u8; 32]>> {
-    let master = hmac::<Sha512, 64>(b"Symmetric key seed", &[seed])?;
-    let mut node = hmac::<Sha512, 64>(&master[..32], &[&[0x00], label])?;
-    Ok(take_output(&mut node[32..]))
 }
 
 /// Copy a secret-bearing buffer into a wiped-on-drop array, then wipe it.
