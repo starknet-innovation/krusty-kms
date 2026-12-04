@@ -118,6 +118,20 @@ pub(crate) fn pbkdf2_sha512(
     Ok(out)
 }
 
+/// The key of the SLIP-0021 node at the single label `label`.
+pub(crate) fn slip21_child_key(seed: &[u8], label: &[u8]) -> Result<Zeroizing<[u8; 32]>> {
+    slip21_key(seed, &[label])
+}
+
+/// The key of the SLIP-0021 node at the path `labels`, outermost first.
+pub(crate) fn slip21_key(seed: &[u8], labels: &[&[u8]]) -> Result<Zeroizing<[u8; 32]>> {
+    let mut node = hmac::<Sha512, 64>(b"Symmetric key seed", &[seed])?;
+    for label in labels {
+        node = hmac::<Sha512, 64>(&node[..32], &[&[0x00], label])?;
+    }
+    Ok(take_output(&mut node[32..]))
+}
+
 /// Copy a secret-bearing buffer into a wiped-on-drop array, then wipe it.
 fn take_output<const N: usize>(output: &mut [u8]) -> Zeroizing<[u8; N]> {
     let mut taken = Zeroizing::new([0u8; N]);

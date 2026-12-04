@@ -2,9 +2,10 @@
 //! `tests/fixtures/qsb_hors_v1_vectors.json`. `K` has no public path out of
 //! this module, so the vectors stated in terms of `K` are checked here.
 
-use super::key::{hash160, slip21_child_key, QsbKey};
+use super::key::{hash160, QsbKey};
 use super::*;
 use crate::mnemonic::mnemonic_to_seed;
+use crate::zeroizing_hmac::slip21_child_key;
 use serde::Deserialize;
 use zeroize::Zeroizing;
 
