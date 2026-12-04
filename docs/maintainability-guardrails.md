@@ -28,6 +28,27 @@ Executable fitness checks that keep this workspace reviewable. Policy lives in
 Workflow entrypoint: [`.github/workflows/guardrails.yml`](../.github/workflows/guardrails.yml).
 Push runs are limited to `main` (PR events cover branches) with a concurrency group.
 
+### Merge gate
+
+`.github/workflows/ci-gate.yml` publishes a single `CI gate` check on every pull
+request. It waits for every other workflow run and check run on the PR head commit and
+fails if any ends in a state other than success, neutral or skipped. The `main` ruleset
+requires this one check from GitHub Actions instead of individual jobs, because most
+workflows are path-filtered and a required job that never runs would block the PR
+forever.
+
+- Counted: the newest run of each workflow per event, including `push` runs on the PR
+  branch, the GitHub Actions jobs of those runs, and check runs from other apps except
+  review bots (the CodeRabbit app, the Copilot reviewer and GitHub-hosted `dynamic`
+  workflows). Manual (`workflow_dispatch`) and scheduled runs, and jobs of superseded
+  runs, are not counted.
+- Not counted: legacy commit statuses, and anything that first appears on the commit
+  after the gate has passed.
+- After re-running a failed job, re-run `CI gate` too.
+- The gate runs the PR's own copy of `ci-gate.yml`, so it catches honest failures, not
+  a PR that edits the gate. Changes under `.github/` therefore require code-owner
+  review, which is enabled on the `main` ruleset together with the `CI gate` check.
+
 ### npm trusted-publishing prerequisites
 
 The `npm` GitHub environment is a required security control, not optional release
