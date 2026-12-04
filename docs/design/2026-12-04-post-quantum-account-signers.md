@@ -109,7 +109,9 @@ the `Blake2s256` wrapper does not promise it.
 integers. `verifyPqHash` borrows the JS arrays and checks lengths in JS before
 copying. A wrong length, an over-long string or text that is not a felt
 returns `false`; a key or signature that is not an array of strings, an
-unknown scheme id or an invalid message hash throws.
+unknown scheme id or an invalid message hash throws. Both `signPqHash` and
+`verifyPqHash` also check the message hash's length in JS before copying it,
+so an over-long or non-string hash throws without being copied into WASM.
 
 ### File-size baseline
 
