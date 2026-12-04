@@ -1,0 +1,110 @@
+name: CI gate
+
+# Single required status check for `main`. Most workflows are path-filtered, so
+# requiring their jobs directly would block PRs that never trigger them. This
+# workflow always runs on pull requests, waits for every other workflow run and
+# check run on the PR head commit, and fails if any of them did not succeed.
+# The `main` ruleset requires the `CI gate` check from GitHub Actions.
+#
+# If a failed job is re-run and passes, re-run this workflow too.
+
+on:
+  pull_request:
+
+permissions:
+  actions: read
+  checks: read
+  contents: read
+
+concurrency:
+  group: ci-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: CI gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Wait for all other checks on the head commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          SELF_WORKFLOW: .github/workflows/ci-gate.yml
+          SELF_CHECK: CI gate
+          # Review bots are not CI and never gate a merge: the CodeRabbit app, the
+          # Copilot reviewer job, and GitHub-hosted bot workflows (event "dynamic").
+          IGNORED_APPS: '["coderabbitai"]'
+          IGNORED_ACTIONS_CHECKS: '["copilot-pull-request-reviewer"]'
+          POLL_SECONDS: "30"
+          # Consecutive all-complete polls required, so workflows that start late
+          # (event fan-out, queued runners) are not missed.
+          STABLE_POLLS: "3"
+          # Consecutive polls with an API error tolerated before giving up.
+          MAX_API_FAILURES: "5"
+        run: |
+          set -euo pipefail
+          ok='["success","neutral","skipped"]'
+          stable=0
+          api_failures=0
+
+          fetch() {
+            local kept runs suites checks
+            # Newest run per workflow and event; bot, manual and scheduled runs are not PR CI.
+            kept=$(gh api --paginate "repos/${REPO}/actions/runs?head_sha=${SHA}&per_page=100" \
+              --jq '.workflow_runs[]' | jq -s --arg self_wf "$SELF_WORKFLOW" \
+              '[.[] | select(.path != $self_wf and (.event | IN("dynamic","workflow_dispatch","schedule") | not))]
+               | group_by([.path, .event]) | map(max_by(.run_number))') || return 1
+            runs=$(jq 'map({kind: "workflow", name: "\(.name) (\(.event))", status, conclusion, url: .html_url})' <<<"$kept")
+            suites=$(jq 'map(.check_suite_id)' <<<"$kept")
+            # GitHub Actions check runs count only when their workflow run was kept above,
+            # so jobs of superseded, manual or scheduled runs on this commit are ignored.
+            checks=$(gh api --paginate "repos/${REPO}/commits/${SHA}/check-runs?filter=latest&per_page=100" \
+              --jq '.check_runs[]' | jq -s \
+              --arg self "$SELF_CHECK" --argjson apps "$IGNORED_APPS" \
+              --argjson names "$IGNORED_ACTIONS_CHECKS" --argjson suites "$suites" \
+              '[.[] | select((.app.slug as $a | $apps | index($a)) | not)
+                    | select(.app.slug != "github-actions"
+                             or ((.check_suite.id as $s | $suites | index($s)) != null
+                                 and ((.name == $self or (.name as $n | $names | index($n))) | not)))
+                    | {kind: "check", name, status, conclusion, url: .html_url}]') || return 1
+            jq -s 'add' <<<"${runs}${checks}"
+          }
+
+          sleep 20
+          while :; do
+            if ! all=$(fetch); then
+              api_failures=$((api_failures + 1))
+              echo "GitHub API call failed (${api_failures}/${MAX_API_FAILURES}); retrying."
+              if (( api_failures >= MAX_API_FAILURES )); then
+                echo "::error::GitHub API kept failing; re-run CI gate."
+                exit 1
+              fi
+              sleep "$POLL_SECONDS"
+              continue
+            fi
+            api_failures=0
+
+            failed=$(jq --argjson ok "$ok" '[.[] | select(.status == "completed" and ((.conclusion as $c | $ok | index($c)) | not))]' <<<"$all")
+            if [[ $(jq length <<<"$failed") -gt 0 ]]; then
+              echo "Required CI did not pass:"
+              jq -r '.[] | "  \(.kind) \(.name): \(.conclusion) \(.url)"' <<<"$failed"
+              exit 1
+            fi
+
+            pending=$(jq '[.[] | select(.status != "completed")]' <<<"$all")
+            if [[ $(jq length <<<"$pending") -eq 0 ]]; then
+              stable=$((stable + 1))
+              if (( stable >= STABLE_POLLS )); then
+                echo "All $(jq length <<<"$all") workflow runs and check runs passed."
+                jq -r '.[] | "  \(.kind) \(.name): \(.conclusion)"' <<<"$all"
+                exit 0
+              fi
+            else
+              stable=0
+              echo "Waiting on $(jq length <<<"$pending"):"
+              jq -r '.[] | "  \(.kind) \(.name): \(.status)"' <<<"$pending"
+            fi
+            sleep "$POLL_SECONDS"
+          done
