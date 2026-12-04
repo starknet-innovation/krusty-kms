@@ -32,8 +32,17 @@ fn scheme(value: JsValue) -> Result<PqScheme, JsValue> {
     PqScheme::from_id(id).map_err(|e| JsValue::from_str(&e.to_string()))
 }
 
-fn hash(value: &str) -> Result<Felt, JsValue> {
-    parse_felt(value).map_err(|e| JsValue::from_str(&format!("Invalid message hash: {e}")))
+/// The message hash as a felt. Its length is checked in JS before the string
+/// is copied into WASM, as for the key and signature elements.
+fn hash(value: &JsValue) -> Result<Felt, JsValue> {
+    let text = value
+        .dyn_ref::<JsString>()
+        .ok_or_else(|| JsValue::from_str("Invalid message hash: expected a string"))?;
+    if text.length() > MAX_FELT_TEXT {
+        return Err(JsValue::from_str("Invalid message hash: too long"));
+    }
+    parse_felt(&String::from(text))
+        .map_err(|e| JsValue::from_str(&format!("Invalid message hash: {e}")))
 }
 
 /// Exactly `expected` felts from a plain JS array of strings, or `Ok(None)`
@@ -98,14 +107,14 @@ pub fn sign_pq_hash(
     mnemonic: String,
     #[wasm_bindgen(unchecked_param_type = "number")] scheme_id: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] account_index: JsValue,
-    msg_hash: &str,
+    #[wasm_bindgen(unchecked_param_type = "string")] msg_hash: JsValue,
     passphrase: Option<String>,
 ) -> Result<Vec<String>, JsValue> {
     let mnemonic = Zeroizing::new(mnemonic);
     let passphrase = passphrase.map(Zeroizing::new);
     let scheme = scheme(scheme_id)?;
     let account_index = numeric_input::u32(account_index, "account index")?;
-    let hash = hash(msg_hash)?;
+    let hash = hash(&msg_hash)?;
     let signature = krusty_kms::sign_pq_hash(
         &mnemonic,
         passphrase.as_deref().map(String::as_str),
@@ -120,17 +129,17 @@ pub fn sign_pq_hash(
 /// Verifies felts from `signPqHash` as the account contract does. `false` for
 /// an invalid signature and for any malformed key or signature: a wrong
 /// length, an over-long string or text that is not a felt. Throws only for an
-/// unknown scheme id, a message hash that is not a felt, or a key or signature
-/// that is not an array of strings.
+/// unknown scheme id, a message hash that is not a felt string (or is
+/// over-long), or a key or signature that is not an array of strings.
 #[wasm_bindgen(js_name = "verifyPqHash")]
 pub fn verify_pq_hash(
     #[wasm_bindgen(unchecked_param_type = "number")] scheme_id: JsValue,
     #[wasm_bindgen(unchecked_param_type = "string[]")] public_key: JsValue,
-    msg_hash: &str,
+    #[wasm_bindgen(unchecked_param_type = "string")] msg_hash: JsValue,
     #[wasm_bindgen(unchecked_param_type = "string[]")] signature: JsValue,
 ) -> Result<bool, JsValue> {
     let scheme = scheme(scheme_id)?;
-    let hash = hash(msg_hash)?;
+    let hash = hash(&msg_hash)?;
     let (key_felts, signature_felts) = match scheme {
         PqScheme::SlhDsaBlake2s128s => (SLH_PUBLIC_KEY_FELTS, SLH_SIGNATURE_FELTS),
         PqScheme::Falcon512 => (FALCON_PUBLIC_KEY_FELTS, FALCON_SIGNATURE_FELTS),

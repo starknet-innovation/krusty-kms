@@ -239,13 +239,22 @@ fn test_pq_signers_match_the_kms_vectors() {
                 passphrase.clone(),
             )
             .unwrap();
-            let sig =
-                pq_account::sign_pq_hash(mnemonic.into(), scheme.into(), index, hash, passphrase)
-                    .unwrap();
+            let sig = pq_account::sign_pq_hash(
+                mnemonic.into(),
+                scheme.into(),
+                index,
+                hash.into(),
+                passphrase,
+            )
+            .unwrap();
             assert_eq!(key, felt_strings(&vector["public_key"]));
             assert_eq!(sig, felt_strings(&vector["signature"]));
-            let verified =
-                pq_account::verify_pq_hash(scheme.into(), js_strings(&key), hash, js_strings(&sig));
+            let verified = pq_account::verify_pq_hash(
+                scheme.into(),
+                js_strings(&key),
+                hash.into(),
+                js_strings(&sig),
+            );
             assert!(verified.unwrap());
         }
     }
@@ -267,7 +276,7 @@ fn test_pq_verify_refuses_malformed_inputs_as_false() {
     let key = vec!["0x1".to_string(); 2];
     let long = vec!["0x1".to_string(); 492];
     let verify = |key: &[String], sig: &[String]| {
-        pq_account::verify_pq_hash(1.into(), js_strings(key), "0x1", js_strings(sig))
+        pq_account::verify_pq_hash(1.into(), js_strings(key), "0x1".into(), js_strings(sig))
     };
     assert!(!verify(&key, &long).unwrap());
     assert!(!verify(&key[..1], &long[..491]).unwrap());
@@ -276,6 +285,21 @@ fn test_pq_verify_refuses_malformed_inputs_as_false() {
     assert!(!verify(&key, &wide).unwrap());
     wide[0] = "zz".to_string();
     assert!(!verify(&key, &wide).unwrap());
-    let not_array = pq_account::verify_pq_hash(1.into(), "0x1".into(), "0x1", js_strings(&key));
+    let not_array =
+        pq_account::verify_pq_hash(1.into(), "0x1".into(), "0x1".into(), js_strings(&key));
     assert!(not_array.is_err());
+}
+
+#[wasm_bindgen_test]
+fn test_pq_refuses_an_over_long_or_non_string_message_hash() {
+    let mnemonic = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+    let long = JsValue::from(format!("0x{}", "0".repeat(1_000_000)));
+    let sign = pq_account::sign_pq_hash(mnemonic.into(), 1.into(), 0.into(), long.clone(), None);
+    assert!(js_error_message(sign.unwrap_err()).contains("too long"));
+    let key = vec!["0x1".to_string(); 2];
+    let sig = vec!["0x1".to_string(); 491];
+    let verify = pq_account::verify_pq_hash(1.into(), js_strings(&key), long, js_strings(&sig));
+    assert!(js_error_message(verify.unwrap_err()).contains("too long"));
+    let number = pq_account::verify_pq_hash(1.into(), js_strings(&key), 1.into(), js_strings(&sig));
+    assert!(js_error_message(number.unwrap_err()).contains("expected a string"));
 }
