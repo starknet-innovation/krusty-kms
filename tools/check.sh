@@ -47,6 +47,7 @@ check_lint_with() {
   local lint_args=("$@")
   run cargo clippy --workspace --all-targets --locked -- -D warnings "${lint_args[@]}"
   run cargo clippy -p krusty-kms-client --all-targets --features nats --locked -- -D warnings "${lint_args[@]}"
+  run cargo clippy -p krusty-kms --all-targets --features pq-falcon --locked -- -D warnings "${lint_args[@]}"
 }
 
 check_lint() {
@@ -65,6 +66,7 @@ check_examples() {
 check_tests() {
   run cargo test --workspace --locked --exclude krusty-kms-wasm
   run cargo test -p krusty-kms-client --locked --features nats
+  run cargo test -p krusty-kms --locked --features pq-falcon
 }
 
 check_audit() {

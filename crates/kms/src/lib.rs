@@ -16,6 +16,7 @@ pub mod multisig;
 pub mod nostr_application_data;
 mod nostr_nip44;
 pub mod nostr_signing;
+pub mod pq_account;
 pub mod pqb;
 pub mod qsb_hors;
 mod scrypt_wiping;
@@ -68,6 +69,10 @@ pub use nostr_application_data::{
 };
 pub use nostr_signing::{
     nostr_public_key, sign_nostr_event_id, sign_nostr_message, NostrEventSignature, NostrSignature,
+};
+pub use pq_account::{
+    pq_public_key, pq_public_key_from_seed, sign_pq_hash, sign_pq_hash_from_seed, verify_pq_hash,
+    PqScheme,
 };
 pub use qsb_hors::{
     derive_qsb_commitments, qsb_reveal_digest, reveal_qsb_preimages, QsbCommitment, QsbCommitments,

@@ -34,6 +34,7 @@ jobs:
       # command CI proves on every commit rather than a variant of it.
       - run: cargo test --workspace --locked --exclude krusty-kms-wasm
       - run: cargo test -p krusty-kms-client --locked --features nats
+      - run: cargo test -p krusty-kms --locked --features pq-falcon
       - run: cargo install cargo-audit --version 0.22.1 --locked
       - run: bash tools/check.sh audit
       - run: cargo install cargo-deny --version 0.19.8 --locked
