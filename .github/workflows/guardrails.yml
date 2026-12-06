@@ -16,6 +16,8 @@ on:
       - ".github/guardrails/**"
       - ".github/scripts/**"
       - "tools/check.sh"
+      - "tools/verify-vendored-fn-dsa-sign.sh"
+      - "vendor/**"
       - ".github/workflows/**"
   pull_request:
     paths:
@@ -31,6 +33,8 @@ on:
       - ".github/guardrails/**"
       - ".github/scripts/**"
       - "tools/check.sh"
+      - "tools/verify-vendored-fn-dsa-sign.sh"
+      - "vendor/**"
       - ".github/workflows/**"
   schedule:
     # Mondays 06:30 UTC — advisory/yanked-crate sweep of the main lockfile.
@@ -116,6 +120,9 @@ jobs:
 
       - name: WASM export freeze
         run: bash .github/scripts/check-wasm-exports.sh
+
+      - name: Vendored fn-dsa-sign matches crates.io
+        run: bash tools/verify-vendored-fn-dsa-sign.sh
 
       - name: Baselines are in sync
         run: |

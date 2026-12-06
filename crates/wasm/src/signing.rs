@@ -3,9 +3,12 @@
 //! Provides JavaScript-accessible APIs for:
 //! - Stark ECDSA signing (Category A)
 //! - Nostr BIP-340 Schnorr signing (Category F)
+//! - Post-quantum account signing ([`pq_account`])
 //!
 //! Private keys are taken as owned strings and wiped when the call returns,
 //! and so are the parsed keys (see [`crate`] for what this does not cover).
+
+pub mod pq_account;
 
 use crate::secret_input::{decode_secret_hex, parse_secret_felt, SecretHexError};
 use crate::types::{WasmNostrSignature, WasmStarkSignature};

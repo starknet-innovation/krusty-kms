@@ -16,7 +16,7 @@ members = [
     "crates/experimental/gaming-experimental/qb-game",
     "crates/ffi",
 ]
-exclude = ["crates/controller"]
+exclude = ["crates/controller", "vendor/fn-dsa-sign"]
 default-members = [
     "crates/common",
     "crates/wallet-api",
@@ -27,6 +27,11 @@ default-members = [
     "crates/client",
     "crates/sdk",
 ]
+
+# fn-dsa-sign 0.4.0 with Krusty's original-Falcon signing patch; see
+# vendor/fn-dsa-sign/PATCH.md. Used only behind krusty-kms's `pq-falcon`.
+[patch.crates-io]
+fn-dsa-sign = { path = "vendor/fn-dsa-sign" }
 
 [workspace.package]
 version = "4.0.0"
