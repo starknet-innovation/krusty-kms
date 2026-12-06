@@ -11,6 +11,7 @@ on:
       - "crates/wasm/**"
       - "Cargo.toml"
       - "Cargo.lock"
+      - "vendor/**"
       - ".github/scripts/publish-npm.sh"
       - ".github/workflows/publish-npm.yml"
   workflow_dispatch:

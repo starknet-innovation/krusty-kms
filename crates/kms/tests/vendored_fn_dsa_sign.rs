@@ -14,10 +14,14 @@ fn vendor_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/fn-dsa-sign")
 }
 
-/// Every file below `dir` as a `/`-separated relative path, except `PATCH.md`.
+/// Every file below `dir` as a `/`-separated relative path, except `PATCH.md`
+/// and the crate's own `target/` (left by running its tests in place).
 fn files(dir: &Path, base: &Path, out: &mut Vec<String>) {
     for entry in fs::read_dir(dir).expect("read vendored directory") {
         let path = entry.expect("directory entry").path();
+        if path == base.join("target") {
+            continue;
+        }
         if path.is_dir() {
             files(&path, base, out);
             continue;
