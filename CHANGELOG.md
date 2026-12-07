@@ -54,8 +54,7 @@ All notable changes to the published Rust crates are documented here.
 
 - `compute_typed_data_message_hash` and the WASM `computeTypedDataMessageHash`
   reject typed data in which a type declares the same field or variant name
-  twice. Such a document was previously hashed, with one value encoded once
-  per declaration and another message field left out of the hash.
+  twice.
 
 ## [4.0.0] - 2026-11-24
 

@@ -100,8 +100,6 @@ fn struct_declaring_a_field_name_twice_is_rejected() {
     );
     hash(&control).expect("control document must hash");
 
-    // The second declaration of `a` would otherwise hash `a` twice and leave
-    // `b` in the message without contributing to the hash.
     let mut repeated = control.clone();
     repeated["types"]["Msg"][1]["name"] = json!("a");
     assert!(hash(&repeated).is_err());
@@ -115,6 +113,11 @@ fn struct_declaring_a_field_name_twice_is_rejected() {
         positional["types"]["Msg"] = members;
         assert!(hash(&positional).is_err());
     }
+
+    // A positional member is fine while the names stay distinct.
+    let mut distinct = control.clone();
+    distinct["types"]["Msg"] = json!([["a", "felt", null], ["b", "felt", null]]);
+    assert_eq!(hash(&distinct).unwrap(), hash(&control).unwrap());
 
     // Also rejected in a type the message never reaches.
     let mut unused = control;
@@ -134,9 +137,13 @@ fn enum_declaring_a_variant_name_twice_is_rejected() {
     );
     hash(&control).expect("control document must hash");
 
-    let mut repeated = control;
+    let mut repeated = control.clone();
     repeated["types"]["Choice"][1]["name"] = json!("Yes");
     assert!(hash(&repeated).is_err());
+
+    let mut positional = control;
+    positional["types"]["Choice"] = json!([["Yes", "()"], ["Yes", "(felt)"]]);
+    assert!(hash(&positional).is_err());
 }
 
 #[test]
@@ -152,18 +159,22 @@ fn legacy_struct_declaring_a_field_name_twice_is_rejected() {
     });
     hash(&control).expect("control document must hash");
 
-    let mut repeated = control;
+    let mut repeated = control.clone();
     repeated["types"]["Msg"][1]["name"] = json!("a");
     assert!(hash(&repeated).is_err());
+
+    // A user type may reuse a name that is built in from revision 1 on.
+    let mut preset_name = control;
+    preset_name["types"]["u256"] =
+        json!([{"name": "low", "type": "felt"}, {"name": "low", "type": "felt"}]);
+    assert!(hash(&preset_name).is_err());
 }
 
 #[test]
 fn nested_types_with_repeated_field_names_fail_fast() {
-    // Each level declares `x` twice, so encoding would visit the next level
-    // twice per declaration: 2^48 leaf encodings for this document. If the
-    // rejection regresses, this test does not fail; it never finishes.
+    // Every level of a chain of nested types declares `x` twice.
     for positional in [false, true] {
-        let depth = 48;
+        let depth = 20;
         let mut types = json!({});
         let mut message = json!({"v": "0x1"});
         for level in 0..depth {

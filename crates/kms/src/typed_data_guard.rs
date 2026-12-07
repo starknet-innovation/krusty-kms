@@ -1,4 +1,4 @@
-//! Structural checks on typed-data JSON that run before it is decoded.
+//! Structural checks on typed-data documents, before and after decoding.
 
 use super::super::RejectDuplicateKeys;
 use serde::de::DeserializeSeed;
