@@ -104,7 +104,7 @@ fn struct_declaring_a_field_name_twice_is_rejected() {
     repeated["types"]["Msg"][1]["name"] = json!("a");
     assert!(hash(&repeated).is_err());
 
-    // The decoder also reads a member written as a positional array.
+    // A member written as a positional array is rejected in any case.
     for members in [
         json!([["a", "felt", null], ["a", "felt", null]]),
         json!([{"name": "a", "type": "felt"}, ["a", "felt", null]]),
@@ -113,11 +113,6 @@ fn struct_declaring_a_field_name_twice_is_rejected() {
         positional["types"]["Msg"] = members;
         assert!(hash(&positional).is_err());
     }
-
-    // A positional member is fine while the names stay distinct.
-    let mut distinct = control.clone();
-    distinct["types"]["Msg"] = json!([["a", "felt", null], ["b", "felt", null]]);
-    assert_eq!(hash(&distinct).unwrap(), hash(&control).unwrap());
 
     // Also rejected in a type the message never reaches.
     let mut unused = control;
@@ -141,9 +136,7 @@ fn enum_declaring_a_variant_name_twice_is_rejected() {
     repeated["types"]["Choice"][1]["name"] = json!("Yes");
     assert!(hash(&repeated).is_err());
 
-    let mut positional = control.clone();
-    positional["types"]["Choice"] = json!([["Yes", "()", null], ["No", "(felt)", null]]);
-    assert_eq!(hash(&positional).unwrap(), hash(&control).unwrap());
+    let mut positional = control;
     positional["types"]["Choice"] = json!([["Yes", "()", null], ["Yes", "(felt)", null]]);
     assert!(hash(&positional).is_err());
 }

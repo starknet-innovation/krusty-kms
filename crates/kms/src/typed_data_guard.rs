@@ -1,20 +1,38 @@
 //! Structural checks on typed-data documents, before and after decoding.
 
-use super::super::RejectDuplicateKeys;
+use super::super::{CanonicalTypedDataEnvelope, RejectDuplicateKeys};
 use serde::de::DeserializeSeed;
 use serde_json::Value;
 use starknet_rust_core::types::typed_data::{TypeDefinition, Types};
 use std::collections::HashSet;
 
-pub(super) fn reject_duplicate_json_keys(json: &str) -> serde_json::Result<()> {
+fn reject_duplicate_json_keys(json: &str) -> serde_json::Result<()> {
     let mut deserializer = serde_json::Deserializer::from_str(json);
     RejectDuplicateKeys.deserialize(&mut deserializer)?;
     deserializer.end()
 }
 
-/// The names under which the document declares its types.
-pub(super) fn declared_type_names(types: &Value) -> Option<Vec<String>> {
-    Some(types.as_object()?.keys().cloned().collect())
+/// Parse the document, accepting only its canonical JSON shape, and list the
+/// names under which it declares its types.
+///
+/// The envelope, the domain and each declared member are structs to the
+/// decoders, which would also read them from a JSON array of their fields in
+/// declaration order. Only the object form is canonical, and it is the form
+/// a signing UI displays, so anything else is rejected here.
+pub(super) fn decode_envelope(json: &str) -> Option<(CanonicalTypedDataEnvelope, Vec<String>)> {
+    reject_duplicate_json_keys(json).ok()?;
+    let document: Value = serde_json::from_str(json).ok()?;
+    let types = document.get("types")?.as_object()?;
+    let type_names = types.keys().cloned().collect();
+    let members_are_objects = types.values().all(|members| {
+        members
+            .as_array()
+            .is_some_and(|members| members.iter().all(Value::is_object))
+    });
+    if !(document.is_object() && document.get("domain")?.is_object() && members_are_objects) {
+        return None;
+    }
+    Some((serde_json::from_value(document).ok()?, type_names))
 }
 
 /// Whether every declared type names each of its members once.
