@@ -17,9 +17,17 @@ duplicate-JSON-key helper that moved out of `typed_data_compat.rs`.
 that move, and `.github/guardrails/file-size-baseline.json` records the new
 size. No baseline grows.
 
-## Lockfile
+## `serde_json`
 
-`Cargo.lock` moves `serde_json` from 1.0.154 to 1.0.157, the first release
-that clears RUSTSEC-2026-0649 and RUSTSEC-2026-0650. The workspace requirement
-(`1.0.138`) is unchanged. The lockfiles under `tools/memory-inspection/` are
-not audited by CI and are left as they are.
+The workspace requirement for `serde_json` moves from `1.0.138` to `1.0.157`,
+the first release that clears RUSTSEC-2026-0649 and RUSTSEC-2026-0650, and
+the lockfiles move from 1.0.154 to 1.0.157 with it: the root `Cargo.lock` and
+the two probe lockfiles under `tools/memory-inspection/`.
+
+Raising the requirement, not only the lockfile, matters for Rust applications
+that depend on the published crates. They resolve `serde_json` from their own
+lockfile, so the old requirement let them stay on an earlier release. The
+crates parse JSON from outside the process (typed data, keystores, RPC
+responses), so they now require the fixed release. 1.0.157 is a compatible
+update for any `serde_json` 1.x user and its minimum Rust version (1.71) is
+below the workspace's.

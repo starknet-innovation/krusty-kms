@@ -60,6 +60,8 @@ All notable changes to the published Rust crates are documented here.
 - `compute_typed_data_message_hash` and the WASM `computeTypedDataMessageHash`
   reject typed data whose envelope, domain or declared type members are
   written as JSON arrays of their fields instead of JSON objects.
+- The crates require `serde_json` 1.0.157 or later, the first release that
+  clears RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
 
 ## [4.0.0] - 2026-11-24
 
