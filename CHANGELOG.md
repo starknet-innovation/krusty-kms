@@ -49,12 +49,17 @@ All notable changes to the published Rust crates are documented here.
   the number of low zero bits. Behavior is unchanged.
 - Account discovery in `krusty-kms` holds each derived private key in a
   `SecretFelt` while it builds candidates.
+- Typed-data hashing computes each SNIP-12 type hash once per document
+  instead of once per value of the type. Message hashes are unchanged.
 
 ### Security
 
 - `compute_typed_data_message_hash` and the WASM `computeTypedDataMessageHash`
   reject typed data in which a type declares the same field or variant name
   twice.
+- `compute_typed_data_message_hash` and the WASM `computeTypedDataMessageHash`
+  reject typed data whose envelope, domain or declared type members are
+  written as JSON arrays of their fields instead of JSON objects.
 - The crates require `serde_json` 1.0.157 or later, the first release that
   clears RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
 
