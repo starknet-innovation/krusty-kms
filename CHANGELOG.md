@@ -4,6 +4,8 @@ All notable changes to the published Rust crates are documented here.
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-07
+
 ### Added
 
 - Post-quantum account signers in `krusty-kms` (`pq_account`) for the Bramble
