@@ -183,6 +183,60 @@ fn batch_with_unknown_or_null_id_is_refused() {
 }
 
 #[test]
+fn batch_missing_a_response_is_refused() {
+    // Compacting the answers would hand request 1 the answer to request 2.
+    for body in [
+        &br#"[{"jsonrpc":"2.0","id":0,"result":"0xa"},{"jsonrpc":"2.0","id":2,"result":"0xc"}]"#[..],
+        &br#"[{"jsonrpc":"2.0","id":2,"result":"0xc"},{"jsonrpc":"2.0","id":1,"result":"0xb"}]"#[..],
+        &b"[]"[..],
+    ] {
+        let error = order_batch(parse_batch(body).unwrap(), 3).unwrap_err();
+        assert!(
+            matches!(error, BoundedHttpTransportError::Json(_)),
+            "{error:?}"
+        );
+        assert!(error.to_string().contains("no entry for request id"));
+    }
+}
+
+#[test]
+fn batch_answering_one_request_twice_is_refused() {
+    let success = r#"{"jsonrpc":"2.0","id":1,"result":"0xb"}"#;
+    let failure = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"busy"}}"#;
+    let first = r#"{"jsonrpc":"2.0","id":0,"result":"0xa"}"#;
+    for repeat in [success, failure] {
+        // Also when every request is answered, so the count alone looks right.
+        for body in [
+            format!("[{first},{success},{repeat}]"),
+            format!("[{success},{repeat}]"),
+        ] {
+            let parsed = parse_batch(body.as_bytes()).unwrap();
+            assert!(
+                matches!(
+                    order_batch(parsed, 2),
+                    Err(BoundedHttpTransportError::UnexpectedResponseId(1))
+                ),
+                "{body}"
+            );
+        }
+    }
+}
+
+#[test]
+fn complete_batch_is_ordered_by_request_id() {
+    let body = br#"[{"jsonrpc":"2.0","id":2,"result":"0xc"},{"jsonrpc":"2.0","id":0,"result":"0xa"},{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"busy"}}]"#;
+    let ordered = order_batch(parse_batch(body).unwrap(), 3).unwrap();
+    let ids: Vec<_> = ordered
+        .iter()
+        .map(|response| match response {
+            JsonRpcResponse::Success { id, .. } | JsonRpcResponse::Error { id, .. } => *id,
+        })
+        .collect();
+    assert_eq!(ids, vec![Some(0), Some(1), Some(2)]);
+    assert!(order_batch(Vec::new(), 0).unwrap().is_empty());
+}
+
+#[test]
 fn whole_batch_rejection_surfaces_the_rpc_error() {
     let error =
         parse_batch(br#"{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"bad"}}"#)

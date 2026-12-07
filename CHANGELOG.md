@@ -50,6 +50,14 @@ All notable changes to the published Rust crates are documented here.
 - Account discovery in `krusty-kms` holds each derived private key in a
   `SecretFelt` while it builds candidates.
 
+### Fixed
+
+- `BoundedHttpTransport` refuses a JSON-RPC batch response that does not
+  answer every request exactly once. A batch with a missing entry returns
+  `BoundedHttpTransportError::Json`, and one that repeats an id returns
+  `UnexpectedResponseId`. Before, the remaining responses were returned in
+  order and `Provider::batch_requests` paired them with the wrong requests.
+
 ## [4.0.0] - 2026-11-24
 
 Key and address derivation is unchanged from 3.x. Read the

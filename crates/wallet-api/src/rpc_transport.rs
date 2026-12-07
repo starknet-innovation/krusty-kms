@@ -32,8 +32,9 @@ pub type StarknetRpcClient = JsonRpcClient<BoundedHttpTransport>;
 /// [`max_response_bytes`](Self::max_response_bytes).
 ///
 /// Requests and response parsing match `starknet-rust-providers`'
-/// `HttpTransport`; the only difference is the body cap. Request and response
-/// bodies are not logged.
+/// `HttpTransport`, with two differences: the body cap, and a batch response
+/// is refused unless it answers every request exactly once. Request and
+/// response bodies are not logged.
 #[derive(Debug, Clone)]
 pub struct BoundedHttpTransport {
     client: reqwest::Client,
@@ -49,7 +50,8 @@ pub enum BoundedHttpTransportError {
     /// [`crate::provider_error_message`] to describe it safely.
     #[error(transparent)]
     Reqwest(reqwest::Error),
-    /// JSON serialization or deserialization failure.
+    /// JSON serialization or deserialization failure, including a batch
+    /// response that has no entry for one of the requests.
     #[error(transparent)]
     Json(serde_json::Error),
     /// The response body exceeded the transport's byte cap.
@@ -58,7 +60,8 @@ pub enum BoundedHttpTransportError {
         /// The cap that was exceeded, in bytes.
         limit: usize,
     },
-    /// A batch response carried an id that matches no request.
+    /// A batch response carried an id that matches no request, or one that
+    /// another response in the batch already used.
     #[error("unexpected response ID: {0}")]
     UnexpectedResponseId(u64),
     /// A batch response carried a null or non-numeric id.
@@ -186,6 +189,10 @@ fn parse_batch(body: &[u8]) -> TransportResult<Vec<JsonRpcResponse<serde_json::V
 }
 
 /// Order batch responses by request id; servers need not keep order.
+///
+/// The caller pairs the result with its requests by position, so the result
+/// holds exactly one response per request. A batch that answers a request
+/// twice or not at all is refused.
 fn order_batch(
     parsed: Vec<JsonRpcResponse<serde_json::Value>>,
     request_count: usize,
@@ -200,9 +207,21 @@ fn order_batch(
             .ok()
             .and_then(|index| responses.get_mut(index))
             .ok_or(BoundedHttpTransportError::UnexpectedResponseId(id))?;
-        *slot = Some(item);
+        if slot.replace(item).is_some() {
+            return Err(BoundedHttpTransportError::UnexpectedResponseId(id));
+        }
     }
-    Ok(responses.into_iter().flatten().collect())
+    responses
+        .into_iter()
+        .enumerate()
+        .map(|(id, response)| response.ok_or_else(|| missing_batch_response(id)))
+        .collect()
+}
+
+fn missing_batch_response(id: usize) -> BoundedHttpTransportError {
+    BoundedHttpTransportError::Json(serde::de::Error::custom(format_args!(
+        "batch response has no entry for request id {id}"
+    )))
 }
 
 #[async_trait]
