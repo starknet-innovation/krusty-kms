@@ -4,6 +4,8 @@ All notable changes to the published Rust crates are documented here.
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-07
+
 ### Added
 
 - Post-quantum account signers in `krusty-kms` (`pq_account`) for the Bramble
@@ -60,8 +62,9 @@ All notable changes to the published Rust crates are documented here.
 - `compute_typed_data_message_hash` and the WASM `computeTypedDataMessageHash`
   reject typed data whose envelope, domain or declared type members are
   written as JSON arrays of their fields instead of JSON objects.
-- The crates require `serde_json` 1.0.157 or later, the first release that
-  clears RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
+- The crates require `serde_json` 1.0.157 or later, addressing
+  [RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649.html)
+  and [RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650.html).
 
 ### Fixed
 
