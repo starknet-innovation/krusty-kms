@@ -50,6 +50,13 @@ All notable changes to the published Rust crates are documented here.
 - Account discovery in `krusty-kms` holds each derived private key in a
   `SecretFelt` while it builds candidates.
 
+### Security
+
+- `compute_typed_data_message_hash` and the WASM `computeTypedDataMessageHash`
+  reject typed data in which a type declares the same field or variant name
+  twice. Such a document was previously hashed, with one value encoded once
+  per declaration and another message field left out of the hash.
+
 ## [4.0.0] - 2026-11-24
 
 Key and address derivation is unchanged from 3.x. Read the

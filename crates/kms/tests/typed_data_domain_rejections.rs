@@ -79,3 +79,95 @@ fn legacy_domain_referenced_by_a_message_type_is_rejected() {
         );
     }
 }
+
+fn v1_document(types: Value, message: Value) -> Value {
+    let mut types = types;
+    types["StarknetDomain"] = v1_domain_type();
+    json!({
+        "types": types,
+        "primaryType": "Msg",
+        "domain": {"name": "Example", "version": "1", "chainId": "SN_MAIN", "revision": "1"},
+        "message": message
+    })
+}
+
+#[test]
+fn struct_declaring_a_field_name_twice_is_rejected() {
+    let control = v1_document(
+        json!({"Msg": [{"name": "a", "type": "felt"}, {"name": "b", "type": "felt"}]}),
+        json!({"a": "0x1", "b": "0x2"}),
+    );
+    hash(&control).expect("control document must hash");
+
+    // The second declaration of `a` would otherwise hash `a` twice and leave
+    // `b` in the message without contributing to the hash.
+    let mut repeated = control.clone();
+    repeated["types"]["Msg"][1]["name"] = json!("a");
+    assert!(hash(&repeated).is_err());
+
+    // Also rejected in a type the message never reaches.
+    let mut unused = control;
+    unused["types"]["Unused"] =
+        json!([{"name": "a", "type": "felt"}, {"name": "a", "type": "u128"}]);
+    assert!(hash(&unused).is_err());
+}
+
+#[test]
+fn enum_declaring_a_variant_name_twice_is_rejected() {
+    let control = v1_document(
+        json!({
+            "Msg": [{"name": "choice", "type": "enum", "contains": "Choice"}],
+            "Choice": [{"name": "Yes", "type": "()"}, {"name": "No", "type": "(felt)"}]
+        }),
+        json!({"choice": {"Yes": []}}),
+    );
+    hash(&control).expect("control document must hash");
+
+    let mut repeated = control;
+    repeated["types"]["Choice"][1]["name"] = json!("Yes");
+    assert!(hash(&repeated).is_err());
+}
+
+#[test]
+fn legacy_struct_declaring_a_field_name_twice_is_rejected() {
+    let control = json!({
+        "types": {
+            "StarkNetDomain": v0_domain_type(false),
+            "Msg": [{"name": "a", "type": "felt"}, {"name": "b", "type": "felt"}]
+        },
+        "primaryType": "Msg",
+        "domain": {"name": "Example", "version": "1", "chainId": "SN_MAIN"},
+        "message": {"a": "0x1", "b": "0x2"}
+    });
+    hash(&control).expect("control document must hash");
+
+    let mut repeated = control;
+    repeated["types"]["Msg"][1]["name"] = json!("a");
+    assert!(hash(&repeated).is_err());
+}
+
+#[test]
+fn nested_types_with_repeated_field_names_fail_fast() {
+    // Each level declares `x` twice, so encoding would visit the next level
+    // twice per declaration: 2^48 leaf encodings for this document.
+    let depth = 48;
+    let mut types = json!({});
+    let mut message = json!({"v": "0x1"});
+    for level in 0..depth {
+        let next = if level + 1 == depth {
+            "Leaf".to_owned()
+        } else {
+            format!("T{}", level + 1)
+        };
+        let name = if level == 0 {
+            "Msg".to_owned()
+        } else {
+            format!("T{level}")
+        };
+        types[name] = json!([{"name": "x", "type": next}, {"name": "x", "type": next}]);
+        message = json!({"x": message, "decoy": "0x0"});
+    }
+    types["Leaf"] = json!([{"name": "v", "type": "felt"}]);
+
+    assert!(hash(&v1_document(types, message)).is_err());
+}
