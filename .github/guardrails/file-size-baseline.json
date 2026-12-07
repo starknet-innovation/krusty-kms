@@ -150,7 +150,7 @@
     },
     {
       "path": "crates/kms/src/typed_data_compat.rs",
-      "lines": 382
+      "lines": 383
     },
     {
       "path": "crates/kms/tests/tx_hash_parity.rs",

@@ -18,6 +18,7 @@ use starknet_types_core::felt::Felt;
 mod cache;
 #[path = "typed_data_guard.rs"]
 mod guard;
+// Not the reference encoder: ask this wrapper for type hashes, which it keeps.
 use cache::CachingEncoder as Encoder;
 
 pub(super) fn compute_typed_data_message_hash_impl(

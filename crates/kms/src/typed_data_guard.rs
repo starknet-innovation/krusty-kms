@@ -17,8 +17,8 @@ fn reject_duplicate_json_keys(json: &str) -> serde_json::Result<()> {
 ///
 /// The envelope, the domain and each declared member are structs to the
 /// decoders, which would also read them from a JSON array of their fields in
-/// declaration order. Only the object form is canonical, and it is the form
-/// a signing UI displays, so anything else is rejected here.
+/// declaration order. Only the object form is canonical, so anything else is
+/// rejected here. A root that is not an object has no `types` entry.
 pub(super) fn decode_envelope(json: &str) -> Option<(CanonicalTypedDataEnvelope, Vec<String>)> {
     reject_duplicate_json_keys(json).ok()?;
     let document: Value = serde_json::from_str(json).ok()?;
@@ -29,7 +29,7 @@ pub(super) fn decode_envelope(json: &str) -> Option<(CanonicalTypedDataEnvelope,
             .as_array()
             .is_some_and(|members| members.iter().all(Value::is_object))
     });
-    if !(document.is_object() && document.get("domain")?.is_object() && members_are_objects) {
+    if !(document.get("domain")?.is_object() && members_are_objects) {
         return None;
     }
     Some((serde_json::from_value(document).ok()?, type_names))
