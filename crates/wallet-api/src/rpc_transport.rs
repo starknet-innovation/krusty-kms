@@ -32,8 +32,8 @@ pub type StarknetRpcClient = JsonRpcClient<BoundedHttpTransport>;
 /// [`max_response_bytes`](Self::max_response_bytes).
 ///
 /// Requests and response parsing match `starknet-rust-providers`'
-/// `HttpTransport`, with two differences: the body cap, and a batch response
-/// is refused unless it answers every request exactly once. Request and
+/// `HttpTransport`. It differs in the body cap and in refusing a batch
+/// response that does not answer every request exactly once. Request and
 /// response bodies are not logged.
 #[derive(Debug, Clone)]
 pub struct BoundedHttpTransport {

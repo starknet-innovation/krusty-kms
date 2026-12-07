@@ -199,6 +199,32 @@ fn batch_missing_a_response_is_refused() {
     }
 }
 
+#[tokio::test]
+async fn provider_batch_with_a_missing_response_is_a_decode_error() {
+    let body =
+        br#"[{"jsonrpc":"2.0","id":0,"result":"0xa"},{"jsonrpc":"2.0","id":2,"result":"0xc"}]"#
+            .to_vec();
+    let url = serve(body, false, 1).await;
+    let requests: Vec<_> = [1u8, 2, 3]
+        .into_iter()
+        .map(|address| {
+            ProviderRequestData::GetNonce(starknet_rust_core::types::requests::GetNonceRequest {
+                block_id: BlockId::Tag(BlockTag::Latest),
+                contract_address: starknet_rust_core::types::Felt::from(address),
+            })
+        })
+        .collect();
+
+    let error = client(url, 4096)
+        .batch_requests(requests)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        provider_error_message(&error),
+        "provider transport error: decode"
+    );
+}
+
 #[test]
 fn batch_answering_one_request_twice_is_refused() {
     let success = r#"{"jsonrpc":"2.0","id":1,"result":"0xb"}"#;
