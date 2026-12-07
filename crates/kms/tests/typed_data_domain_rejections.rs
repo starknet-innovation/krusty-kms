@@ -141,8 +141,10 @@ fn enum_declaring_a_variant_name_twice_is_rejected() {
     repeated["types"]["Choice"][1]["name"] = json!("Yes");
     assert!(hash(&repeated).is_err());
 
-    let mut positional = control;
-    positional["types"]["Choice"] = json!([["Yes", "()"], ["Yes", "(felt)"]]);
+    let mut positional = control.clone();
+    positional["types"]["Choice"] = json!([["Yes", "()", null], ["No", "(felt)", null]]);
+    assert_eq!(hash(&positional).unwrap(), hash(&control).unwrap());
+    positional["types"]["Choice"] = json!([["Yes", "()", null], ["Yes", "(felt)", null]]);
     assert!(hash(&positional).is_err());
 }
 
@@ -166,7 +168,9 @@ fn legacy_struct_declaring_a_field_name_twice_is_rejected() {
     // A user type may reuse a name that is built in from revision 1 on.
     let mut preset_name = control;
     preset_name["types"]["u256"] =
-        json!([{"name": "low", "type": "felt"}, {"name": "low", "type": "felt"}]);
+        json!([{"name": "low", "type": "felt"}, {"name": "high", "type": "felt"}]);
+    hash(&preset_name).expect("distinct members must hash");
+    preset_name["types"]["u256"][1]["name"] = json!("low");
     assert!(hash(&preset_name).is_err());
 }
 
