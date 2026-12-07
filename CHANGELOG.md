@@ -52,6 +52,12 @@ All notable changes to the published Rust crates are documented here.
 - Account discovery in `krusty-kms` holds each derived private key in a
   `SecretFelt` while it builds candidates.
 
+### Security
+
+- Update the workspace lockfiles to `serde_json` 1.0.157, addressing
+  [RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649.html)
+  and [RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650.html).
+
 ## [4.0.0] - 2026-11-24
 
 Key and address derivation is unchanged from 3.x. Read the
