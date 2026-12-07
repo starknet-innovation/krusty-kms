@@ -31,9 +31,8 @@ pub(super) fn compute_typed_data_message_hash_impl(
     guard::reject_duplicate_json_keys(typed_data_json).map_err(|_| invalid_typed_data_error())?;
     let mut envelope: CanonicalTypedDataEnvelope =
         serde_json::from_str(typed_data_json).map_err(|_| invalid_typed_data_error())?;
-    if !guard::member_names_are_unique(&envelope.types) {
-        return Err(invalid_typed_data_error());
-    }
+    let type_names =
+        guard::declared_type_names(&envelope.types).ok_or_else(invalid_typed_data_error)?;
     // starknet.js allows a revision field in a legacy domain type. The pinned
     // Rust decoder insists on the three-field definition, so remove only this
     // known extra field for decoding and retain it for the domain hash.
@@ -53,6 +52,9 @@ pub(super) fn compute_typed_data_message_hash_impl(
         serde_json::to_value(envelope).map_err(|_| invalid_typed_data_error())?,
     )
     .map_err(|_| invalid_typed_data_error())?;
+    if !guard::member_names_are_unique(typed_data.encoder().types(), &type_names) {
+        return Err(invalid_typed_data_error());
+    }
     message_hash(
         &typed_data,
         *account_address,

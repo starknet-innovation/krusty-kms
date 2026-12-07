@@ -1,5 +1,6 @@
-//! Domain-type shapes the pinned SNIP-12 decoder rejects before the
-//! starknet.js compatibility encoder runs. These pin fail-closed behavior
+//! Typed-data documents rejected before the starknet.js compatibility
+//! encoder runs: domain-type shapes the pinned SNIP-12 decoder refuses, and
+//! types that declare a member name twice. These pin fail-closed behavior
 //! the compatibility layer relies on.
 
 use krusty_kms::compute_typed_data_message_hash;
@@ -105,6 +106,16 @@ fn struct_declaring_a_field_name_twice_is_rejected() {
     repeated["types"]["Msg"][1]["name"] = json!("a");
     assert!(hash(&repeated).is_err());
 
+    // The decoder also reads a member written as a positional array.
+    for members in [
+        json!([["a", "felt", null], ["a", "felt", null]]),
+        json!([{"name": "a", "type": "felt"}, ["a", "felt", null]]),
+    ] {
+        let mut positional = control.clone();
+        positional["types"]["Msg"] = members;
+        assert!(hash(&positional).is_err());
+    }
+
     // Also rejected in a type the message never reaches.
     let mut unused = control;
     unused["types"]["Unused"] =
@@ -149,25 +160,34 @@ fn legacy_struct_declaring_a_field_name_twice_is_rejected() {
 #[test]
 fn nested_types_with_repeated_field_names_fail_fast() {
     // Each level declares `x` twice, so encoding would visit the next level
-    // twice per declaration: 2^48 leaf encodings for this document.
-    let depth = 48;
-    let mut types = json!({});
-    let mut message = json!({"v": "0x1"});
-    for level in 0..depth {
-        let next = if level + 1 == depth {
-            "Leaf".to_owned()
-        } else {
-            format!("T{}", level + 1)
-        };
-        let name = if level == 0 {
-            "Msg".to_owned()
-        } else {
-            format!("T{level}")
-        };
-        types[name] = json!([{"name": "x", "type": next}, {"name": "x", "type": next}]);
-        message = json!({"x": message, "decoy": "0x0"});
-    }
-    types["Leaf"] = json!([{"name": "v", "type": "felt"}]);
+    // twice per declaration: 2^48 leaf encodings for this document. If the
+    // rejection regresses, this test does not fail; it never finishes.
+    for positional in [false, true] {
+        let depth = 48;
+        let mut types = json!({});
+        let mut message = json!({"v": "0x1"});
+        for level in 0..depth {
+            let next = if level + 1 == depth {
+                "Leaf".to_owned()
+            } else {
+                format!("T{}", level + 1)
+            };
+            let name = if level == 0 {
+                "Msg".to_owned()
+            } else {
+                format!("T{level}")
+            };
+            let member = if positional {
+                json!(["x", next, null])
+            } else {
+                json!({"name": "x", "type": next})
+            };
+            types[name] = json!([member, member]);
+            message = json!({"x": message, "decoy": "0x0"});
+        }
+        types["Leaf"] = json!([{"name": "v", "type": "felt"}]);
 
-    assert!(hash(&v1_document(types, message)).is_err());
+        let document = v1_document(types, message);
+        assert!(hash(&document).is_err(), "positional={positional}");
+    }
 }
