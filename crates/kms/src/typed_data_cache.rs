@@ -44,3 +44,64 @@ impl Deref for CachingEncoder<'_> {
         self.encoder
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::CachingEncoder;
+    use starknet_rust_core::types::TypedData;
+    use starknet_types_core::felt::Felt;
+
+    fn typed_data() -> TypedData {
+        serde_json::from_value(serde_json::json!({
+            "types": {
+                "StarknetDomain": [
+                    {"name": "name", "type": "shortstring"},
+                    {"name": "version", "type": "shortstring"},
+                    {"name": "chainId", "type": "shortstring"},
+                    {"name": "revision", "type": "shortstring"}
+                ],
+                "Msg": [{"name": "inner", "type": "Inner"}],
+                "Inner": [{"name": "value", "type": "felt"}]
+            },
+            "primaryType": "Msg",
+            "domain": {"name": "Example", "version": "1", "chainId": "SN_MAIN", "revision": "1"},
+            "message": {"inner": {"value": "0x1"}}
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn repeated_lookups_return_the_stored_hash() {
+        let typed_data = typed_data();
+        let types = typed_data.encoder().types();
+        let encoder = CachingEncoder::new(typed_data.encoder());
+
+        // The first lookup of each name computes and stores the reference hash.
+        for name in ["Msg", "Inner"] {
+            assert_eq!(encoder.type_hash(name), types.get_type_hash(name).ok());
+        }
+        assert_ne!(encoder.type_hash("Msg"), encoder.type_hash("Inner"));
+        assert_eq!(encoder.type_hashes.borrow().len(), 2);
+
+        // Mark each stored entry. A later lookup that recomputed the hash
+        // would not return the mark.
+        for (name, mark) in [("Msg", Felt::ONE), ("Inner", Felt::TWO)] {
+            encoder
+                .type_hashes
+                .borrow_mut()
+                .insert(name.to_owned(), mark);
+        }
+        assert_eq!(encoder.type_hash("Msg"), Some(Felt::ONE));
+        assert_eq!(encoder.type_hash("Inner"), Some(Felt::TWO));
+        assert_eq!(encoder.type_hashes.borrow().len(), 2);
+    }
+
+    #[test]
+    fn undeclared_type_is_not_stored() {
+        let typed_data = typed_data();
+        let encoder = CachingEncoder::new(typed_data.encoder());
+
+        assert_eq!(encoder.type_hash("Missing"), None);
+        assert!(encoder.type_hashes.borrow().is_empty());
+    }
+}
