@@ -51,12 +51,28 @@ All notable changes to the published Rust crates are documented here.
   the number of low zero bits. Behavior is unchanged.
 - Account discovery in `krusty-kms` holds each derived private key in a
   `SecretFelt` while it builds candidates.
+- Typed-data hashing computes each SNIP-12 type hash once per document
+  instead of once per value of the type. Message hashes are unchanged.
 
 ### Security
 
-- Update the workspace lockfiles to `serde_json` 1.0.157, addressing
+- `compute_typed_data_message_hash` and the WASM `computeTypedDataMessageHash`
+  reject typed data in which a type declares the same field or variant name
+  twice.
+- `compute_typed_data_message_hash` and the WASM `computeTypedDataMessageHash`
+  reject typed data whose envelope, domain or declared type members are
+  written as JSON arrays of their fields instead of JSON objects.
+- The crates require `serde_json` 1.0.157 or later, addressing
   [RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649.html)
   and [RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650.html).
+
+### Fixed
+
+- `BoundedHttpTransport` refuses a JSON-RPC batch response that does not
+  answer every request exactly once. A batch with a missing entry returns
+  `BoundedHttpTransportError::Json`, and one that repeats an id returns
+  `UnexpectedResponseId`. Before, the remaining responses were returned in
+  order and `Provider::batch_requests` paired them with the wrong requests.
 
 ## [4.0.0] - 2026-11-24
 

@@ -1,16 +1,12 @@
 //! Narrow starknet.js compatibility for values the pinned SNIP-12 encoder differs on.
 
-use super::{
-    invalid_typed_data_error, CanonicalTypedDataEnvelope, RejectDuplicateKeys,
-    MAX_TYPED_DATA_JSON_BYTES,
-};
+use super::{invalid_typed_data_error, CanonicalTypedDataEnvelope, MAX_TYPED_DATA_JSON_BYTES};
 use krusty_kms_common::{KmsError, Result};
-use serde::de::DeserializeSeed;
 use starknet_crypto::{pedersen_hash, poseidon_hash, poseidon_hash_many};
 use starknet_rust_core::{
     crypto::compute_hash_on_elements,
     types::typed_data::{
-        CommonTypeReference, Encoder, EnumDefinition, FullTypeReference, ObjectValue, Revision,
+        CommonTypeReference, EnumDefinition, FullTypeReference, ObjectValue, Revision,
         StructDefinition, TypeDefinition, TypeReference, Value,
     },
     types::TypedData as StarknetTypedData,
@@ -18,11 +14,12 @@ use starknet_rust_core::{
 };
 use starknet_types_core::felt::Felt;
 
-fn reject_duplicate_json_keys(json: &str) -> serde_json::Result<()> {
-    let mut deserializer = serde_json::Deserializer::from_str(json);
-    RejectDuplicateKeys.deserialize(&mut deserializer)?;
-    deserializer.end()
-}
+#[path = "typed_data_cache.rs"]
+mod cache;
+#[path = "typed_data_guard.rs"]
+mod guard;
+// Not the reference encoder: ask this wrapper for type hashes, which it keeps.
+use cache::CachingEncoder as Encoder;
 
 pub(super) fn compute_typed_data_message_hash_impl(
     typed_data_json: &str,
@@ -35,9 +32,8 @@ pub(super) fn compute_typed_data_message_hash_impl(
         )));
     }
 
-    reject_duplicate_json_keys(typed_data_json).map_err(|_| invalid_typed_data_error())?;
-    let mut envelope: CanonicalTypedDataEnvelope =
-        serde_json::from_str(typed_data_json).map_err(|_| invalid_typed_data_error())?;
+    let (mut envelope, type_names) =
+        guard::decode_envelope(typed_data_json).ok_or_else(invalid_typed_data_error)?;
     // starknet.js allows a revision field in a legacy domain type. The pinned
     // Rust decoder insists on the three-field definition, so remove only this
     // known extra field for decoding and retain it for the domain hash.
@@ -57,6 +53,9 @@ pub(super) fn compute_typed_data_message_hash_impl(
         serde_json::to_value(envelope).map_err(|_| invalid_typed_data_error())?,
     )
     .map_err(|_| invalid_typed_data_error())?;
+    if !guard::member_names_are_unique(typed_data.encoder().types(), &type_names) {
+        return Err(invalid_typed_data_error());
+    }
     message_hash(
         &typed_data,
         *account_address,
@@ -95,7 +94,7 @@ pub(super) fn message_hash(
     domain: &serde_json::Value,
     legacy_revision_field: bool,
 ) -> Result<Felt> {
-    let encoder = typed_data.encoder();
+    let encoder = &Encoder::new(typed_data.encoder());
     let domain_name = match typed_data.revision() {
         Revision::V0 => "StarkNetDomain",
         Revision::V1 => "StarknetDomain",
@@ -296,9 +295,8 @@ fn encode_value<R: TypeReference>(encoder: &Encoder, type_ref: &R, value: &Value
                 TypeDefinition::Struct(definition) if !type_ref.must_be_enum() => encode_struct(
                     encoder,
                     encoder
-                        .types()
-                        .get_type_hash(name)
-                        .map_err(|_| invalid_typed_data_error())?,
+                        .type_hash(name)
+                        .ok_or_else(invalid_typed_data_error)?,
                     definition,
                     value,
                 ),

@@ -18,7 +18,7 @@ within those limits and exhaust a wallet's or gateway's memory.
 
 `krusty-kms-wallet-api` gains `BoundedHttpTransport`, a `JsonRpcTransport`
 that sends the same requests as `HttpTransport` and parses the same way. It
-differs in four ways:
+differs in five ways:
 
 - It refuses a response whose `Content-Length` exceeds the cap before reading
   it. It streams other bodies chunk by chunk and stops as soon as the total
@@ -31,6 +31,11 @@ differs in four ways:
 - It does not log request or response bodies. `HttpTransport` traces both.
 - A batch response id that does not fit `usize` is reported as an unexpected
   id instead of being truncated by an `as` cast.
+- A batch response must answer every request exactly once (added
+  2026-12-07). `JsonRpcClient` pairs the transport's responses with the
+  requests by position, so a batch with a missing entry (`Json`) or a
+  repeated id (`UnexpectedResponseId`) is refused. `HttpTransport` returns
+  the responses it has, in id order.
 
 `StarknetRpcClient = JsonRpcClient<BoundedHttpTransport>` names the provider
 type. `create_provider` builds it with the same hardened `reqwest::Client`
