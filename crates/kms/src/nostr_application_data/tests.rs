@@ -247,8 +247,13 @@ fn verify_nostr_event_tells_forged_wraps_from_ones_that_do_not_open() {
 
     assert!(verify_nostr_event("").is_err());
     assert!(verify_nostr_event(&"x".repeat(MAX_EVENT_JSON_BYTES + 1)).is_err());
+}
 
-    // Parse errors must not echo relay-controlled text.
+#[test]
+fn nostr_event_parse_errors_never_quote_relay_json() {
+    let recipient = hex::encode(nostr_public_key(&RECIPIENT).unwrap());
+    let wrap =
+        wrap_nostr_application_data(&SENDER, &recipient, "mc-wallet.multisig", "payload").unwrap();
     let mut value: serde_json::Value = serde_json::from_str(&wrap).unwrap();
     value["evil\nfield"] = "x".into();
     let unknown_field = value.to_string();
@@ -259,6 +264,7 @@ fn verify_nostr_event_tells_forged_wraps_from_ones_that_do_not_open() {
         for err in [
             verify_nostr_event(&junk).unwrap_err(),
             open_nostr_application_data(&RECIPIENT, &junk).unwrap_err(),
+            open_nostr_application_data_with_metadata(&RECIPIENT, &junk).unwrap_err(),
         ] {
             let msg = err.to_string();
             assert!(!msg.contains("evil") && !msg.contains("yyyy"), "{msg}");

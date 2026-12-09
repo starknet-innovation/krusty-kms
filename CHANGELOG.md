@@ -11,6 +11,14 @@ All notable changes to the published Rust crates are documented here.
   forged gift wrap from an authentic one that `open_nostr_application_data`
   rejects because it is not for this key or does not decrypt or parse.
 
+### Changed
+
+- `open_nostr_application_data` and `open_nostr_application_data_with_metadata`
+  now return `DeserializationError("Invalid Nostr event")` for malformed gift
+  wrap JSON, instead of a `JsonError` that quoted the relay-supplied input. A
+  NIP-44 payload that is not valid base64 now returns a fixed
+  "Invalid NIP-44 payload" message.
+
 ## [4.1.0] - 2026-12-07
 
 ### Added

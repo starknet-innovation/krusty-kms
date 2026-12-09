@@ -119,7 +119,7 @@ pub(crate) fn decrypt(
     }
     let decoded = BASE64
         .decode(payload)
-        .map_err(|error| KmsError::DeserializationError(error.to_string()))?;
+        .map_err(|_| KmsError::DeserializationError("Invalid NIP-44 payload".to_string()))?;
     if !(MIN_PAYLOAD_BYTES..=MAX_PAYLOAD_BYTES).contains(&decoded.len())
         || decoded.first() != Some(&VERSION)
     {
