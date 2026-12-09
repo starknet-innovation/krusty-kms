@@ -169,6 +169,35 @@ pub fn wrap_nostr_application_data_at(
     serde_json::to_string(&wrap).map_err(Into::into)
 }
 
+/// Checks only a signed Nostr event's id and BIP-340 signature, and returns
+/// the verified id.
+///
+/// `Ok(id)` means the id matches the event's contents and the signature over
+/// it is valid. It does not mean the event is a gift wrap, is addressed to any
+/// key, or is fresh. Use it to tell a forged event from an authentic one that
+/// [`open_nostr_application_data`] rejects, and key any bookkeeping on the
+/// returned id. Treat every `Err` as "not authenticated"; the `KmsError`
+/// variant and message are not a stable way to tell why.
+///
+/// Takes the same JSON as `open`: at most 131070 bytes, lowercase hex, and no
+/// unknown fields.
+pub fn verify_nostr_event(event_json: &str) -> Result<String, KmsError> {
+    let event = parse_signed_event(event_json)?;
+    verify_event(&event)?;
+    Ok(event.id)
+}
+
+fn parse_signed_event(event_json: &str) -> Result<SignedEvent, KmsError> {
+    if event_json.is_empty() || event_json.len() > MAX_EVENT_JSON_BYTES {
+        return Err(KmsError::DeserializationError(
+            "Invalid Nostr event size".to_string(),
+        ));
+    }
+    // Relay input: never let a serde error echo it (log injection, ~100 KB messages).
+    serde_json::from_str(event_json)
+        .map_err(|_| KmsError::DeserializationError("Invalid Nostr event".to_string()))
+}
+
 /// Opens and authenticates one NIP-59 application-data gift wrap.
 ///
 /// Opening is stateless, so replay protection is the caller's job; use
@@ -188,12 +217,7 @@ pub fn open_nostr_application_data_with_metadata(
     private_key: &[u8; 32],
     event_json: &str,
 ) -> Result<OpenedNostrApplicationData, KmsError> {
-    if event_json.is_empty() || event_json.len() > MAX_EVENT_JSON_BYTES {
-        return Err(KmsError::DeserializationError(
-            "Invalid Nostr gift-wrap size".to_string(),
-        ));
-    }
-    let wrap: SignedEvent = serde_json::from_str(event_json)?;
+    let wrap = parse_signed_event(event_json)?;
     verify_event(&wrap)?;
     let recipient_public_key = hex::encode(nostr_public_key(private_key)?);
     if wrap.kind != GIFT_WRAP_KIND || wrap.tags != vec![vec!["p".to_string(), recipient_public_key]]

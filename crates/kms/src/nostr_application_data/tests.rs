@@ -1,4 +1,5 @@
 use super::*;
+use crate::nostr_signing::sign_nostr_event_id;
 
 const SENDER: [u8; 32] = [1; 32];
 const RECIPIENT: [u8; 32] = [2; 32];
@@ -212,4 +213,62 @@ fn gift_wrap_refuses_a_signed_rumor() {
     rumor["sig"] = serde_json::Value::String("00".repeat(64));
     let event = wrap_seal(&SENDER, &RECIPIENT, &rumor.to_string());
     assert!(open_nostr_application_data(&RECIPIENT, &event).is_err());
+}
+
+#[test]
+fn verify_nostr_event_tells_forged_wraps_from_ones_that_do_not_open() {
+    let recipient = hex::encode(nostr_public_key(&RECIPIENT).unwrap());
+    let wrap =
+        wrap_nostr_application_data(&SENDER, &recipient, "mc-wallet.multisig", "payload").unwrap();
+    let event: SignedEvent = serde_json::from_str(&wrap).unwrap();
+
+    // Authentic, but not for this key: verifies, does not open.
+    assert_eq!(verify_nostr_event(&wrap).unwrap(), event.id);
+    assert!(open_nostr_application_data(&SENDER, &wrap).is_err());
+
+    // Changed content under the real id.
+    let mut tampered = event.clone();
+    tampered.content.push('A');
+    let tampered = serde_json::to_string(&tampered).unwrap();
+    assert!(verify_nostr_event(&tampered)
+        .unwrap_err()
+        .to_string()
+        .contains("id does not match"));
+
+    // Real id, signature from another key over the same id.
+    let mut forged = event.clone();
+    let id = decode_hex::<32>(&event.id, "event id").unwrap();
+    forged.sig = hex::encode(sign_nostr_event_id(&RECIPIENT, &id).unwrap().signature);
+    let forged = serde_json::to_string(&forged).unwrap();
+    assert!(verify_nostr_event(&forged)
+        .unwrap_err()
+        .to_string()
+        .contains("signature is invalid"));
+
+    assert!(verify_nostr_event("").is_err());
+    assert!(verify_nostr_event(&"x".repeat(MAX_EVENT_JSON_BYTES + 1)).is_err());
+}
+
+#[test]
+fn nostr_event_parse_errors_never_quote_relay_json() {
+    let recipient = hex::encode(nostr_public_key(&RECIPIENT).unwrap());
+    let wrap =
+        wrap_nostr_application_data(&SENDER, &recipient, "mc-wallet.multisig", "payload").unwrap();
+    let mut value: serde_json::Value = serde_json::from_str(&wrap).unwrap();
+    value["evil\nfield"] = "x".into();
+    let unknown_field = value.to_string();
+    let mut value: serde_json::Value = serde_json::from_str(&wrap).unwrap();
+    value["kind"] = "y".repeat(100_000).into();
+    let wrong_type = value.to_string();
+    for junk in [unknown_field, wrong_type] {
+        for err in [
+            verify_nostr_event(&junk).unwrap_err(),
+            open_nostr_application_data(&RECIPIENT, &junk).unwrap_err(),
+            open_nostr_application_data_with_metadata(&RECIPIENT, &junk).unwrap_err(),
+        ] {
+            let msg = err.to_string();
+            assert!(!msg.contains("evil") && !msg.contains("yyyy"), "{msg}");
+            assert!(msg.len() < 100, "{msg}");
+        }
+    }
 }
