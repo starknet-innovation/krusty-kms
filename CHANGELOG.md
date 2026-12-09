@@ -4,6 +4,8 @@ All notable changes to the published Rust crates are documented here.
 
 ## [Unreleased]
 
+## [4.2.0] - 2026-12-09
+
 ### Added
 
 - `verify_nostr_event` in `krusty-kms` checks only a signed Nostr event's id

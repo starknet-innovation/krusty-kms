@@ -723,7 +723,7 @@ dependencies = [
 
 [[package]]
 name = "krusty-kms"
-version = "4.1.0"
+version = "4.2.0"
 dependencies = [
  "aes",
  "base64 0.22.1",
@@ -762,7 +762,7 @@ dependencies = [
 
 [[package]]
 name = "krusty-kms-common"
-version = "4.1.0"
+version = "4.2.0"
 dependencies = [
  "hex",
  "serde",
@@ -775,7 +775,7 @@ dependencies = [
 
 [[package]]
 name = "krusty-kms-crypto"
-version = "4.1.0"
+version = "4.2.0"
 dependencies = [
  "crypto-bigint",
  "getrandom 0.2.17",
