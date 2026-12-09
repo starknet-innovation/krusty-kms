@@ -193,7 +193,9 @@ fn parse_signed_event(event_json: &str) -> Result<SignedEvent, KmsError> {
             "Invalid Nostr event size".to_string(),
         ));
     }
-    serde_json::from_str(event_json).map_err(Into::into)
+    // Relay input: never let a serde error echo it (log injection, ~100 KB messages).
+    serde_json::from_str(event_json)
+        .map_err(|_| KmsError::DeserializationError("Invalid Nostr event".to_string()))
 }
 
 /// Opens and authenticates one NIP-59 application-data gift wrap.
