@@ -4,6 +4,13 @@ All notable changes to the published Rust crates are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- `verify_nostr_event` in `krusty-kms` checks only a signed Nostr event's id
+  and BIP-340 signature, and returns the verified id. A caller can now tell a
+  forged gift wrap from an authentic one that `open_nostr_application_data`
+  rejects because it is not for this key or does not decrypt or parse.
+
 ## [4.1.0] - 2026-12-07
 
 ### Added
