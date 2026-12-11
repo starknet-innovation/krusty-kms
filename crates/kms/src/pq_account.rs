@@ -53,7 +53,7 @@
 //! signatures are public and not wiped.
 
 mod falcon;
-pub(crate) mod hash;
+mod hash;
 
 #[cfg(test)]
 mod tests;
@@ -127,11 +127,11 @@ impl PqScheme {
 }
 
 /// An SLH-DSA-BLAKE2s-128s key pair.
-struct SlhKey(slh::SecretKey);
+struct SlhKey(slh::SecretKey<hash::Blake2sSuite>);
 
 impl SlhKey {
     fn from_seed(seed: &[u8; slh::SEED_LEN]) -> Result<Self> {
-        slh::SecretKey::from_seed::<hash::Blake2sSuite>(&Params::S128, seed).map(Self)
+        slh::SecretKey::from_seed(&Params::S128, seed).map(Self)
     }
 
     fn public_key(&self) -> Vec<Felt> {
@@ -143,7 +143,7 @@ impl SlhKey {
 
     fn sign(&self, hash: &Felt) -> Result<Vec<Felt>> {
         let message = pure_message(hash);
-        let signature = slh::sign_internal::<hash::Blake2sSuite>(&Params::S128, &self.0, &message)?;
+        let signature = self.0.sign(&message)?;
         Ok(signature.iter().map(node_to_felt).collect())
     }
 }

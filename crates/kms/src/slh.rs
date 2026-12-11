@@ -4,9 +4,11 @@
 //! Follows FIPS 205 Algorithms 1–20 with n = 16 and lg w = 4. [`Params`] holds
 //! the numbers of a parameter set (128s is the only one); a [`HashSuite`]
 //! holds what differs between instantiations (which hash, how the address is
-//! encoded, what frames each input). The caller is `pq_account` (the account
-//! contract's BLAKE2s suite). Two of the address encodings have no caller
-//! outside tests yet: they are for the Starknet L1 signers that follow.
+//! encoded, what frames each input). A [`SecretKey`] is tied to the suite and
+//! the set it was made with, so it cannot sign under another. The caller is
+//! `pq_account` (the account contract's BLAKE2s suite). Two of the address
+//! encodings have no caller outside tests yet: they are for the Starknet L1
+//! signers that follow. `blake2s` holds what BLAKE2s suites share.
 //!
 //! Signing is deterministic: `opt_rand = PK.seed` (FIPS 205 §9.2).
 
@@ -17,6 +19,7 @@ mod tree;
 mod wots;
 
 use address::Address;
+use core::marker::PhantomData;
 use krusty_kms_common::Result;
 use zeroize::Zeroizing;
 
@@ -30,7 +33,10 @@ pub(crate) type Node = [u8; N];
 pub(crate) const SEED_LEN: usize = 3 * N;
 
 /// The longest `H_msg` output of the supported parameter sets.
-const MAX_DIGEST_LEN: usize = 30;
+pub(crate) const MAX_DIGEST_LEN: usize = 30;
+
+/// An `H_msg` output. A parameter set reads its first `m` bytes.
+pub(crate) type MsgDigest = [u8; MAX_DIGEST_LEN];
 
 // The limits the engine's integer arithmetic relies on, for every supported
 // set: a set that breaks one does not compile.
@@ -39,7 +45,7 @@ const _: () = {
     let mut i = 0;
     while i < sets.len() {
         let set = &sets[i];
-        // `select`'s digest buffer, and `split_digest`'s tree and leaf.
+        // `MsgDigest`, and `split_digest`'s tree and leaf.
         assert!(set.digest_len() <= MAX_DIGEST_LEN);
         assert!(set.tree_bits() < 64 && set.tree_len() <= 8);
         assert!(set.hp < 32 && set.leaf_len() <= 4);
@@ -122,10 +128,12 @@ impl Params {
 ///   `prf_msg` takes no `PK.seed` of its own. The engine passes `PK.seed` as
 ///   its `opt_rand`, which makes signing deterministic, and a suite must hash
 ///   `opt_rand` as given.
-/// - `h_msg` writes every byte of `digest`. The buffer arrives zeroed, and a
-///   short write would be used as a digest.
+/// - `h_msg` fills every byte of what it returns. A suite that left some at
+///   a constant would sign and verify consistently, which no round-trip test
+///   sees: a suite's tests pin its digest to an independent computation.
 /// - `prf` and `prf_msg` take secrets, and `prf` returns one. They run on
-///   hash state that wipes on drop, and `prf`'s result wipes on drop.
+///   hash state that wipes on drop. `prf` builds its output in the wiping
+///   buffer it returns, not in a plain value it then wraps.
 pub(crate) trait HashSuite: Sized {
     /// The suite for the key with public seed `pk_seed`.
     fn new(pk_seed: &Node) -> Result<Self>;
@@ -139,22 +147,30 @@ pub(crate) trait HashSuite: Sized {
     fn prf(&self, adrs: &Address, sk_seed: &Node) -> Zeroizing<Node>;
     /// `PRF_msg`, the randomizer `R`.
     fn prf_msg(&self, sk_prf: &Node, opt_rand: &Node, message: &[u8]) -> Result<Node>;
-    /// `H_msg`: fills `digest`, whose length is the parameter set's `m`.
-    fn h_msg(&self, r: &Node, pk_root: &Node, message: &[u8], digest: &mut [u8]);
+    /// `H_msg`, the digest that selects the FORS indices and the hypertree
+    /// leaf.
+    fn h_msg(&self, r: &Node, pk_root: &Node, message: &[u8]) -> MsgDigest;
 }
 
-/// A key pair. The secret parts wipe on drop.
-pub(crate) struct SecretKey {
+/// A key pair under the hash suite `S` and one parameter set. The secret
+/// parts wipe on drop.
+pub(crate) struct SecretKey<S: HashSuite> {
+    params: &'static Params,
     sk_seed: Zeroizing<Node>,
     sk_prf: Zeroizing<Node>,
     pk_seed: Node,
     pk_root: Node,
+    suite: PhantomData<fn() -> S>,
 }
 
-impl SecretKey {
+impl<S: HashSuite> SecretKey<S> {
     /// `slh_keygen_internal` (FIPS 205 Algorithm 18) from
     /// `SK.seed || SK.prf || PK.seed`.
-    pub(crate) fn from_seed<S: HashSuite>(params: &Params, seed: &[u8; SEED_LEN]) -> Result<Self> {
+    ///
+    /// # Errors
+    ///
+    /// If `S` cannot be set up.
+    pub(crate) fn from_seed(params: &'static Params, seed: &[u8; SEED_LEN]) -> Result<Self> {
         let mut sk_seed = Zeroizing::new([0u8; N]);
         let mut sk_prf = Zeroizing::new([0u8; N]);
         let mut pk_seed = [0u8; N];
@@ -163,10 +179,12 @@ impl SecretKey {
         pk_seed.copy_from_slice(&seed[2 * N..]);
         let pk_root = tree::public_root(params, &S::new(&pk_seed)?, &sk_seed);
         Ok(Self {
+            params,
             sk_seed,
             sk_prf,
             pk_seed,
             pk_root,
+            suite: PhantomData,
         })
     }
 
@@ -178,6 +196,30 @@ impl SecretKey {
     /// `PK.root`, the root of the top tree.
     pub(crate) fn pk_root(&self) -> &Node {
         &self.pk_root
+    }
+
+    /// `slh_sign_internal` (Algorithm 19) with `opt_rand = PK.seed`, under
+    /// the suite and the set the key was made with.
+    pub(crate) fn sign(&self, message: &[u8]) -> Result<Vec<Node>> {
+        let params = self.params;
+        let suite = S::new(&self.pk_seed)?;
+        let r = suite.prf_msg(&self.sk_prf, &self.pk_seed, message)?;
+        let (indices, (tree, leaf)) = select(params, &suite, &r, &self.pk_root, message);
+        let adrs = fors::fors_address(tree, leaf);
+        let fors_sig = fors::fors_sign(params, &suite, &indices, &self.sk_seed, &adrs);
+        let fors_pk = fors::fors_pk_from_sig(params, &suite, &fors_sig, &indices, &adrs);
+        let mut sig = Vec::with_capacity(params.signature_nodes());
+        sig.push(r);
+        sig.extend(fors_sig);
+        sig.extend(tree::ht_sign(
+            params,
+            &suite,
+            &fors_pk,
+            &self.sk_seed,
+            tree,
+            leaf,
+        ));
+        Ok(sig)
     }
 }
 
@@ -201,39 +243,16 @@ fn select<S: HashSuite>(
     pk_root: &Node,
     message: &[u8],
 ) -> (Vec<u32>, (u64, u32)) {
-    let mut digest = [0u8; MAX_DIGEST_LEN];
-    let digest = &mut digest[..params.digest_len()];
-    suite.h_msg(r, pk_root, message, digest);
-    split_digest(params, digest)
-}
-
-/// `slh_sign_internal` (Algorithm 19) with `opt_rand = PK.seed`.
-pub(crate) fn sign_internal<S: HashSuite>(
-    params: &Params,
-    key: &SecretKey,
-    message: &[u8],
-) -> Result<Vec<Node>> {
-    let suite = S::new(&key.pk_seed)?;
-    let r = suite.prf_msg(&key.sk_prf, &key.pk_seed, message)?;
-    let (indices, (tree, leaf)) = select(params, &suite, &r, &key.pk_root, message);
-    let adrs = fors::fors_address(tree, leaf);
-    let fors_sig = fors::fors_sign(params, &suite, &indices, &key.sk_seed, &adrs);
-    let fors_pk = fors::fors_pk_from_sig(params, &suite, &fors_sig, &indices, &adrs);
-    let mut sig = Vec::with_capacity(params.signature_nodes());
-    sig.push(r);
-    sig.extend(fors_sig);
-    sig.extend(tree::ht_sign(
-        params,
-        &suite,
-        &fors_pk,
-        &key.sk_seed,
-        tree,
-        leaf,
-    ));
-    Ok(sig)
+    let digest = suite.h_msg(r, pk_root, message);
+    split_digest(params, &digest[..params.digest_len()])
 }
 
 /// `slh_verify_internal` (Algorithm 20).
+///
+/// # Errors
+///
+/// If `S` cannot be set up.
+/// A signature that does not verify, of any length, is `Ok(false)`.
 pub(crate) fn verify_internal<S: HashSuite>(
     params: &Params,
     pk_seed: &Node,
@@ -256,28 +275,4 @@ pub(crate) fn verify_internal<S: HashSuite>(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn layout_matches_fips_205_table_2() {
-        assert_eq!(Params::S128.signature_nodes() * N, 7_856);
-        assert_eq!(Params::S128.digest_len(), MAX_DIGEST_LEN);
-        assert_eq!(Params::S128.d * Params::S128.hp, 63);
-    }
-
-    #[test]
-    fn split_digest_reads_128s_fields() {
-        // 21 bytes of FORS digest, 7 of tree (54 bits kept), 2 of leaf (9 bits kept).
-        let mut digest = [0u8; MAX_DIGEST_LEN];
-        digest[0] = 0xff;
-        digest[1] = 0xf0;
-        digest[21..].fill(0xff);
-        let (indices, (tree, leaf)) = split_digest(&Params::S128, &digest);
-        assert_eq!(indices.len(), 14);
-        assert_eq!(indices[0], 0xfff);
-        assert_eq!(indices[1], 0);
-        assert_eq!(tree, (1 << 54) - 1);
-        assert_eq!(leaf, 0x1ff);
-    }
-}
+mod tests;
