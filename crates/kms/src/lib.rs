@@ -21,6 +21,7 @@ pub mod pqb;
 pub mod qsb_hors;
 mod scrypt_wiping;
 pub mod selector;
+mod slh;
 pub mod stark_signing;
 pub mod strk20;
 pub mod tx_hash;
