@@ -14,6 +14,15 @@ All notable changes to the published Rust crates are documented here.
   compatibility contract from this release on. The address is provisional:
   it tracks the unreleased network's reference implementation and changes if
   the network's does.
+- `l1_authorize_tx` and `l1_authorize_tx_from_seed` in `krusty-kms` sign a
+  32-byte Starknet L1 transaction hash and return the authorization the
+  transaction carries (tag, public key and signature). The context string is
+  fixed, so these keys can sign nothing but a transaction authorization.
+  `l1_verify_tx` checks one: `Ok(false)` for bytes that are not a valid
+  authorization, an error for a tag this build does not know. Only
+  `Ok(true)` is acceptance. `L1Scheme::signature_bytes`,
+  `L1Scheme::authorization_bytes`, `L1_TX_HASH_BYTES` and
+  `L1_MAX_AUTHORIZATION_BYTES` give the sizes.
 
 ## [4.2.0] - 2026-12-09
 

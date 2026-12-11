@@ -47,7 +47,17 @@ impl L1Scheme {
         }
     }
 
-    pub(super) fn params(self) -> &'static Params {
+    /// Bytes of a signature.
+    pub const fn signature_bytes(self) -> usize {
+        self.params().signature_nodes() * N
+    }
+
+    /// Bytes of an authorization: tag, public key and signature.
+    pub const fn authorization_bytes(self) -> usize {
+        1 + L1_PUBLIC_KEY_BYTES + self.signature_bytes()
+    }
+
+    pub(super) const fn params(self) -> &'static Params {
         match self {
             Self::SlhDsaSha2_128s => &Params::S128,
         }
@@ -64,6 +74,25 @@ impl L1Scheme {
         };
         Ok(L1Key { scheme: self, key })
     }
+
+    /// Whether `sig` is the scheme's signature of `message` under
+    /// `public_key`.
+    pub(super) fn verify(
+        self,
+        public_key: &[u8; L1_PUBLIC_KEY_BYTES],
+        message: &[u8],
+        sig: &[Node],
+    ) -> Result<bool> {
+        let (pk_seed, pk_root) = public_key.split_at(N);
+        let pk_seed: &Node = pk_seed.try_into().expect("half of a public key");
+        let pk_root: &Node = pk_root.try_into().expect("half of a public key");
+        let params = self.params();
+        match self {
+            Self::SlhDsaSha2_128s => {
+                slh::verify_internal::<Sha2Suite>(params, pk_seed, pk_root, message, sig)
+            }
+        }
+    }
 }
 
 /// A key pair of one scheme. It carries the scheme, and under it the hash
@@ -78,7 +107,6 @@ enum SuiteKey {
 }
 
 impl L1Key {
-    #[cfg_attr(not(test), expect(dead_code, reason = "first used by signing"))]
     pub(super) fn scheme(&self) -> L1Scheme {
         self.scheme
     }
@@ -95,7 +123,6 @@ impl L1Key {
     }
 
     /// The signature of `message`, under the suite the key was made with.
-    #[cfg_attr(not(test), expect(dead_code, reason = "first used by signing"))]
     pub(super) fn sign(&self, message: &[u8]) -> Result<Vec<Node>> {
         match &self.key {
             SuiteKey::Sha2(key) => key.sign(message),

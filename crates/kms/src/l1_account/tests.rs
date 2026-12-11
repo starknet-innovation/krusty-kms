@@ -1,6 +1,7 @@
-//! Starknet L1 key and address checks. `tests/fixtures/l1_account_vectors.json`
-//! is the output of `tools/l1-account-vectors.rs`, run in the network's
-//! `ledger_core` crate. Its tag 2 rows wait for that scheme.
+//! Starknet L1 signer checks. `tests/fixtures/l1_account_vectors.json` is the
+//! output of `tools/l1-account-vectors.rs`, run in the network's `ledger_core`
+//! crate. An authorization is compared through its SHA-256. The tag 2 rows wait for
+//! that scheme.
 
 use super::*;
 use serde::Deserialize;
@@ -59,42 +60,111 @@ fn the_scheme_name_is_pinned() {
 }
 
 #[test]
-fn keys_and_addresses_match_the_reference() {
+fn authorization_lengths_are_pinned() {
+    assert_eq!(SCHEME.signature_bytes(), 7_856);
+    assert_eq!(SCHEME.authorization_bytes(), 7_889);
+    assert_eq!(L1_MAX_AUTHORIZATION_BYTES, 7_889);
+}
+
+#[test]
+fn keys_addresses_and_authorizations_match_the_reference() {
     for (scheme, vector) in vectors() {
         let key = scheme.keygen(&bytes(&vector.seed)).unwrap();
         let public_key: [u8; L1_PUBLIC_KEY_BYTES] = bytes(&vector.public_key);
         assert_eq!(key.public_key(), public_key, "{scheme:?} key");
-        assert_eq!(hex::encode(l1_address(scheme, &public_key)), vector.address);
-    }
-}
-
-/// Nothing public signs yet, but the SHA-2 suite already carries `PRF_msg`
-/// and `H_msg`. This holds them to the reference signatures meanwhile.
-#[test]
-fn signatures_match_the_reference() {
-    for (scheme, vector) in vectors() {
-        let key = scheme.keygen(&bytes(&vector.seed)).unwrap();
-        let context = b"SNPQ/TX-AUTHORIZATION/v0";
-        let message = [
-            &[0, context.len() as u8][..],
-            context,
-            &bytes::<32>(&vector.tx_hash),
-        ]
-        .concat();
         assert_eq!(key.scheme(), scheme);
-        let signature = key.sign(&message).unwrap();
-        let authorization = [
-            &[scheme.tag()][..],
-            &key.public_key(),
-            signature.as_flattened(),
-        ]
-        .concat();
+        assert_eq!(hex::encode(l1_address(scheme, &public_key)), vector.address);
+        let tx_hash = bytes(&vector.tx_hash);
+        let authorization = authorize(&key, &tx_hash).unwrap();
         assert_eq!(
             hex::encode(Sha256::digest(&authorization)),
             vector.authorization_sha256,
-            "{scheme:?} signature"
+            "{scheme:?} authorization"
         );
+        assert!(l1_verify_tx(&authorization, &tx_hash).unwrap());
     }
+}
+
+/// One authorization serves every check: a 128s signature is the slow part
+/// of this module's tests.
+#[test]
+fn an_authorization_verifies_and_anything_else_is_refused() {
+    let seed = [7u8; 64];
+    let tx_hash = [0x5a; L1_TX_HASH_BYTES];
+    fn refused(bytes: &[u8], hash: &[u8; L1_TX_HASH_BYTES]) -> bool {
+        !l1_verify_tx(bytes, hash).unwrap()
+    }
+    let authorization = l1_authorize_tx_from_seed(&seed, SCHEME, 0, &tx_hash).unwrap();
+    assert_eq!(authorization.len(), SCHEME.authorization_bytes());
+    assert_eq!(authorization[0], SCHEME.tag());
+    let public_key = l1_public_key_from_seed(&seed, SCHEME, 0).unwrap();
+    assert_eq!(authorization[1..33], public_key);
+    assert!(l1_verify_tx(&authorization, &tx_hash).unwrap());
+
+    let mut other_hash = tx_hash;
+    other_hash[31] ^= 1;
+    assert!(refused(&authorization, &other_hash));
+    for at in [1, 17, 33, 200, authorization.len() - 1] {
+        let mut tampered = authorization.clone();
+        tampered[at] ^= 1;
+        assert!(refused(&tampered, &tx_hash), "byte {at}");
+    }
+    assert!(refused(&authorization[..authorization.len() - 1], &tx_hash));
+    assert!(refused(
+        &[authorization.clone(), vec![0]].concat(),
+        &tx_hash
+    ));
+    let mut garbage = vec![0xa7; SCHEME.authorization_bytes()];
+    garbage[0] = SCHEME.tag();
+    assert!(refused(&garbage, &tx_hash));
+    assert!(refused(&[], &tx_hash));
+    assert!(refused(&[SCHEME.tag()], &tx_hash));
+
+    // No scheme has another tag: never `Ok(true)`.
+    for tag in (0..=u8::MAX).filter(|&tag| tag != SCHEME.tag()) {
+        let mut retagged = authorization.clone();
+        retagged[0] = tag;
+        assert!(!matches!(l1_verify_tx(&retagged, &tx_hash), Ok(true)));
+    }
+}
+
+/// "Cannot be checked here" is an error, not `false`: a wallet must not call
+/// a valid authorization under a scheme this build does not know invalid.
+#[test]
+fn an_unknown_tag_is_an_error_not_a_refusal() {
+    let tx_hash = [0; L1_TX_HASH_BYTES];
+    for length in [1, 40, 7_889] {
+        assert!(matches!(
+            l1_verify_tx(&vec![9; length], &tx_hash),
+            Err(KmsError::InvalidDerivationPath(_))
+        ));
+    }
+}
+
+#[test]
+fn signing_is_deterministic() {
+    let seed = [8u8; 64];
+    let sign = |hash| l1_authorize_tx_from_seed(&seed, SCHEME, 0, hash).unwrap();
+    assert_eq!(sign(&[1; 32]), sign(&[1; 32]));
+    assert_ne!(sign(&[1; 32]), sign(&[2; 32]));
+}
+
+/// The entry point a wallet calls, pinned end to end. OpenSSL gives the same
+/// key and authorization from the derived keygen seed (see the tool's header).
+#[test]
+fn an_authorization_from_the_test_mnemonic_is_pinned() {
+    let tx_hash = [0x11; L1_TX_HASH_BYTES];
+    let authorization = l1_authorize_tx(MNEMONIC, None, SCHEME, 0, &tx_hash).unwrap();
+    assert_eq!(
+        authorization[1..33],
+        l1_public_key(MNEMONIC, None, SCHEME, 0).unwrap()
+    );
+    assert_eq!(
+        hex::encode(Sha256::digest(&authorization)),
+        "15b0c36f6ceaf5725ed67cf52167f61d8dbeca63b3877027c4b74474b774c70c"
+    );
+    assert!(l1_verify_tx(&authorization, &tx_hash).unwrap());
+    assert!(l1_authorize_tx("not a mnemonic", None, SCHEME, 0, &tx_hash).is_err());
 }
 
 #[test]
