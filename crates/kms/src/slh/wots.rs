@@ -1,4 +1,5 @@
-//! WOTS+ (FIPS 205 §5): the one-time signature under every tree leaf.
+//! WOTS+ (FIPS 205 §5). The engine fixes n = 16 and lg w = 4, so the chain
+//! counts are fixed.
 
 use super::address::{Address, AddressType};
 use super::Node;
@@ -10,6 +11,7 @@ const LGW: u32 = 4;
 const W: u32 = 1 << LGW;
 pub(super) const LEN1: usize = 32;
 const LEN2: usize = 3;
+/// Chains per WOTS+ key: message digits, then checksum digits.
 pub(super) const LEN: usize = LEN1 + LEN2;
 
 /// `base_2b` (Algorithm 4): `out_len` big-endian `b`-bit digits of `x`.

@@ -59,7 +59,7 @@ pub(crate) mod hash;
 mod tests;
 
 use crate::mnemonic::mnemonic_to_seed;
-use crate::slh::{self, N};
+use crate::slh::{self, Params, N};
 use crate::zeroizing_hmac::{hmac, slip21_key};
 use krusty_kms_common::{KmsError, Result};
 use sha2::Sha512;
@@ -79,7 +79,7 @@ const MAX_ACCOUNT_INDEX: u32 = 0x7fff_ffff;
 /// Felts in an SLH-DSA-BLAKE2s-128s public key.
 pub const SLH_PUBLIC_KEY_FELTS: usize = 2;
 /// Felts in an SLH-DSA-BLAKE2s-128s signature.
-pub const SLH_SIGNATURE_FELTS: usize = slh::SIGNATURE_NODES;
+pub const SLH_SIGNATURE_FELTS: usize = Params::S128.signature_nodes();
 /// Felts in a Falcon-512 public key.
 pub const FALCON_PUBLIC_KEY_FELTS: usize = falcon::PUBLIC_KEY_FELTS;
 /// Felts in a Falcon-512 signature.
@@ -130,8 +130,8 @@ impl PqScheme {
 struct SlhKey(slh::SecretKey);
 
 impl SlhKey {
-    fn from_seed(seed: &[u8; 3 * N]) -> Result<Self> {
-        slh::SecretKey::from_seed(seed).map(Self)
+    fn from_seed(seed: &[u8; slh::SEED_LEN]) -> Result<Self> {
+        slh::SecretKey::from_seed(&Params::S128, seed).map(Self)
     }
 
     fn public_key(&self) -> Vec<Felt> {
@@ -142,7 +142,7 @@ impl SlhKey {
     }
 
     fn sign(&self, hash: &Felt) -> Result<Vec<Felt>> {
-        let signature = slh::sign_internal(&self.0, &pure_message(hash))?;
+        let signature = slh::sign_internal(&Params::S128, &self.0, &pure_message(hash))?;
         Ok(signature.iter().map(node_to_felt).collect())
     }
 }
@@ -167,8 +167,8 @@ fn scheme_key(seed: &[u8], scheme: PqScheme, account_index: u32) -> Result<Zeroi
 fn slh_key(seed: &[u8], account_index: u32) -> Result<SlhKey> {
     let k = scheme_key(seed, PqScheme::SlhDsaBlake2s128s, account_index)?;
     let expanded = hmac::<Sha512, 64>(k.as_ref(), &[SLH_KEYGEN_TAG])?;
-    let mut keygen_seed = Zeroizing::new([0u8; 3 * N]);
-    keygen_seed.copy_from_slice(&expanded[..3 * N]);
+    let mut keygen_seed = Zeroizing::new([0u8; slh::SEED_LEN]);
+    keygen_seed.copy_from_slice(&expanded[..slh::SEED_LEN]);
     SlhKey::from_seed(&keygen_seed)
 }
 
@@ -287,7 +287,7 @@ pub fn verify_pq_hash(
             else {
                 return Ok(false);
             };
-            slh::verify_internal(&key[0], &key[1], &pure_message(hash), &nodes)
+            slh::verify_internal(&Params::S128, &key[0], &key[1], &pure_message(hash), &nodes)
         }
         PqScheme::Falcon512 => Ok(falcon::verify(public_key, hash, signature)),
     }
