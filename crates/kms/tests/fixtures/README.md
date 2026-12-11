@@ -36,3 +36,11 @@ and the inputs.
 `qsb_hors_v1_vectors.json` is a byte-identical copy of `vectors.json` from the
 draft BIP "QSB Wallet Secret Management" (commit `7def99c`); regenerate it
 with that BIP's `reference.py`, not by hand.
+
+`slh_dsa_sha2_128s_acvp_vectors.json` holds the SLH-DSA-SHA2-128s cases of
+NIST's ACVP sample vectors for FIPS 205 (`usnistgov/ACVP-Server`, commit in
+its `_source`): every key generation case, every deterministic signing case
+of the internal interface with the signature stored as its SHA-256, and one
+verification case per outcome. NIST is the source of these vectors; this file
+is a subset of them with fields renamed. Regenerate it with
+`tools/l1-acvp-vectors.py`, not by hand.
