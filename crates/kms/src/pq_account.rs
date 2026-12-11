@@ -52,26 +52,19 @@
 //! outside the stack (see `mnemonic`'s Memory section). Public keys and
 //! signatures are public and not wiped.
 
-mod address;
 mod falcon;
-mod hash;
-mod slh;
+pub(crate) mod hash;
 
 #[cfg(test)]
 mod tests;
 
 use crate::mnemonic::mnemonic_to_seed;
+use crate::slh::{self, N};
 use crate::zeroizing_hmac::{hmac, slip21_key};
 use krusty_kms_common::{KmsError, Result};
 use sha2::Sha512;
 use starknet_types_core::felt::Felt;
 use zeroize::Zeroizing;
-
-/// SLH-DSA-128s security parameter `n`: bytes per hash value.
-const N: usize = 16;
-
-/// `PK.seed`, the public per-key hash salt.
-type PkSeed = [u8; N];
 
 const SLIP21_ROOT_LABEL: &[u8] = b"Starknet post-quantum account";
 const SLH_KEYGEN_TAG: &[u8] = b"SLH-DSA-BLAKE2s-128s keygen";
@@ -133,40 +126,23 @@ impl PqScheme {
     }
 }
 
-/// An SLH-DSA-BLAKE2s-128s key pair. The secret parts wipe on drop.
-pub(crate) struct SlhKey {
-    sk_seed: Zeroizing<[u8; N]>,
-    sk_prf: Zeroizing<[u8; N]>,
-    pk_seed: PkSeed,
-    pk_root: [u8; N],
-}
+/// An SLH-DSA-BLAKE2s-128s key pair.
+struct SlhKey(slh::SecretKey);
 
 impl SlhKey {
-    /// `slh_keygen_internal` (FIPS 205 Algorithm 18) from
-    /// `SK.seed || SK.prf || PK.seed`.
     fn from_seed(seed: &[u8; 3 * N]) -> Result<Self> {
-        let mut sk_seed = Zeroizing::new([0u8; N]);
-        let mut sk_prf = Zeroizing::new([0u8; N]);
-        let mut pk_seed = [0u8; N];
-        sk_seed.copy_from_slice(&seed[..N]);
-        sk_prf.copy_from_slice(&seed[N..2 * N]);
-        pk_seed.copy_from_slice(&seed[2 * N..]);
-        let suite = hash::HashSuite::new(&pk_seed)?;
-        let pk_root = slh::public_root(&suite, &sk_seed);
-        Ok(Self {
-            sk_seed,
-            sk_prf,
-            pk_seed,
-            pk_root,
-        })
+        slh::SecretKey::from_seed(seed).map(Self)
     }
 
     fn public_key(&self) -> Vec<Felt> {
-        vec![node_to_felt(&self.pk_seed), node_to_felt(&self.pk_root)]
+        vec![
+            node_to_felt(self.0.pk_seed()),
+            node_to_felt(self.0.pk_root()),
+        ]
     }
 
     fn sign(&self, hash: &Felt) -> Result<Vec<Felt>> {
-        let signature = slh::sign_internal(self, &pure_message(hash))?;
+        let signature = slh::sign_internal(&self.0, &pure_message(hash))?;
         Ok(signature.iter().map(node_to_felt).collect())
     }
 }
