@@ -2,8 +2,7 @@
 //! counts are fixed.
 
 use super::address::{Address, AddressType};
-use super::Node;
-use crate::pq_account::hash::HashSuite;
+use super::{HashSuite, Node};
 use zeroize::Zeroizing;
 
 /// Winternitz base (lg w = 4) and the chain counts it implies.
@@ -42,7 +41,7 @@ pub(super) fn wots_digits(message: &Node) -> Vec<u32> {
 }
 
 /// `chain` (Algorithm 5): `steps` applications of `F` from position `start`.
-fn chain(suite: &HashSuite, x: &Node, start: u32, steps: u32, adrs: &mut Address) -> Node {
+fn chain<S: HashSuite>(suite: &S, x: &Node, start: u32, steps: u32, adrs: &mut Address) -> Node {
     let mut tmp = *x;
     for j in start..start + steps {
         adrs.set_hash(j);
@@ -52,19 +51,24 @@ fn chain(suite: &HashSuite, x: &Node, start: u32, steps: u32, adrs: &mut Address
 }
 
 /// The secret value of WOTS+ chain `i` under the key pair `adrs` names.
-fn wots_secret(suite: &HashSuite, sk_seed: &Node, adrs: &Address, i: usize) -> Zeroizing<Node> {
+fn wots_secret<S: HashSuite>(
+    suite: &S,
+    sk_seed: &Node,
+    adrs: &Address,
+    i: usize,
+) -> Zeroizing<Node> {
     let mut sk_adrs = adrs.with_type_keeping_key_pair(AddressType::WotsPrf);
     sk_adrs.set_chain(i as u32);
     suite.prf(&sk_adrs, sk_seed)
 }
 
 /// Compresses the chain ends into a WOTS+ public key.
-fn wots_compress(suite: &HashSuite, ends: &[Node], adrs: &Address) -> Node {
+fn wots_compress<S: HashSuite>(suite: &S, ends: &[Node], adrs: &Address) -> Node {
     suite.t(&adrs.with_type_keeping_key_pair(AddressType::WotsPk), ends)
 }
 
 /// `wots_pkGen` (Algorithm 6).
-pub(super) fn wots_pk_gen(suite: &HashSuite, sk_seed: &Node, adrs: &Address) -> Node {
+pub(super) fn wots_pk_gen<S: HashSuite>(suite: &S, sk_seed: &Node, adrs: &Address) -> Node {
     let mut chain_adrs = *adrs;
     let ends: Vec<Node> = (0..LEN)
         .map(|i| {
@@ -77,8 +81,8 @@ pub(super) fn wots_pk_gen(suite: &HashSuite, sk_seed: &Node, adrs: &Address) -> 
 }
 
 /// `wots_sign` (Algorithm 7).
-pub(super) fn wots_sign(
-    suite: &HashSuite,
+pub(super) fn wots_sign<S: HashSuite>(
+    suite: &S,
     message: &Node,
     sk_seed: &Node,
     adrs: &Address,
@@ -96,8 +100,8 @@ pub(super) fn wots_sign(
 }
 
 /// `wots_pkFromSig` (Algorithm 8).
-pub(super) fn wots_pk_from_sig(
-    suite: &HashSuite,
+pub(super) fn wots_pk_from_sig<S: HashSuite>(
+    suite: &S,
     sig: &[Node],
     message: &Node,
     adrs: &Address,

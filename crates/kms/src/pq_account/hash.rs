@@ -20,55 +20,28 @@
 //! PRF outputs are returned in `Zeroizing` arrays.
 
 use crate::slh::address::Address;
-use crate::slh::{Node, N};
-use blake2::digest::block_api::{Block, Buffer, UpdateCore, VariableOutputCore};
-use blake2::digest::Output;
+use crate::slh::blake2s::{blake2s_from, new_core, DIGEST_LEN};
+use crate::slh::{HashSuite, Node, N};
+use blake2::digest::block_api::{Block, UpdateCore};
 use blake2::{Blake2s256, Blake2sVarCore, Digest};
-use krusty_kms_common::{KmsError, Result};
-use zeroize::{Zeroize, Zeroizing};
+use krusty_kms_common::Result;
+use zeroize::Zeroizing;
 
-/// BLAKE2s-256 output and block sizes.
-const DIGEST_LEN: usize = 32;
+/// BLAKE2s block size.
 const BLOCK_LEN: usize = 64;
 /// HMAC pad bytes (RFC 2104).
 const IPAD: u8 = 0x36;
 const OPAD: u8 = 0x5c;
 
-/// The per-key hash context: BLAKE2s after absorbing `PK.seed || 0^48`.
+/// The per-key hash context: `PK.seed`, which `H_msg` hashes on its own, and
+/// BLAKE2s after absorbing `PK.seed || 0^48`, which the other functions extend.
 #[derive(Clone)]
-pub(crate) struct HashSuite {
+pub(crate) struct Blake2sSuite {
+    pk_seed: Node,
     seeded: Blake2sVarCore,
 }
 
-fn new_core() -> Result<Blake2sVarCore> {
-    <Blake2sVarCore as VariableOutputCore>::new(DIGEST_LEN)
-        .map_err(|_| KmsError::CryptoError("BLAKE2s output size".to_string()))
-}
-
-/// `BLAKE2s(prefix-state || parts...)` on the core and its buffer, which both
-/// wipe on drop. The digest is returned wiped-on-drop as well.
-fn blake2s_from(mut core: Blake2sVarCore, parts: &[&[u8]]) -> Zeroizing<[u8; DIGEST_LEN]> {
-    let mut buffer = Buffer::<Blake2sVarCore>::default();
-    for part in parts {
-        buffer.digest_blocks(part, |blocks| core.update_blocks(blocks));
-    }
-    let mut digest = Output::<Blake2sVarCore>::default();
-    core.finalize_variable_core(&mut buffer, &mut digest);
-    let mut out = Zeroizing::new([0u8; DIGEST_LEN]);
-    out.copy_from_slice(&digest);
-    digest.as_mut_slice().zeroize();
-    out
-}
-
-impl HashSuite {
-    pub(crate) fn new(pk_seed: &Node) -> Result<Self> {
-        let mut seeded = new_core()?;
-        let mut block = Block::<Blake2sVarCore>::default();
-        block[..N].copy_from_slice(pk_seed);
-        seeded.update_blocks(core::slice::from_ref(&block));
-        Ok(Self { seeded })
-    }
-
+impl Blake2sSuite {
     /// `Trunc_n(BLAKE2s(PK.seed || 0^48 || ADRS || parts...))`.
     fn tweak(&self, adrs: &Address, parts: &[&[u8]]) -> Node {
         let adrs = adrs.fips_bytes();
@@ -77,56 +50,64 @@ impl HashSuite {
         all.extend_from_slice(parts);
         truncate(blake2s_from(self.seeded.clone(), &all).as_ref())
     }
+}
 
-    /// `F`, the WOTS+ chain and FORS leaf hash.
-    pub(crate) fn f(&self, adrs: &Address, m: &Node) -> Node {
+impl HashSuite for Blake2sSuite {
+    fn new(pk_seed: &Node) -> Result<Self> {
+        let mut seeded = new_core()?;
+        let mut block = Block::<Blake2sVarCore>::default();
+        block[..N].copy_from_slice(pk_seed);
+        seeded.update_blocks(core::slice::from_ref(&block));
+        Ok(Self {
+            pk_seed: *pk_seed,
+            seeded,
+        })
+    }
+
+    fn f(&self, adrs: &Address, m: &Node) -> Node {
         self.tweak(adrs, &[m])
     }
 
-    /// `H`, the Merkle node hash.
-    pub(crate) fn h(&self, adrs: &Address, left: &Node, right: &Node) -> Node {
+    fn h(&self, adrs: &Address, left: &Node, right: &Node) -> Node {
         self.tweak(adrs, &[left, right])
     }
 
-    /// `T_l` over `l` concatenated nodes.
-    pub(crate) fn t(&self, adrs: &Address, nodes: &[Node]) -> Node {
+    fn t(&self, adrs: &Address, nodes: &[Node]) -> Node {
         self.tweak(adrs, &[nodes.as_flattened()])
     }
 
-    /// `PRF`, a WOTS+ or FORS secret value. Secret: returned wiped-on-drop.
-    pub(crate) fn prf(&self, adrs: &Address, sk_seed: &Node) -> Zeroizing<Node> {
+    fn prf(&self, adrs: &Address, sk_seed: &Node) -> Zeroizing<Node> {
         Zeroizing::new(self.tweak(adrs, &[sk_seed]))
     }
-}
 
-/// `PRF_msg`, the deterministic randomizer `R`: HMAC-BLAKE2s keyed by `SK.prf`.
-pub(crate) fn prf_msg(sk_prf: &Node, opt_rand: &Node, message: &[u8]) -> Result<Node> {
-    let mut pad = Zeroizing::new([0u8; BLOCK_LEN]);
-    pad[..N].copy_from_slice(sk_prf);
-    pad.iter_mut().for_each(|byte| *byte ^= IPAD);
-    let inner = blake2s_from(new_core()?, &[pad.as_slice(), opt_rand, message]);
-    pad.iter_mut().for_each(|byte| *byte ^= IPAD ^ OPAD);
-    let mac = blake2s_from(new_core()?, &[pad.as_slice(), inner.as_slice()]);
-    Ok(truncate(mac.as_ref()))
-}
+    /// HMAC-BLAKE2s keyed by `SK.prf`.
+    fn prf_msg(&self, sk_prf: &Node, opt_rand: &Node, message: &[u8]) -> Result<Node> {
+        let mut pad = Zeroizing::new([0u8; BLOCK_LEN]);
+        pad[..N].copy_from_slice(sk_prf);
+        pad.iter_mut().for_each(|byte| *byte ^= IPAD);
+        let inner = blake2s_from(new_core()?, &[pad.as_slice(), opt_rand, message]);
+        pad.iter_mut().for_each(|byte| *byte ^= IPAD ^ OPAD);
+        let mac = blake2s_from(new_core()?, &[pad.as_slice(), inner.as_slice()]);
+        Ok(truncate(mac.as_ref()))
+    }
 
-/// `H_msg`: fills `out`, the `m`-byte digest that selects FORS indices and the
-/// hypertree leaf.
-pub(crate) fn h_msg(r: &Node, pk_seed: &Node, pk_root: &Node, message: &[u8], out: &mut [u8]) {
-    let inner = Blake2s256::new()
-        .chain_update(r)
-        .chain_update(pk_seed)
-        .chain_update(pk_root)
-        .chain_update(message)
-        .finalize();
-    for (counter, chunk) in (0u32..).zip(out.chunks_mut(DIGEST_LEN)) {
-        let block = Blake2s256::new()
+    /// MGF1-BLAKE2s with a 4-byte big-endian counter.
+    fn h_msg(&self, r: &Node, pk_root: &Node, message: &[u8], digest: &mut [u8]) {
+        let inner = Blake2s256::new()
             .chain_update(r)
-            .chain_update(pk_seed)
-            .chain_update(inner)
-            .chain_update(counter.to_be_bytes())
+            .chain_update(self.pk_seed)
+            .chain_update(pk_root)
+            .chain_update(message)
             .finalize();
-        chunk.copy_from_slice(&block[..chunk.len()]);
+        for (counter, chunk) in (0u32..).zip(digest.chunks_mut(DIGEST_LEN)) {
+            let block = Blake2s256::new()
+                .chain_update(r)
+                .chain_update(self.pk_seed)
+                .chain_update(inner)
+                .chain_update(counter.to_be_bytes())
+                .finalize();
+            chunk.copy_from_slice(&block[..chunk.len()]);
+        }
     }
 }
 
@@ -144,7 +125,7 @@ mod tests {
     #[test]
     fn tweak_matches_one_shot_blake2s() {
         let pk_seed = [7u8; N];
-        let suite = HashSuite::new(&pk_seed).unwrap();
+        let suite = Blake2sSuite::new(&pk_seed).unwrap();
         let mut adrs = Address::default();
         adrs.set_layer(3);
         adrs.set_tree(0x0102_0304_0506_0708);

@@ -2,8 +2,7 @@
 
 use super::address::{Address, AddressType};
 use super::tree::{auth_path, climb, merkle_levels};
-use super::{Node, Params};
-use crate::pq_account::hash::HashSuite;
+use super::{HashSuite, Node, Params};
 
 /// The global index of leaf `leaf` of FORS tree `tree`.
 fn fors_leaf_index(params: &Params, tree: usize, leaf: u32) -> u32 {
@@ -20,9 +19,9 @@ pub(super) fn fors_address(tree: u64, leaf: u32) -> Address {
 }
 
 /// `fors_sign` (Algorithm 16): per tree, the revealed secret and its path.
-pub(super) fn fors_sign(
+pub(super) fn fors_sign<S: HashSuite>(
     params: &Params,
-    suite: &HashSuite,
+    suite: &S,
     indices: &[u32],
     sk_seed: &Node,
     adrs: &Address,
@@ -51,9 +50,9 @@ pub(super) fn fors_sign(
 }
 
 /// `fors_pkFromSig` (Algorithm 17).
-pub(super) fn fors_pk_from_sig(
+pub(super) fn fors_pk_from_sig<S: HashSuite>(
     params: &Params,
-    suite: &HashSuite,
+    suite: &S,
     sig: &[Node],
     indices: &[u32],
     adrs: &Address,

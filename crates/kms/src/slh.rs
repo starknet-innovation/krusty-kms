@@ -1,17 +1,22 @@
-//! SLH-DSA (FIPS 205) at NIST category 1, over the BLAKE2s hash suite of
-//! `pq_account`.
+//! SLH-DSA (FIPS 205) at NIST category 1, generic over the hash suite that
+//! instantiates its six functions.
 //!
 //! Follows FIPS 205 Algorithms 1–20 with n = 16 and lg w = 4. [`Params`] holds
-//! the numbers of a parameter set; 128s is the only one.
+//! the numbers of a parameter set (128s is the only one); a [`HashSuite`]
+//! holds what differs between instantiations (which hash, how the address is
+//! encoded, what frames each input). The caller is `pq_account` (the account
+//! contract's BLAKE2s suite). Two of the address encodings have no caller
+//! outside tests yet: they are for the Starknet L1 signers that follow.
 //!
 //! Signing is deterministic: `opt_rand = PK.seed` (FIPS 205 §9.2).
 
 pub(crate) mod address;
+pub(crate) mod blake2s;
 mod fors;
 mod tree;
 mod wots;
 
-use crate::pq_account::hash::{h_msg, prf_msg, HashSuite};
+use address::Address;
 use krusty_kms_common::Result;
 use zeroize::Zeroizing;
 
@@ -107,6 +112,37 @@ impl Params {
     }
 }
 
+/// One instantiation of FIPS 205's hash functions, bound to a `PK.seed`.
+///
+/// What the engine relies on, beyond each function computing what its name
+/// says:
+///
+/// - `f`, `h`, `t`, `prf` and `h_msg` use the `pk_seed` given to
+///   [`HashSuite::new`]; the engine does not pass it to them again.
+///   `prf_msg` takes no `PK.seed` of its own. The engine passes `PK.seed` as
+///   its `opt_rand`, which makes signing deterministic, and a suite must hash
+///   `opt_rand` as given.
+/// - `h_msg` writes every byte of `digest`. The buffer arrives zeroed, and a
+///   short write would be used as a digest.
+/// - `prf` and `prf_msg` take secrets, and `prf` returns one. They run on
+///   hash state that wipes on drop, and `prf`'s result wipes on drop.
+pub(crate) trait HashSuite: Sized {
+    /// The suite for the key with public seed `pk_seed`.
+    fn new(pk_seed: &Node) -> Result<Self>;
+    /// `F`, the WOTS+ chain and FORS leaf hash.
+    fn f(&self, adrs: &Address, m: &Node) -> Node;
+    /// `H`, the Merkle node hash.
+    fn h(&self, adrs: &Address, left: &Node, right: &Node) -> Node;
+    /// `T_l` over `l` concatenated nodes.
+    fn t(&self, adrs: &Address, nodes: &[Node]) -> Node;
+    /// `PRF`, a WOTS+ or FORS secret value. Secret: returned wiped-on-drop.
+    fn prf(&self, adrs: &Address, sk_seed: &Node) -> Zeroizing<Node>;
+    /// `PRF_msg`, the randomizer `R`.
+    fn prf_msg(&self, sk_prf: &Node, opt_rand: &Node, message: &[u8]) -> Result<Node>;
+    /// `H_msg`: fills `digest`, whose length is the parameter set's `m`.
+    fn h_msg(&self, r: &Node, pk_root: &Node, message: &[u8], digest: &mut [u8]);
+}
+
 /// A key pair. The secret parts wipe on drop.
 pub(crate) struct SecretKey {
     sk_seed: Zeroizing<Node>,
@@ -118,14 +154,14 @@ pub(crate) struct SecretKey {
 impl SecretKey {
     /// `slh_keygen_internal` (FIPS 205 Algorithm 18) from
     /// `SK.seed || SK.prf || PK.seed`.
-    pub(crate) fn from_seed(params: &Params, seed: &[u8; SEED_LEN]) -> Result<Self> {
+    pub(crate) fn from_seed<S: HashSuite>(params: &Params, seed: &[u8; SEED_LEN]) -> Result<Self> {
         let mut sk_seed = Zeroizing::new([0u8; N]);
         let mut sk_prf = Zeroizing::new([0u8; N]);
         let mut pk_seed = [0u8; N];
         sk_seed.copy_from_slice(&seed[..N]);
         sk_prf.copy_from_slice(&seed[N..2 * N]);
         pk_seed.copy_from_slice(&seed[2 * N..]);
-        let pk_root = tree::public_root(params, &HashSuite::new(&pk_seed)?, &sk_seed);
+        let pk_root = tree::public_root(params, &S::new(&pk_seed)?, &sk_seed);
         Ok(Self {
             sk_seed,
             sk_prf,
@@ -158,24 +194,28 @@ fn split_digest(params: &Params, digest: &[u8]) -> (Vec<u32>, (u64, u32)) {
 }
 
 /// The message digest's selection for `message` under randomizer `r`.
-fn select(
+fn select<S: HashSuite>(
     params: &Params,
+    suite: &S,
     r: &Node,
-    pk_seed: &Node,
     pk_root: &Node,
     message: &[u8],
 ) -> (Vec<u32>, (u64, u32)) {
     let mut digest = [0u8; MAX_DIGEST_LEN];
     let digest = &mut digest[..params.digest_len()];
-    h_msg(r, pk_seed, pk_root, message, digest);
+    suite.h_msg(r, pk_root, message, digest);
     split_digest(params, digest)
 }
 
 /// `slh_sign_internal` (Algorithm 19) with `opt_rand = PK.seed`.
-pub(crate) fn sign_internal(params: &Params, key: &SecretKey, message: &[u8]) -> Result<Vec<Node>> {
-    let suite = HashSuite::new(&key.pk_seed)?;
-    let r = prf_msg(&key.sk_prf, &key.pk_seed, message)?;
-    let (indices, (tree, leaf)) = select(params, &r, &key.pk_seed, &key.pk_root, message);
+pub(crate) fn sign_internal<S: HashSuite>(
+    params: &Params,
+    key: &SecretKey,
+    message: &[u8],
+) -> Result<Vec<Node>> {
+    let suite = S::new(&key.pk_seed)?;
+    let r = suite.prf_msg(&key.sk_prf, &key.pk_seed, message)?;
+    let (indices, (tree, leaf)) = select(params, &suite, &r, &key.pk_root, message);
     let adrs = fors::fors_address(tree, leaf);
     let fors_sig = fors::fors_sign(params, &suite, &indices, &key.sk_seed, &adrs);
     let fors_pk = fors::fors_pk_from_sig(params, &suite, &fors_sig, &indices, &adrs);
@@ -194,7 +234,7 @@ pub(crate) fn sign_internal(params: &Params, key: &SecretKey, message: &[u8]) ->
 }
 
 /// `slh_verify_internal` (Algorithm 20).
-pub(crate) fn verify_internal(
+pub(crate) fn verify_internal<S: HashSuite>(
     params: &Params,
     pk_seed: &Node,
     pk_root: &Node,
@@ -204,10 +244,10 @@ pub(crate) fn verify_internal(
     if sig.len() != params.signature_nodes() {
         return Ok(false);
     }
-    let suite = HashSuite::new(pk_seed)?;
+    let suite = S::new(pk_seed)?;
     let (r, rest) = sig.split_at(1);
     let (fors_sig, ht_sig) = rest.split_at(params.fors_sig_nodes());
-    let (indices, position) = select(params, &r[0], pk_seed, pk_root, message);
+    let (indices, position) = select(params, &suite, &r[0], pk_root, message);
     let adrs = fors::fors_address(position.0, position.1);
     let fors_pk = fors::fors_pk_from_sig(params, &suite, fors_sig, &indices, &adrs);
     Ok(tree::ht_verify(

@@ -131,7 +131,7 @@ struct SlhKey(slh::SecretKey);
 
 impl SlhKey {
     fn from_seed(seed: &[u8; slh::SEED_LEN]) -> Result<Self> {
-        slh::SecretKey::from_seed(&Params::S128, seed).map(Self)
+        slh::SecretKey::from_seed::<hash::Blake2sSuite>(&Params::S128, seed).map(Self)
     }
 
     fn public_key(&self) -> Vec<Felt> {
@@ -142,7 +142,8 @@ impl SlhKey {
     }
 
     fn sign(&self, hash: &Felt) -> Result<Vec<Felt>> {
-        let signature = slh::sign_internal(&Params::S128, &self.0, &pure_message(hash))?;
+        let message = pure_message(hash);
+        let signature = slh::sign_internal::<hash::Blake2sSuite>(&Params::S128, &self.0, &message)?;
         Ok(signature.iter().map(node_to_felt).collect())
     }
 }
@@ -287,7 +288,13 @@ pub fn verify_pq_hash(
             else {
                 return Ok(false);
             };
-            slh::verify_internal(&Params::S128, &key[0], &key[1], &pure_message(hash), &nodes)
+            slh::verify_internal::<hash::Blake2sSuite>(
+                &Params::S128,
+                &key[0],
+                &key[1],
+                &pure_message(hash),
+                &nodes,
+            )
         }
         PqScheme::Falcon512 => Ok(falcon::verify(public_key, hash, signature)),
     }
