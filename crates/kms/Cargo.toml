@@ -47,7 +47,7 @@ sha3 = "0.12"
 # with `pq-falcon` the key generation and signing randomness, whose
 # secret-derived state `zeroize` wipes on drop.
 shake = { version = "0.1", features = ["zeroize"] }
-# BLAKE2s for SLH-DSA-BLAKE2s-128s post-quantum account keys; `zeroize` wipes hasher
+# BLAKE2s for the post-quantum account keys and Starknet L1's SLH-BLAKE2s-128s; `zeroize` wipes hasher
 # state, which holds SK.seed during PRF calls.
 blake2 = { version = "0.11", default-features = false, features = ["zeroize"] }
 # Falcon-512 post-quantum account keys (`pq-falcon`). Pinned exactly: key

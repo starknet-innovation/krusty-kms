@@ -8,7 +8,8 @@ All notable changes to the published Rust crates are documented here.
 
 - `l1_account` in `krusty-kms`: keys and addresses for Starknet L1, the
   network whose transactions carry an SLH-DSA signature. `L1Scheme` names a
-  scheme of the network; SLH-DSA-SHA2-128s is the first. `l1_public_key` and
+  scheme of the network: SLH-DSA-SHA2-128s, or SLH-BLAKE2s-128s, the network's
+  own BLAKE2s instantiation of SLH-DSA. `l1_public_key` and
   `l1_public_key_from_seed` derive the key of a scheme and account index, and
   `l1_address` gives the address of a key. The derivation mapping is a
   compatibility contract from this release on. The address is provisional:

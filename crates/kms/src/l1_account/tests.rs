@@ -1,7 +1,6 @@
 //! Starknet L1 signer checks. `tests/fixtures/l1_account_vectors.json` is the
 //! output of `tools/l1-account-vectors.rs`, run in the network's `ledger_core`
-//! crate. An authorization is compared through its SHA-256. The tag 2 rows wait for
-//! that scheme.
+//! crate. An authorization is compared through its SHA-256.
 
 use super::*;
 use serde::Deserialize;
@@ -10,6 +9,8 @@ use sha2::{Digest as _, Sha256};
 const VECTORS: &str = include_str!("../../tests/fixtures/l1_account_vectors.json");
 const MNEMONIC: &str =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+const SCHEMES: [L1Scheme; 2] = L1Scheme::ALL;
+/// The scheme of the checks that do not depend on one: its hash is the faster.
 const SCHEME: L1Scheme = L1Scheme::SlhDsaSha2_128s;
 
 #[derive(Deserialize)]
@@ -29,40 +30,46 @@ fn bytes<const L: usize>(hex_text: &str) -> [u8; L] {
         .expect("fixture length")
 }
 
-/// The fixture's rows for the schemes built here.
 fn vectors() -> Vec<(L1Scheme, Vector)> {
     let vectors: Vec<Vector> = serde_json::from_str(VECTORS).unwrap();
     assert_eq!(vectors.len(), 4);
-    let known: Vec<_> = vectors
+    vectors
         .into_iter()
-        .filter_map(|vector| Some((L1Scheme::from_tag(vector.tag).ok()?, vector)))
-        .collect();
-    assert_eq!(known.len(), 2);
-    known
+        .map(|vector| (L1Scheme::from_tag(vector.tag).unwrap(), vector))
+        .collect()
 }
 
 #[test]
-fn the_tag_round_trips_and_unknown_tags_fail() {
-    assert_eq!(L1Scheme::from_tag(1).unwrap(), SCHEME);
-    assert_eq!(SCHEME.tag(), 1);
-    for tag in [0, 2, 0xff] {
+fn tags_round_trip_and_unknown_tags_fail() {
+    for (tag, scheme) in (1..).zip(SCHEMES) {
+        assert_eq!(L1Scheme::from_tag(tag).unwrap(), scheme);
+        assert_eq!(scheme.tag(), tag);
+    }
+    for tag in [0, 3, 0xff] {
         assert!(matches!(
             L1Scheme::from_tag(tag),
             Err(KmsError::InvalidDerivationPath(_))
         ));
     }
+    // `L1Scheme::ALL`, which the longest authorization is taken over, misses
+    // no scheme a tag names.
+    let named = (0..=u8::MAX).filter(|tag| L1Scheme::from_tag(*tag).is_ok());
+    assert_eq!(named.count(), L1Scheme::ALL.len());
 }
 
 /// A scheme's name is its key derivation label, so it must not move.
 #[test]
-fn the_scheme_name_is_pinned() {
-    assert_eq!(SCHEME.name(), "SLH-DSA-SHA2-128s");
+fn scheme_names_are_pinned() {
+    let names = SCHEMES.map(L1Scheme::name);
+    assert_eq!(names, ["SLH-DSA-SHA2-128s", "SLH-BLAKE2s-128s"]);
 }
 
 #[test]
 fn authorization_lengths_are_pinned() {
-    assert_eq!(SCHEME.signature_bytes(), 7_856);
-    assert_eq!(SCHEME.authorization_bytes(), 7_889);
+    for scheme in SCHEMES {
+        assert_eq!(scheme.signature_bytes(), 7_856);
+        assert_eq!(scheme.authorization_bytes(), 7_889);
+    }
     assert_eq!(L1_MAX_AUTHORIZATION_BYTES, 7_889);
 }
 
@@ -85,46 +92,49 @@ fn keys_addresses_and_authorizations_match_the_reference() {
     }
 }
 
-/// One authorization serves every check: a 128s signature is the slow part
-/// of this module's tests.
+/// One authorization per scheme serves every check: a 128s signature is the
+/// slow part of this module's tests.
 #[test]
-fn an_authorization_verifies_and_anything_else_is_refused() {
+fn authorizations_verify_and_anything_else_is_refused() {
     let seed = [7u8; 64];
     let tx_hash = [0x5a; L1_TX_HASH_BYTES];
     fn refused(bytes: &[u8], hash: &[u8; L1_TX_HASH_BYTES]) -> bool {
         !l1_verify_tx(bytes, hash).unwrap()
     }
-    let authorization = l1_authorize_tx_from_seed(&seed, SCHEME, 0, &tx_hash).unwrap();
-    assert_eq!(authorization.len(), SCHEME.authorization_bytes());
-    assert_eq!(authorization[0], SCHEME.tag());
-    let public_key = l1_public_key_from_seed(&seed, SCHEME, 0).unwrap();
-    assert_eq!(authorization[1..33], public_key);
-    assert!(l1_verify_tx(&authorization, &tx_hash).unwrap());
+    for scheme in SCHEMES {
+        let authorization = l1_authorize_tx_from_seed(&seed, scheme, 0, &tx_hash).unwrap();
+        assert_eq!(authorization.len(), scheme.authorization_bytes());
+        assert_eq!(authorization[0], scheme.tag());
+        let public_key = l1_public_key_from_seed(&seed, scheme, 0).unwrap();
+        assert_eq!(authorization[1..33], public_key);
+        assert!(l1_verify_tx(&authorization, &tx_hash).unwrap());
 
-    let mut other_hash = tx_hash;
-    other_hash[31] ^= 1;
-    assert!(refused(&authorization, &other_hash));
-    for at in [1, 17, 33, 200, authorization.len() - 1] {
-        let mut tampered = authorization.clone();
-        tampered[at] ^= 1;
-        assert!(refused(&tampered, &tx_hash), "byte {at}");
-    }
-    assert!(refused(&authorization[..authorization.len() - 1], &tx_hash));
-    assert!(refused(
-        &[authorization.clone(), vec![0]].concat(),
-        &tx_hash
-    ));
-    let mut garbage = vec![0xa7; SCHEME.authorization_bytes()];
-    garbage[0] = SCHEME.tag();
-    assert!(refused(&garbage, &tx_hash));
-    assert!(refused(&[], &tx_hash));
-    assert!(refused(&[SCHEME.tag()], &tx_hash));
+        let mut other_hash = tx_hash;
+        other_hash[31] ^= 1;
+        assert!(refused(&authorization, &other_hash));
+        for at in [1, 17, 33, 200, authorization.len() - 1] {
+            let mut tampered = authorization.clone();
+            tampered[at] ^= 1;
+            assert!(refused(&tampered, &tx_hash), "{scheme:?} byte {at}");
+        }
+        assert!(refused(&authorization[..authorization.len() - 1], &tx_hash));
+        assert!(refused(
+            &[authorization.clone(), vec![0]].concat(),
+            &tx_hash
+        ));
+        let mut garbage = vec![0xa7; scheme.authorization_bytes()];
+        garbage[0] = scheme.tag();
+        assert!(refused(&garbage, &tx_hash));
+        assert!(refused(&[], &tx_hash));
+        assert!(refused(&[scheme.tag()], &tx_hash));
 
-    // No scheme has another tag: never `Ok(true)`.
-    for tag in (0..=u8::MAX).filter(|&tag| tag != SCHEME.tag()) {
-        let mut retagged = authorization.clone();
-        retagged[0] = tag;
-        assert!(!matches!(l1_verify_tx(&retagged, &tx_hash), Ok(true)));
+        // Another tag names the other scheme, whose check fails, or no scheme:
+        // never `Ok(true)`.
+        for tag in (0..=u8::MAX).filter(|&tag| tag != scheme.tag()) {
+            let mut retagged = authorization.clone();
+            retagged[0] = tag;
+            assert!(!matches!(l1_verify_tx(&retagged, &tx_hash), Ok(true)));
+        }
     }
 }
 
@@ -188,39 +198,73 @@ fn a_seed_must_be_64_bytes() {
 }
 
 #[test]
-fn keys_differ_by_index() {
+fn keys_differ_by_scheme_and_index() {
     let seed = [2u8; 64];
-    let key = |index| l1_public_key_from_seed(&seed, SCHEME, index).unwrap();
+    let key = |scheme, index| l1_public_key_from_seed(&seed, scheme, index).unwrap();
+    let first = key(SCHEME, 0);
     // PK.seed comes from the keygen seed, so it differs too, not only PK.root.
-    assert_ne!(key(0)[..N], key(1)[..N]);
+    assert_ne!(first[..N], key(SCHEME, 1)[..N]);
+    assert_ne!(first[..N], key(L1Scheme::SlhBlake2s128s, 0)[..N]);
+}
+
+#[test]
+fn an_address_commits_to_its_scheme() {
+    let public_key = [3u8; L1_PUBLIC_KEY_BYTES];
+    assert_ne!(
+        l1_address(L1Scheme::SlhDsaSha2_128s, &public_key),
+        l1_address(L1Scheme::SlhBlake2s128s, &public_key)
+    );
 }
 
 /// The derivation mapping is a compatibility contract: these keys must not
 /// move. Recorded from this implementation for the BIP-39 test mnemonic, and
-/// reproduced in full with Python's `hashlib` and `hmac` for the derivation
-/// and OpenSSL 4.1.1 for the key generation.
+/// reproduced in full outside it: Python's `hashlib` and `hmac` for the
+/// derivation, then OpenSSL 4.1.1 for the SHA-2 key generation and an
+/// independent Python implementation for the BLAKE2s one.
 #[test]
 fn derivation_from_the_test_mnemonic_is_pinned() {
+    let (sha2, blake2s) = (L1Scheme::SlhDsaSha2_128s, L1Scheme::SlhBlake2s128s);
     let expected = [
         (
+            sha2,
             None,
             0,
             "137f7e299bdc487b973a52dffab0bcfdc72a14198f5a951faa70e3c8ef340562",
         ),
         (
+            sha2,
             None,
             1,
             "d773286dc233a4f81ed4231c63bafa41b1e570c55daed58c9fa96243164a03bb",
         ),
         (
+            sha2,
             Some("TREZOR"),
             0,
             "c8c9e4a980527979f4a0198a4d8f6f83a13334117fc0eabcf0a65a9894c3f973",
         ),
+        (
+            blake2s,
+            None,
+            0,
+            "b05433ca6a6702ea357011391901d39b561febc7ee49f3bda648d5f4187409ea",
+        ),
+        (
+            blake2s,
+            None,
+            1,
+            "5804c4a9e02d02e2223752c734a56ebed4578a8ed2991e7f0bc6b4afadcfd4fe",
+        ),
+        (
+            blake2s,
+            Some("TREZOR"),
+            0,
+            "af5a59f4b7a729d26539187dd84d9127e9c1dac0d86a860b3c9f4481f8610f10",
+        ),
     ];
-    for (passphrase, index, public_key) in expected {
-        let derived = l1_public_key(MNEMONIC, passphrase, SCHEME, index).unwrap();
-        assert_eq!(hex::encode(derived), public_key, "index {index}");
+    for (scheme, passphrase, index, public_key) in expected {
+        let derived = l1_public_key(MNEMONIC, passphrase, scheme, index).unwrap();
+        assert_eq!(hex::encode(derived), public_key, "{scheme:?} index {index}");
     }
     assert!(l1_public_key("not a mnemonic", None, SCHEME, 0).is_err());
 }
