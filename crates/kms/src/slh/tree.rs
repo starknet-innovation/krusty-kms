@@ -6,15 +6,14 @@
 
 use super::address::{Address, AddressType};
 use super::wots::{wots_pk_from_sig, wots_pk_gen, wots_sign, LEN};
-use super::{Node, Params};
-use crate::pq_account::hash::HashSuite;
+use super::{HashSuite, Node, Params};
 
 /// Every level of a Merkle tree, leaves first. `adrs` carries the tree's
 /// type and position; `first_leaf` is the global index of its first leaf (a
 /// FORS tree's offset, 0 for XMSS), so level `z` node `u` has index
 /// `(first_leaf >> z) + u`.
-pub(super) fn merkle_levels(
-    suite: &HashSuite,
+pub(super) fn merkle_levels<S: HashSuite>(
+    suite: &S,
     leaves: Vec<Node>,
     adrs: &Address,
     first_leaf: u32,
@@ -53,8 +52,8 @@ pub(super) fn auth_path(levels: &[Vec<Node>], leaf: usize) -> Vec<Node> {
 
 /// Climbs from a leaf to its root along `auth` (Algorithm 11 lines 6–17 and
 /// Algorithm 17 lines 6–17). `leaf` is the global leaf index.
-pub(super) fn climb(
-    suite: &HashSuite,
+pub(super) fn climb<S: HashSuite>(
+    suite: &S,
     mut node: Node,
     leaf: u32,
     auth: &[Node],
@@ -73,9 +72,9 @@ pub(super) fn climb(
 }
 
 /// The XMSS tree at `adrs`'s layer and tree address, leaves first.
-fn xmss_levels(
+fn xmss_levels<S: HashSuite>(
     params: &Params,
-    suite: &HashSuite,
+    suite: &S,
     sk_seed: &Node,
     adrs: &Address,
 ) -> Vec<Vec<Node>> {
@@ -93,7 +92,7 @@ fn xmss_levels(
 }
 
 /// The root of the top XMSS tree: `PK.root` (Algorithm 18).
-pub(super) fn public_root(params: &Params, suite: &HashSuite, sk_seed: &Node) -> Node {
+pub(super) fn public_root<S: HashSuite>(params: &Params, suite: &S, sk_seed: &Node) -> Node {
     let mut adrs = Address::default();
     adrs.set_layer(params.d - 1);
     let levels = xmss_levels(params, suite, sk_seed, &adrs);
@@ -101,8 +100,8 @@ pub(super) fn public_root(params: &Params, suite: &HashSuite, sk_seed: &Node) ->
 }
 
 /// `xmss_pkFromSig` (Algorithm 11).
-fn xmss_pk_from_sig(
-    suite: &HashSuite,
+fn xmss_pk_from_sig<S: HashSuite>(
+    suite: &S,
     leaf: u32,
     sig: &[Node],
     message: &Node,
@@ -132,9 +131,9 @@ fn hypertree_path(params: &Params, mut tree: u64, mut leaf: u32) -> Vec<(u64, u3
 
 /// `ht_sign` (Algorithm 12), using each tree's computed root as the message
 /// of the layer above.
-pub(super) fn ht_sign(
+pub(super) fn ht_sign<S: HashSuite>(
     params: &Params,
-    suite: &HashSuite,
+    suite: &S,
     message: &Node,
     sk_seed: &Node,
     tree: u64,
@@ -158,9 +157,9 @@ pub(super) fn ht_sign(
 }
 
 /// `ht_verify` (Algorithm 13).
-pub(super) fn ht_verify(
+pub(super) fn ht_verify<S: HashSuite>(
     params: &Params,
-    suite: &HashSuite,
+    suite: &S,
     message: &Node,
     sig: &[Node],
     position: (u64, u32),
