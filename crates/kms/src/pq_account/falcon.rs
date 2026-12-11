@@ -33,16 +33,20 @@
 //! seed, from SHAKE-256 of a signing seed and the hash. The same hash always
 //! gives the same signature, and no fresh randomness is needed.
 
+#[cfg(feature = "pq-falcon-keys")]
+mod keygen;
 mod roots;
 #[cfg(feature = "pq-falcon")]
 mod signer;
 #[cfg(test)]
 mod tests;
 
+#[cfg(feature = "pq-falcon-keys")]
+pub(super) use keygen::{public_key, KEYGEN_SEED_LEN};
 #[cfg(feature = "pq-falcon")]
-pub(super) use signer::{FalconKey, KEYGEN_SEED_LEN, SIGNING_SEED_LEN};
+pub(super) use signer::{FalconKey, SIGNING_SEED_LEN};
 
-#[cfg(feature = "pq-falcon")]
+#[cfg(feature = "pq-falcon-keys")]
 use krusty_kms_common::KmsError;
 use shake::digest::{ExtendableOutput, Update, XofReader};
 use shake::Shake256;
@@ -172,8 +176,8 @@ fn centered(value: i64) -> i64 {
     }
 }
 
-// Used by `signer` (`pq-falcon`) and the tests.
-#[cfg_attr(not(feature = "pq-falcon"), allow(dead_code))]
+// Used by `keygen` (`pq-falcon-keys`), `signer` and the tests.
+#[cfg_attr(not(feature = "pq-falcon-keys"), allow(dead_code))]
 fn pack(poly: &Poly) -> Vec<Felt> {
     let half = |digits: &[u16]| {
         digits
@@ -235,7 +239,7 @@ fn le_felt(bytes: &[u8]) -> Felt {
     Felt::from_bytes_le(&le)
 }
 
-#[cfg(feature = "pq-falcon")]
+#[cfg(feature = "pq-falcon-keys")]
 fn crypto_error(message: impl Into<String>) -> KmsError {
     KmsError::CryptoError(format!("Falcon-512: {}", message.into()))
 }

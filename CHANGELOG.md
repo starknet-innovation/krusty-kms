@@ -4,6 +4,23 @@ All notable changes to the published Rust crates are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- `krusty-kms` feature `pq-falcon-keys`: Falcon-512 key generation alone
+  (`pq_public_key` and `pq_public_key_from_seed` for scheme 2), on the
+  published `fn-dsa-comm` and `fn-dsa-kgen` 0.4.0. Unlike `pq-falcon`, it
+  builds from crates.io without the workspace's patched `fn-dsa-sign`, so a
+  consumer that only needs public keys (a wallet's account discovery) can
+  turn it on. `pq-falcon` now includes it and still adds signing. Keys are
+  unchanged.
+
+### Changed
+
+- Without the Falcon features, `pq_public_key` for Falcon-512 now fails with
+  "Falcon-512 key generation needs the `pq-falcon-keys` feature", and
+  `sign_pq_hash` with "Falcon-512 signing needs the `pq-falcon` feature"
+  (both were one message naming `pq-falcon`). Still `KmsError::CryptoError`.
+
 ## [4.2.0] - 2026-12-09
 
 ### Added

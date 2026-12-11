@@ -47,6 +47,7 @@ check_lint_with() {
   local lint_args=("$@")
   run cargo clippy --workspace --all-targets --locked -- -D warnings "${lint_args[@]}"
   run cargo clippy -p krusty-kms-client --all-targets --features nats --locked -- -D warnings "${lint_args[@]}"
+  run cargo clippy -p krusty-kms --all-targets --no-default-features --features pq-falcon-keys --locked -- -D warnings "${lint_args[@]}"
   run cargo clippy -p krusty-kms --all-targets --features pq-falcon --locked -- -D warnings "${lint_args[@]}"
 }
 
@@ -66,6 +67,15 @@ check_examples() {
 check_tests() {
   run cargo test --workspace --locked --exclude krusty-kms-wasm
   run cargo test -p krusty-kms-client --locked --features nats
+  # `pq-falcon-keys` must build from crates.io, where the workspace's patched
+  # fn-dsa-sign is absent: it must never pull fn-dsa-sign in.
+  local keys_tree
+  keys_tree="$(cargo tree -p krusty-kms --locked --no-default-features --features pq-falcon-keys -e normal --prefix none)"
+  if grep -q '^fn-dsa-sign ' <<<"$keys_tree"; then
+    echo "pq-falcon-keys pulls in fn-dsa-sign" >&2
+    exit 1
+  fi
+  run cargo test -p krusty-kms --locked --no-default-features --features pq-falcon-keys --lib pq_account
   run cargo test -p krusty-kms --locked --features pq-falcon
 }
 
