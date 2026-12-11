@@ -1,6 +1,6 @@
 //! The FIPS 205 address `ADRS` (§4.2) as its fields, with three encodings.
 //! The account signer's hash suite absorbs the full one; the other two are
-//! for the hash suites of the Starknet L1 signers and have no caller yet.
+//! for the hash suites of the Starknet L1 signers; the last has no caller yet.
 //!
 //! ```text
 //! layer            hypertree layer
@@ -51,10 +51,6 @@ impl Address {
     /// (FIPS 205 §11.2): one byte of layer, eight of tree, one of type, then
     /// the last three words. The layer and the type keep their low byte, as
     /// the standard defines; both are below 256 for every parameter set.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "first used by the Starknet L1 signers")
-    )]
     pub(crate) fn compressed_bytes(&self) -> [u8; 22] {
         let mut bytes = [0u8; 22];
         bytes[0] = self.layer as u8;

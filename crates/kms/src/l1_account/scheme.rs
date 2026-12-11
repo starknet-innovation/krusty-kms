@@ -1,0 +1,104 @@
+//! The schemes of Starknet L1, and which hash suite each one runs the SLH-DSA
+//! engine with.
+
+use super::sha2_suite::Sha2Suite;
+use super::L1_PUBLIC_KEY_BYTES;
+use crate::slh::{self, Node, Params, N, SEED_LEN};
+use krusty_kms_common::{KmsError, Result};
+
+/// A signature scheme of Starknet L1.
+///
+/// The network may add schemes, so a `match` on this type needs a wildcard
+/// arm.
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum L1Scheme {
+    /// SLH-DSA-SHA2-128s, tag 1.
+    SlhDsaSha2_128s,
+}
+
+impl L1Scheme {
+    /// The scheme a wire tag names.
+    ///
+    /// # Errors
+    ///
+    /// [`KmsError::InvalidDerivationPath`] for a tag no scheme has.
+    pub fn from_tag(tag: u8) -> Result<Self> {
+        match tag {
+            1 => Ok(Self::SlhDsaSha2_128s),
+            _ => Err(KmsError::InvalidDerivationPath(format!(
+                "unknown Starknet L1 scheme tag {tag}"
+            ))),
+        }
+    }
+
+    /// The one-byte tag that names the scheme on the wire.
+    pub fn tag(self) -> u8 {
+        match self {
+            Self::SlhDsaSha2_128s => 1,
+        }
+    }
+
+    /// The scheme's name. It is also the scheme's key derivation label, so it
+    /// never changes.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::SlhDsaSha2_128s => "SLH-DSA-SHA2-128s",
+        }
+    }
+
+    pub(super) fn params(self) -> &'static Params {
+        match self {
+            Self::SlhDsaSha2_128s => &Params::S128,
+        }
+    }
+
+    /// The scheme's key pair from an SLH-DSA key generation seed. This is the
+    /// one place a scheme is paired with its hash suite for a key: the key
+    /// carries both from here on.
+    pub(super) fn keygen(self, seed: &[u8; SEED_LEN]) -> Result<L1Key> {
+        let key = match self {
+            Self::SlhDsaSha2_128s => {
+                SuiteKey::Sha2(slh::SecretKey::from_seed(self.params(), seed)?)
+            }
+        };
+        Ok(L1Key { scheme: self, key })
+    }
+}
+
+/// A key pair of one scheme. It carries the scheme, and under it the hash
+/// suite and parameter set, so nothing that uses a key names them again.
+pub(super) struct L1Key {
+    scheme: L1Scheme,
+    key: SuiteKey,
+}
+
+enum SuiteKey {
+    Sha2(slh::SecretKey<Sha2Suite>),
+}
+
+impl L1Key {
+    #[cfg_attr(not(test), expect(dead_code, reason = "first used by signing"))]
+    pub(super) fn scheme(&self) -> L1Scheme {
+        self.scheme
+    }
+
+    /// `PK.seed || PK.root`.
+    pub(super) fn public_key(&self) -> [u8; L1_PUBLIC_KEY_BYTES] {
+        let (pk_seed, pk_root) = match &self.key {
+            SuiteKey::Sha2(key) => (key.pk_seed(), key.pk_root()),
+        };
+        let mut public_key = [0u8; L1_PUBLIC_KEY_BYTES];
+        public_key[..N].copy_from_slice(pk_seed);
+        public_key[N..].copy_from_slice(pk_root);
+        public_key
+    }
+
+    /// The signature of `message`, under the suite the key was made with.
+    #[cfg_attr(not(test), expect(dead_code, reason = "first used by signing"))]
+    pub(super) fn sign(&self, message: &[u8]) -> Result<Vec<Node>> {
+        match &self.key {
+            SuiteKey::Sha2(key) => key.sign(message),
+        }
+    }
+}
