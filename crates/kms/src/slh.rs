@@ -55,6 +55,8 @@ const _: () = {
         // tree) and the chain or height into 16 bits each.
         assert!(set.d <= 1 << 16 && set.hp <= 16 && set.a < 1 << 16);
         assert!(wots::LEN < 1 << 16);
+        // `Address::compressed_bytes` gives the layer one byte.
+        assert!(set.d <= 1 << 8);
         i += 1;
     }
 };

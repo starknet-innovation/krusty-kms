@@ -84,8 +84,20 @@ pub const L1_PUBLIC_KEY_BYTES: usize = 2 * N;
 pub const L1_ADDRESS_BYTES: usize = 32;
 /// Bytes of a transaction hash.
 pub const L1_TX_HASH_BYTES: usize = 32;
-/// Bytes of the longest authorization. Every scheme's is this long today.
-pub const L1_MAX_AUTHORIZATION_BYTES: usize = L1Scheme::SlhDsaSha2_128s.authorization_bytes();
+/// Bytes of the longest authorization of any scheme. Every scheme's is this
+/// long today.
+pub const L1_MAX_AUTHORIZATION_BYTES: usize = {
+    let mut longest = 0;
+    let mut i = 0;
+    while i < L1Scheme::ALL.len() {
+        let bytes = L1Scheme::ALL[i].authorization_bytes();
+        if bytes > longest {
+            longest = bytes;
+        }
+        i += 1;
+    }
+    longest
+};
 /// Bytes of a BIP-39 seed.
 const BIP39_SEED_BYTES: usize = 64;
 
@@ -143,7 +155,11 @@ fn authorize(key: &L1Key, tx_hash: &[u8; L1_TX_HASH_BYTES]) -> Result<Vec<u8>> {
     let message = pure_message(tx_hash);
     let public_key = key.public_key();
     // A faulty signature is what a fault attack collects. It is wiped on
-    // every way out of here, and returned only once it has verified.
+    // every way out of here, and returned only once it has verified. The
+    // check does not stop every fault: one in computing the FORS signature,
+    // or a tree below the top layer, off the signing leaf's own path, leaves
+    // a signature that verifies, as what the layer above signs is computed
+    // from the faulty value.
     let signature = Zeroizing::new(key.sign(&message)?.into_flattened());
     let (nodes, _) = signature.as_chunks::<N>();
     if !scheme.verify(&public_key, &message, nodes)? {

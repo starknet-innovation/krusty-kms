@@ -9,7 +9,7 @@ use sha2::{Digest as _, Sha256};
 const VECTORS: &str = include_str!("../../tests/fixtures/l1_account_vectors.json");
 const MNEMONIC: &str =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
-const SCHEMES: [L1Scheme; 2] = [L1Scheme::SlhDsaSha2_128s, L1Scheme::SlhBlake2s128s];
+const SCHEMES: [L1Scheme; 2] = L1Scheme::ALL;
 /// The scheme of the checks that do not depend on one: its hash is the faster.
 const SCHEME: L1Scheme = L1Scheme::SlhDsaSha2_128s;
 
@@ -51,6 +51,10 @@ fn tags_round_trip_and_unknown_tags_fail() {
             Err(KmsError::InvalidDerivationPath(_))
         ));
     }
+    // `L1Scheme::ALL`, which the longest authorization is taken over, misses
+    // no scheme a tag names.
+    let named = (0..=u8::MAX).filter(|tag| L1Scheme::from_tag(*tag).is_ok());
+    assert_eq!(named.count(), L1Scheme::ALL.len());
 }
 
 /// A scheme's name is its key derivation label, so it must not move.
