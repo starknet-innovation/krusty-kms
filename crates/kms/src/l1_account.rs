@@ -1,12 +1,13 @@
 //! Transaction signers for Starknet L1, the network whose transactions carry
 //! a hash-based signature that the network itself checks.
 //!
-//! A scheme is named on the wire by a one-byte tag. One is built here so far,
-//! SLH-DSA (FIPS 205) in pure mode, deterministic:
+//! A scheme is named on the wire by a one-byte tag. Both are SLH-DSA's
+//! construction (FIPS 205) with the 128s parameters, pure mode, deterministic:
 //!
 //! | Tag | Scheme | Signature |
 //! |---|---|---|
 //! | 1 | SLH-DSA-SHA2-128s (FIPS 205) | 7,856 bytes |
+//! | 2 | SLH-BLAKE2s-128s (the network's BLAKE2s instantiation) | 7,856 bytes |
 //!
 //! These are not the post-quantum account signers of `pq_account`. The scheme
 //! numbers differ, the BLAKE2s constructions differ, and no key is shared.
@@ -60,6 +61,7 @@
 //! and hashers keyed by secrets wipe themselves on drop. The limits are those
 //! of `pq_account` (see its Memory section).
 
+mod blake2s_suite;
 mod scheme;
 mod sha2_suite;
 
