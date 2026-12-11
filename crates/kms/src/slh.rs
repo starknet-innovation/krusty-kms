@@ -5,10 +5,9 @@
 //! the numbers of a parameter set (128s is the only one); a [`HashSuite`]
 //! holds what differs between instantiations (which hash, how the address is
 //! encoded, what frames each input). A [`SecretKey`] is tied to the suite and
-//! the set it was made with, so it cannot sign under another. The caller is
-//! `pq_account` (the account contract's BLAKE2s suite). Two of the address
-//! encodings have no caller outside tests yet: they are for the Starknet L1
-//! signers that follow. `blake2s` holds what BLAKE2s suites share.
+//! the set it was made with, so it cannot sign under another. The callers are
+//! `pq_account` (the account contract's BLAKE2s suite) and `l1_account`
+//! (Starknet L1's schemes). `blake2s` holds what BLAKE2s suites share.
 //!
 //! Signing is deterministic: `opt_rand = PK.seed` (FIPS 205 §9.2).
 
