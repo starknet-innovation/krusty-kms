@@ -109,20 +109,15 @@ pub(crate) fn prf_msg(sk_prf: &Node, opt_rand: &Node, message: &[u8]) -> Result<
     Ok(truncate(mac.as_ref()))
 }
 
-/// `H_msg`: the `m`-byte digest that selects FORS indices and the hypertree leaf.
-pub(crate) fn h_msg<const M: usize>(
-    r: &Node,
-    pk_seed: &Node,
-    pk_root: &Node,
-    message: &[u8],
-) -> [u8; M] {
+/// `H_msg`: fills `out`, the `m`-byte digest that selects FORS indices and the
+/// hypertree leaf.
+pub(crate) fn h_msg(r: &Node, pk_seed: &Node, pk_root: &Node, message: &[u8], out: &mut [u8]) {
     let inner = Blake2s256::new()
         .chain_update(r)
         .chain_update(pk_seed)
         .chain_update(pk_root)
         .chain_update(message)
         .finalize();
-    let mut out = [0u8; M];
     for (counter, chunk) in (0u32..).zip(out.chunks_mut(DIGEST_LEN)) {
         let block = Blake2s256::new()
             .chain_update(r)
@@ -132,7 +127,6 @@ pub(crate) fn h_msg<const M: usize>(
             .finalize();
         chunk.copy_from_slice(&block[..chunk.len()]);
     }
-    out
 }
 
 fn truncate(digest: &[u8]) -> Node {
