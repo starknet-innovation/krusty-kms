@@ -167,6 +167,16 @@ that check is never returned, and the signature is wiped on every way out;
 the engine's intermediate copies of it are not, which is the memory limit
 `pq_account` documents.
 
+The check does not stop every fault. A fault in computing the FORS signature,
+or a tree below the top layer off the signing leaf's own path, gives a
+signature that verifies. The FORS public key is recomputed from the FORS
+signature, and each lower tree's root from the same nodes its authentication
+path is read from, so the layer above signs the faulty value, and that layer's
+WOTS+ key has then signed a message other than the one a clean run signs.
+Signing twice and comparing would catch a transient fault of either kind, at
+twice the signing time. Krusty does not, as fault injection on the host is
+outside what a software signer defends against.
+
 ### Engine
 
 Before this work, `pq_account/slh.rs` is FIPS 205's algorithms fixed to the

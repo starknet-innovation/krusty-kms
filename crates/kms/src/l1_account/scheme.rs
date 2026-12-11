@@ -21,6 +21,9 @@ pub enum L1Scheme {
 }
 
 impl L1Scheme {
+    /// Every scheme, in tag order.
+    pub(super) const ALL: [Self; 2] = [Self::SlhDsaSha2_128s, Self::SlhBlake2s128s];
+
     /// The scheme a wire tag names.
     ///
     /// # Errors

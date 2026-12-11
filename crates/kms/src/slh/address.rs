@@ -50,7 +50,8 @@ impl Address {
     /// The 22-byte compressed address `ADRSc` of the SHA-2 instantiation
     /// (FIPS 205 §11.2): one byte of layer, eight of tree, one of type, then
     /// the last three words. The layer and the type keep their low byte, as
-    /// the standard defines; both are below 256 for every parameter set.
+    /// the standard defines: `slh.rs` asserts that every parameter set's layers
+    /// fit, and no address type is above 6.
     pub(crate) fn compressed_bytes(&self) -> [u8; 22] {
         let mut bytes = [0u8; 22];
         bytes[0] = self.layer as u8;
