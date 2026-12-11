@@ -1,6 +1,7 @@
 //! The schemes of Starknet L1, and which hash suite each one runs the SLH-DSA
 //! engine with.
 
+use super::blake2s_suite::L1Blake2s;
 use super::sha2_suite::Sha2Suite;
 use super::L1_PUBLIC_KEY_BYTES;
 use crate::slh::{self, Node, Params, N, SEED_LEN};
@@ -15,6 +16,8 @@ use krusty_kms_common::{KmsError, Result};
 pub enum L1Scheme {
     /// SLH-DSA-SHA2-128s, tag 1.
     SlhDsaSha2_128s,
+    /// SLH-BLAKE2s-128s, tag 2.
+    SlhBlake2s128s,
 }
 
 impl L1Scheme {
@@ -26,6 +29,7 @@ impl L1Scheme {
     pub fn from_tag(tag: u8) -> Result<Self> {
         match tag {
             1 => Ok(Self::SlhDsaSha2_128s),
+            2 => Ok(Self::SlhBlake2s128s),
             _ => Err(KmsError::InvalidDerivationPath(format!(
                 "unknown Starknet L1 scheme tag {tag}"
             ))),
@@ -36,6 +40,7 @@ impl L1Scheme {
     pub fn tag(self) -> u8 {
         match self {
             Self::SlhDsaSha2_128s => 1,
+            Self::SlhBlake2s128s => 2,
         }
     }
 
@@ -44,6 +49,7 @@ impl L1Scheme {
     pub fn name(self) -> &'static str {
         match self {
             Self::SlhDsaSha2_128s => "SLH-DSA-SHA2-128s",
+            Self::SlhBlake2s128s => "SLH-BLAKE2s-128s",
         }
     }
 
@@ -59,7 +65,7 @@ impl L1Scheme {
 
     pub(super) const fn params(self) -> &'static Params {
         match self {
-            Self::SlhDsaSha2_128s => &Params::S128,
+            Self::SlhDsaSha2_128s | Self::SlhBlake2s128s => &Params::S128,
         }
     }
 
@@ -70,6 +76,9 @@ impl L1Scheme {
         let key = match self {
             Self::SlhDsaSha2_128s => {
                 SuiteKey::Sha2(slh::SecretKey::from_seed(self.params(), seed)?)
+            }
+            Self::SlhBlake2s128s => {
+                SuiteKey::Blake2s(slh::SecretKey::from_seed(self.params(), seed)?)
             }
         };
         Ok(L1Key { scheme: self, key })
@@ -91,6 +100,9 @@ impl L1Scheme {
             Self::SlhDsaSha2_128s => {
                 slh::verify_internal::<Sha2Suite>(params, pk_seed, pk_root, message, sig)
             }
+            Self::SlhBlake2s128s => {
+                slh::verify_internal::<L1Blake2s>(params, pk_seed, pk_root, message, sig)
+            }
         }
     }
 }
@@ -104,6 +116,7 @@ pub(super) struct L1Key {
 
 enum SuiteKey {
     Sha2(slh::SecretKey<Sha2Suite>),
+    Blake2s(slh::SecretKey<L1Blake2s>),
 }
 
 impl L1Key {
@@ -115,6 +128,7 @@ impl L1Key {
     pub(super) fn public_key(&self) -> [u8; L1_PUBLIC_KEY_BYTES] {
         let (pk_seed, pk_root) = match &self.key {
             SuiteKey::Sha2(key) => (key.pk_seed(), key.pk_root()),
+            SuiteKey::Blake2s(key) => (key.pk_seed(), key.pk_root()),
         };
         let mut public_key = [0u8; L1_PUBLIC_KEY_BYTES];
         public_key[..N].copy_from_slice(pk_seed);
@@ -126,6 +140,7 @@ impl L1Key {
     pub(super) fn sign(&self, message: &[u8]) -> Result<Vec<Node>> {
         match &self.key {
             SuiteKey::Sha2(key) => key.sign(message),
+            SuiteKey::Blake2s(key) => key.sign(message),
         }
     }
 }
