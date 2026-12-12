@@ -62,7 +62,10 @@ pub use encryption::{
 };
 pub use eth_signer::{EthCoordinate, EthSigner};
 pub use keystore::{decrypt_ethers_keystore, decrypt_keystore, encrypt_keystore};
-pub use l1_account::{l1_address, l1_public_key, l1_public_key_from_seed, L1Scheme};
+pub use l1_account::{
+    l1_address, l1_authorize_tx, l1_authorize_tx_from_seed, l1_public_key, l1_public_key_from_seed,
+    l1_verify_tx, L1Scheme,
+};
 pub use mnemonic::{generate_mnemonic, mnemonic_from_entropy, mnemonic_to_seed, validate_mnemonic};
 pub use multisig::{OpenZeppelinMultisig, OzMultisigDeploymentDescriptor};
 pub use nostr_application_data::{

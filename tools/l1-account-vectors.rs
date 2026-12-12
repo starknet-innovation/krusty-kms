@@ -4,6 +4,18 @@
 //! `crates/ledger_core/examples/l1_vectors.rs` in a checkout of
 //! starkware-libs/starknet-l1 (the fixture was made at commit 3de81e7) and run
 //! `cargo run --release -p ledger_core --example l1_vectors > l1_account_vectors.json`.
+//!
+//! `ledger_core` takes its tag 1 scheme from the RustCrypto `slh-dsa` crate. OpenSSL 4.1.1
+//! reproduces SLH-DSA-SHA2-128s keys and authorizations from a keygen seed:
+//!
+//! ```text
+//! openssl genpkey -algorithm SLH-DSA-SHA2-128s -pkeyopt hexseed:<seed> -out key.pem
+//! openssl pkeyutl -sign -rawin -inkey key.pem -in <tx_hash as 32 raw bytes> -out sig.bin \
+//!   -pkeyopt hexcontext-string:<hex of "SNPQ/TX-AUTHORIZATION/v0"> -pkeyopt deterministic:1
+//! ```
+//!
+//! The authorization is `tag || public key || sig.bin`; the public key is the last 32 bytes of
+//! `openssl pkey -in key.pem -pubout -outform DER`.
 use ledger_core::authorization::{SignatureScheme, SigningKey};
 use ledger_core::encoding::Encode;
 use ledger_core::hash::Digest;
