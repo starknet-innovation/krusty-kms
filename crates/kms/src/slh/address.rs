@@ -12,7 +12,7 @@
 /// `ADRS` types (FIPS 205 Table 1).
 #[derive(Clone, Copy)]
 #[repr(u32)]
-pub(super) enum AddressType {
+pub(crate) enum AddressType {
     WotsHash = 0,
     WotsPk = 1,
     Tree = 2,
@@ -23,10 +23,10 @@ pub(super) enum AddressType {
 }
 
 #[derive(Clone, Copy, Default)]
-pub(super) struct Address([u8; 32]);
+pub(crate) struct Address([u8; 32]);
 
 impl Address {
-    pub(super) fn as_bytes(&self) -> &[u8; 32] {
+    pub(crate) fn as_bytes(&self) -> &[u8; 32] {
         &self.0
     }
 
@@ -40,48 +40,48 @@ impl Address {
         u32::from_be_bytes(bytes)
     }
 
-    pub(super) fn set_layer(&mut self, layer: u32) {
+    pub(crate) fn set_layer(&mut self, layer: u32) {
         self.set_word(0, layer);
     }
 
-    pub(super) fn set_tree(&mut self, tree: u64) {
+    pub(crate) fn set_tree(&mut self, tree: u64) {
         self.0[4..8].fill(0);
         self.0[8..16].copy_from_slice(&tree.to_be_bytes());
     }
 
     /// `setTypeAndClear`: sets the type and zeroes the three words after it.
-    pub(super) fn set_type_and_clear(&mut self, kind: AddressType) {
+    pub(crate) fn set_type_and_clear(&mut self, kind: AddressType) {
         self.set_word(16, kind as u32);
         self.0[20..32].fill(0);
     }
 
-    pub(super) fn set_key_pair(&mut self, key_pair: u32) {
+    pub(crate) fn set_key_pair(&mut self, key_pair: u32) {
         self.set_word(20, key_pair);
     }
 
-    pub(super) fn key_pair(&self) -> u32 {
+    pub(crate) fn key_pair(&self) -> u32 {
         self.word(20)
     }
 
-    pub(super) fn set_chain(&mut self, chain: u32) {
+    pub(crate) fn set_chain(&mut self, chain: u32) {
         self.set_word(24, chain);
     }
 
-    pub(super) fn set_tree_height(&mut self, height: u32) {
+    pub(crate) fn set_tree_height(&mut self, height: u32) {
         self.set_word(24, height);
     }
 
-    pub(super) fn set_hash(&mut self, hash: u32) {
+    pub(crate) fn set_hash(&mut self, hash: u32) {
         self.set_word(28, hash);
     }
 
-    pub(super) fn set_tree_index(&mut self, index: u32) {
+    pub(crate) fn set_tree_index(&mut self, index: u32) {
         self.set_word(28, index);
     }
 
     /// A copy of this address with another type and the same key pair, as
     /// FIPS 205 builds `skADRS` and `wotspkADRS`.
-    pub(super) fn with_type_keeping_key_pair(&self, kind: AddressType) -> Self {
+    pub(crate) fn with_type_keeping_key_pair(&self, kind: AddressType) -> Self {
         let mut other = *self;
         other.set_type_and_clear(kind);
         other.set_key_pair(self.key_pair());

@@ -137,10 +137,6 @@
       "lines": 496
     },
     {
-      "path": "crates/kms/src/pq_account/slh.rs",
-      "lines": 424
-    },
-    {
       "path": "crates/kms/src/tx_hash.rs",
       "lines": 1147
     },

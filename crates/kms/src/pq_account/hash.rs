@@ -19,8 +19,8 @@
 //! `Blake2s256` wrapper does not promise that, so it only hashes public data.
 //! PRF outputs are returned in `Zeroizing` arrays.
 
-use super::address::Address;
-use super::{PkSeed, N};
+use crate::slh::address::Address;
+use crate::slh::{Node, N};
 use blake2::digest::block_api::{Block, Buffer, UpdateCore, VariableOutputCore};
 use blake2::digest::Output;
 use blake2::{Blake2s256, Blake2sVarCore, Digest};
@@ -34,12 +34,9 @@ const BLOCK_LEN: usize = 64;
 const IPAD: u8 = 0x36;
 const OPAD: u8 = 0x5c;
 
-/// One `n`-byte value: a tree node, a chain value or a signature element.
-pub(super) type Node = [u8; N];
-
 /// The per-key hash context: BLAKE2s after absorbing `PK.seed || 0^48`.
 #[derive(Clone)]
-pub(super) struct HashSuite {
+pub(crate) struct HashSuite {
     seeded: Blake2sVarCore,
 }
 
@@ -64,7 +61,7 @@ fn blake2s_from(mut core: Blake2sVarCore, parts: &[&[u8]]) -> Zeroizing<[u8; DIG
 }
 
 impl HashSuite {
-    pub(super) fn new(pk_seed: &PkSeed) -> Result<Self> {
+    pub(crate) fn new(pk_seed: &Node) -> Result<Self> {
         let mut seeded = new_core()?;
         let mut block = Block::<Blake2sVarCore>::default();
         block[..N].copy_from_slice(pk_seed);
@@ -81,28 +78,28 @@ impl HashSuite {
     }
 
     /// `F`, the WOTS+ chain and FORS leaf hash.
-    pub(super) fn f(&self, adrs: &Address, m: &Node) -> Node {
+    pub(crate) fn f(&self, adrs: &Address, m: &Node) -> Node {
         self.tweak(adrs, &[m])
     }
 
     /// `H`, the Merkle node hash.
-    pub(super) fn h(&self, adrs: &Address, left: &Node, right: &Node) -> Node {
+    pub(crate) fn h(&self, adrs: &Address, left: &Node, right: &Node) -> Node {
         self.tweak(adrs, &[left, right])
     }
 
     /// `T_l` over `l` concatenated nodes.
-    pub(super) fn t(&self, adrs: &Address, nodes: &[Node]) -> Node {
+    pub(crate) fn t(&self, adrs: &Address, nodes: &[Node]) -> Node {
         self.tweak(adrs, &[nodes.as_flattened()])
     }
 
     /// `PRF`, a WOTS+ or FORS secret value. Secret: returned wiped-on-drop.
-    pub(super) fn prf(&self, adrs: &Address, sk_seed: &Node) -> Zeroizing<Node> {
+    pub(crate) fn prf(&self, adrs: &Address, sk_seed: &Node) -> Zeroizing<Node> {
         Zeroizing::new(self.tweak(adrs, &[sk_seed]))
     }
 }
 
 /// `PRF_msg`, the deterministic randomizer `R`: HMAC-BLAKE2s keyed by `SK.prf`.
-pub(super) fn prf_msg(sk_prf: &Node, opt_rand: &Node, message: &[u8]) -> Result<Node> {
+pub(crate) fn prf_msg(sk_prf: &Node, opt_rand: &Node, message: &[u8]) -> Result<Node> {
     let mut pad = Zeroizing::new([0u8; BLOCK_LEN]);
     pad[..N].copy_from_slice(sk_prf);
     pad.iter_mut().for_each(|byte| *byte ^= IPAD);
@@ -113,9 +110,9 @@ pub(super) fn prf_msg(sk_prf: &Node, opt_rand: &Node, message: &[u8]) -> Result<
 }
 
 /// `H_msg`: the `m`-byte digest that selects FORS indices and the hypertree leaf.
-pub(super) fn h_msg<const M: usize>(
+pub(crate) fn h_msg<const M: usize>(
     r: &Node,
-    pk_seed: &PkSeed,
+    pk_seed: &Node,
     pk_root: &Node,
     message: &[u8],
 ) -> [u8; M] {
