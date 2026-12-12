@@ -41,6 +41,10 @@ const _: () = {
         // `base_2b` holds up to `a + 7` bits in a `u32`, and a FORS leaf's
         // global index `tree << a | leaf` is a `u32`.
         assert!(set.a <= 24 && ((set.k as u64) << set.a) <= u32::MAX as u64);
+        // `Address::l1_bytes` packs the layer, the key pair (a leaf of an XMSS
+        // tree) and the chain or height into 16 bits each.
+        assert!(set.d <= 1 << 16 && set.hp <= 16 && set.a < 1 << 16);
+        assert!(wots::LEN < 1 << 16);
         i += 1;
     }
 };

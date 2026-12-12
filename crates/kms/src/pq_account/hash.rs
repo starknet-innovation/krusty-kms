@@ -71,8 +71,9 @@ impl HashSuite {
 
     /// `Trunc_n(BLAKE2s(PK.seed || 0^48 || ADRS || parts...))`.
     fn tweak(&self, adrs: &Address, parts: &[&[u8]]) -> Node {
+        let adrs = adrs.fips_bytes();
         let mut all = Vec::with_capacity(parts.len() + 1);
-        all.push(adrs.as_bytes().as_slice());
+        all.push(adrs.as_slice());
         all.extend_from_slice(parts);
         truncate(blake2s_from(self.seeded.clone(), &all).as_ref())
     }
@@ -154,7 +155,7 @@ mod tests {
             let expected = Blake2s256::new()
                 .chain_update(pk_seed)
                 .chain_update(pad)
-                .chain_update(adrs.as_bytes())
+                .chain_update(adrs.fips_bytes())
                 .chain_update(input.as_flattened())
                 .finalize();
             assert_eq!(suite.t(&adrs, &input), truncate(&expected), "{nodes} nodes");
