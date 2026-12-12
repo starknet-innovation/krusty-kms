@@ -150,7 +150,7 @@ const VECTORS: &str = include_str!("../../tests/fixtures/pq_account_vectors.json
 #[derive(Deserialize)]
 struct Vectors {
     slh_dsa_blake2s_128s: Vec<Vector>,
-    #[cfg_attr(not(feature = "pq-falcon"), allow(dead_code))]
+    #[cfg_attr(not(feature = "pq-falcon-keys"), allow(dead_code))]
     falcon512: Vec<Vector>,
 }
 
@@ -234,11 +234,46 @@ fn print_falcon_vectors() {
     }
 }
 
-#[cfg(not(feature = "pq-falcon"))]
+/// Key generation alone needs only `pq-falcon-keys`, which builds on the
+/// published fn-dsa crates: every recorded public key, with no signing.
+#[cfg(feature = "pq-falcon-keys")]
+#[test]
+fn falcon_public_keys_match_the_recorded_vectors() {
+    let vectors: Vectors = serde_json::from_str(VECTORS).unwrap();
+    assert!(!vectors.falcon512.is_empty());
+    for vector in &vectors.falcon512 {
+        let passphrase = Some(vector.passphrase.as_str()).filter(|p| !p.is_empty());
+        let key = pq_public_key(
+            &vector.mnemonic,
+            passphrase,
+            PqScheme::Falcon512,
+            vector.account_index,
+        )
+        .unwrap();
+        assert_eq!(
+            &key,
+            &felts(vector.public_key.as_ref().expect("public key"))
+        );
+    }
+}
+
+#[cfg(not(feature = "pq-falcon-keys"))]
 #[test]
 fn falcon_keys_and_signing_need_the_feature() {
     let seed = test_seed(6);
     let scheme = PqScheme::Falcon512;
     assert!(pq_public_key_from_seed(&seed, scheme, 0).is_err());
+    assert!(sign_pq_hash_from_seed(&seed, scheme, 0, &Felt::ONE).is_err());
+}
+
+#[cfg(all(feature = "pq-falcon-keys", not(feature = "pq-falcon")))]
+#[test]
+fn falcon_signing_needs_the_signing_feature() {
+    let seed = test_seed(6);
+    let scheme = PqScheme::Falcon512;
+    assert_eq!(
+        pq_public_key_from_seed(&seed, scheme, 0).unwrap().len(),
+        FALCON_PUBLIC_KEY_FELTS
+    );
     assert!(sign_pq_hash_from_seed(&seed, scheme, 0, &Felt::ONE).is_err());
 }
