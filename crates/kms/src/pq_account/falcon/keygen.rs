@@ -3,6 +3,7 @@
 //! module.
 
 use super::{crypto_error, ntt, pack, Poly, DEGREE};
+use crate::zeroizing_hmac::hmac;
 use fn_dsa_comm::codec::modq_decode;
 use fn_dsa_comm::mq;
 use fn_dsa_kgen::{
@@ -10,13 +11,25 @@ use fn_dsa_kgen::{
     RngError, FN_DSA_LOGN_512,
 };
 use krusty_kms_common::Result;
+use sha2::Sha512;
 use shake::digest::{ExtendableOutput, Update, XofReader};
 use shake::Shake256;
 use starknet_types_core::felt::Felt;
 use zeroize::Zeroizing;
 
-/// Bytes of the seed `pq_account` derives for key generation.
-pub(in crate::pq_account) const KEYGEN_SEED_LEN: usize = 32;
+/// Bytes of the key generation seed.
+pub(super) const KEYGEN_SEED_LEN: usize = 32;
+
+const FALCON_KEYGEN_TAG: &[u8] = b"Falcon-512 keygen";
+
+/// The key generation seed of one account from its Falcon scheme key `k`
+/// (`HMAC-SHA512(K, "Falcon-512 keygen")[0..32]`, see `pq_account`).
+pub(in crate::pq_account) fn keygen_seed(k: &[u8]) -> Result<Zeroizing<[u8; KEYGEN_SEED_LEN]>> {
+    let keygen = hmac::<Sha512, 64>(k, &[FALCON_KEYGEN_TAG])?;
+    let mut seed = Zeroizing::new([0u8; KEYGEN_SEED_LEN]);
+    seed.copy_from_slice(&keygen[..KEYGEN_SEED_LEN]);
+    Ok(seed)
+}
 
 /// Falcon-512 encoded key sizes.
 pub(super) const SIGN_KEY_SIZE: usize = sign_key_size(FN_DSA_LOGN_512);

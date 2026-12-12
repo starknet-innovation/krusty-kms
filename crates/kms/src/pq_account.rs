@@ -76,8 +76,6 @@ type PkSeed = [u8; N];
 
 const SLIP21_ROOT_LABEL: &[u8] = b"Starknet post-quantum account";
 const SLH_KEYGEN_TAG: &[u8] = b"SLH-DSA-BLAKE2s-128s keygen";
-#[cfg(feature = "pq-falcon-keys")]
-const FALCON_KEYGEN_TAG: &[u8] = b"Falcon-512 keygen";
 #[cfg(feature = "pq-falcon")]
 const FALCON_SIGNING_TAG: &[u8] = b"Falcon-512 signing";
 
@@ -197,19 +195,10 @@ fn slh_key(seed: &[u8], account_index: u32) -> Result<SlhKey> {
     SlhKey::from_seed(&keygen_seed)
 }
 
-/// The Falcon keygen seed from the scheme key `k` for one account.
-#[cfg(feature = "pq-falcon-keys")]
-fn falcon_keygen_seed(k: &[u8]) -> Result<Zeroizing<[u8; falcon::KEYGEN_SEED_LEN]>> {
-    let keygen = hmac::<Sha512, 64>(k, &[FALCON_KEYGEN_TAG])?;
-    let mut keygen_seed = Zeroizing::new([0u8; falcon::KEYGEN_SEED_LEN]);
-    keygen_seed.copy_from_slice(&keygen[..falcon::KEYGEN_SEED_LEN]);
-    Ok(keygen_seed)
-}
-
 #[cfg(feature = "pq-falcon")]
 fn falcon_key(seed: &[u8], account_index: u32) -> Result<falcon::FalconKey> {
     let k = scheme_key(seed, PqScheme::Falcon512, account_index)?;
-    let keygen_seed = falcon_keygen_seed(k.as_ref())?;
+    let keygen_seed = falcon::keygen_seed(k.as_ref())?;
     let signing = hmac::<Sha512, 64>(k.as_ref(), &[FALCON_SIGNING_TAG])?;
     let mut signing_seed = Zeroizing::new([0u8; falcon::SIGNING_SEED_LEN]);
     signing_seed.copy_from_slice(&signing[..falcon::SIGNING_SEED_LEN]);
@@ -244,7 +233,7 @@ pub fn pq_public_key_from_seed(
         #[cfg(feature = "pq-falcon-keys")]
         PqScheme::Falcon512 => {
             let k = scheme_key(seed, PqScheme::Falcon512, account_index)?;
-            let keygen_seed = falcon_keygen_seed(k.as_ref())?;
+            let keygen_seed = falcon::keygen_seed(k.as_ref())?;
             falcon::public_key(&keygen_seed)
         }
         #[cfg(not(feature = "pq-falcon-keys"))]

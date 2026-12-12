@@ -42,7 +42,7 @@ mod signer;
 mod tests;
 
 #[cfg(feature = "pq-falcon-keys")]
-pub(super) use keygen::{public_key, KEYGEN_SEED_LEN};
+pub(super) use keygen::{keygen_seed, public_key};
 #[cfg(feature = "pq-falcon")]
 pub(super) use signer::{FalconKey, SIGNING_SEED_LEN};
 
