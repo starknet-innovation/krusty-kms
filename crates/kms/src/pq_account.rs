@@ -28,8 +28,9 @@
 //!           signing seed                 = HMAC-SHA512(K, "Falcon-512 signing")[0..32]
 //! ```
 //!
-//! Falcon-512 key generation and signing need the `pq-falcon` feature (see
-//! `falcon`); without it they fail, and verification still works.
+//! Falcon-512 key generation needs the `pq-falcon-keys` feature and signing
+//! the `pq-falcon` feature, which includes it (see `falcon`); without them
+//! they fail, and verification still works.
 //!
 //! # Messages and encoding
 //!
@@ -75,8 +76,6 @@ type PkSeed = [u8; N];
 
 const SLIP21_ROOT_LABEL: &[u8] = b"Starknet post-quantum account";
 const SLH_KEYGEN_TAG: &[u8] = b"SLH-DSA-BLAKE2s-128s keygen";
-#[cfg(feature = "pq-falcon")]
-const FALCON_KEYGEN_TAG: &[u8] = b"Falcon-512 keygen";
 #[cfg(feature = "pq-falcon")]
 const FALCON_SIGNING_TAG: &[u8] = b"Falcon-512 signing";
 
@@ -199,20 +198,23 @@ fn slh_key(seed: &[u8], account_index: u32) -> Result<SlhKey> {
 #[cfg(feature = "pq-falcon")]
 fn falcon_key(seed: &[u8], account_index: u32) -> Result<falcon::FalconKey> {
     let k = scheme_key(seed, PqScheme::Falcon512, account_index)?;
-    let keygen = hmac::<Sha512, 64>(k.as_ref(), &[FALCON_KEYGEN_TAG])?;
+    let keygen_seed = falcon::keygen_seed(k.as_ref())?;
     let signing = hmac::<Sha512, 64>(k.as_ref(), &[FALCON_SIGNING_TAG])?;
-    let mut keygen_seed = Zeroizing::new([0u8; falcon::KEYGEN_SEED_LEN]);
     let mut signing_seed = Zeroizing::new([0u8; falcon::SIGNING_SEED_LEN]);
-    keygen_seed.copy_from_slice(&keygen[..falcon::KEYGEN_SEED_LEN]);
     signing_seed.copy_from_slice(&signing[..falcon::SIGNING_SEED_LEN]);
     falcon::FalconKey::from_seeds(&keygen_seed, &signing_seed)
 }
 
-#[cfg(not(feature = "pq-falcon"))]
-fn falcon_disabled() -> KmsError {
+#[cfg(not(feature = "pq-falcon-keys"))]
+fn falcon_keys_disabled() -> KmsError {
     KmsError::CryptoError(
-        "Falcon-512 key generation and signing need the `pq-falcon` feature".to_string(),
+        "Falcon-512 key generation needs the `pq-falcon-keys` feature".to_string(),
     )
+}
+
+#[cfg(not(feature = "pq-falcon"))]
+fn falcon_signing_disabled() -> KmsError {
+    KmsError::CryptoError("Falcon-512 signing needs the `pq-falcon` feature".to_string())
 }
 
 /// The account contract's public key felts for `scheme`, from a BIP-39 seed.
@@ -220,7 +222,7 @@ fn falcon_disabled() -> KmsError {
 /// # Errors
 ///
 /// [`KmsError::InvalidDerivationPath`] if `account_index` is not below `2^31`.
-/// [`KmsError::CryptoError`] for Falcon-512 without the `pq-falcon` feature.
+/// [`KmsError::CryptoError`] for Falcon-512 without the `pq-falcon-keys` feature.
 pub fn pq_public_key_from_seed(
     seed: &[u8],
     scheme: PqScheme,
@@ -228,10 +230,14 @@ pub fn pq_public_key_from_seed(
 ) -> Result<Vec<Felt>> {
     match scheme {
         PqScheme::SlhDsaBlake2s128s => Ok(slh_key(seed, account_index)?.public_key()),
-        #[cfg(feature = "pq-falcon")]
-        PqScheme::Falcon512 => Ok(falcon_key(seed, account_index)?.public_key()),
-        #[cfg(not(feature = "pq-falcon"))]
-        PqScheme::Falcon512 => Err(falcon_disabled()),
+        #[cfg(feature = "pq-falcon-keys")]
+        PqScheme::Falcon512 => {
+            let k = scheme_key(seed, PqScheme::Falcon512, account_index)?;
+            let keygen_seed = falcon::keygen_seed(k.as_ref())?;
+            falcon::public_key(&keygen_seed)
+        }
+        #[cfg(not(feature = "pq-falcon-keys"))]
+        PqScheme::Falcon512 => Err(falcon_keys_disabled()),
     }
 }
 
@@ -253,7 +259,7 @@ pub fn sign_pq_hash_from_seed(
         #[cfg(feature = "pq-falcon")]
         PqScheme::Falcon512 => falcon_key(seed, account_index)?.sign(hash),
         #[cfg(not(feature = "pq-falcon"))]
-        PqScheme::Falcon512 => Err(falcon_disabled()),
+        PqScheme::Falcon512 => Err(falcon_signing_disabled()),
     }
 }
 

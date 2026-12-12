@@ -13,18 +13,21 @@ categories.workspace = true
 
 [package.metadata.docs.rs]
 # Every feature except the workspace-only `pq-falcon` (see [features]).
-features = ["parallel"]
+features = ["parallel", "pq-falcon-keys"]
 rustdoc-args = ["--cfg", "docsrs"]
 targets = ["x86_64-unknown-linux-gnu"]
 
 [features]
 default = ["parallel"]
 parallel = ["krusty-kms-crypto/parallel"]
-# Falcon-512 post-quantum key generation and signing. Workspace-only: it needs
-# the patched fn-dsa-sign that the workspace root supplies through
-# [patch.crates-io] (vendor/fn-dsa-sign/PATCH.md). A crates.io build with this
-# feature on does not compile unless its own workspace root adds that patch.
-pq-falcon = ["dep:fn-dsa-comm", "dep:fn-dsa-kgen", "dep:fn-dsa-sign"]
+# Falcon-512 post-quantum key generation only (public keys), on the published
+# fn-dsa-comm and fn-dsa-kgen. Builds from crates.io as is.
+pq-falcon-keys = ["dep:fn-dsa-comm", "dep:fn-dsa-kgen"]
+# Falcon-512 key generation and signing. Workspace-only: it needs the patched
+# fn-dsa-sign that the workspace root supplies through [patch.crates-io]
+# (vendor/fn-dsa-sign/PATCH.md). A crates.io build with this feature on does
+# not compile unless its own workspace root adds that patch.
+pq-falcon = ["pq-falcon-keys", "dep:fn-dsa-sign"]
 
 [dependencies]
 krusty-kms-common = { version = "4.0.0", path = "../common" }
@@ -43,14 +46,15 @@ sha1 = { version = "0.11", default-features = false, features = ["zeroize"] }
 # PQB's chained HORS commitments hash a still-secret SHA256 preimage.
 ripemd = { version = "0.2", default-features = false, features = ["zeroize"] }
 sha3 = "0.12"
-# SHAKE-256 for Falcon-512: the hash-to-point (verification, always built), and
-# with `pq-falcon` the key generation and signing randomness, whose
-# secret-derived state `zeroize` wipes on drop.
+# SHAKE-256 for Falcon-512: the hash-to-point (verification, always built), the
+# key generation randomness (`pq-falcon-keys`) and the signing randomness
+# (`pq-falcon`), whose secret-derived state `zeroize` wipes on drop.
 shake = { version = "0.1", features = ["zeroize"] }
 # BLAKE2s for SLH-DSA-BLAKE2s-128s post-quantum account keys; `zeroize` wipes hasher
 # state, which holds SK.seed during PRF calls.
 blake2 = { version = "0.11", default-features = false, features = ["zeroize"] }
-# Falcon-512 post-quantum account keys (`pq-falcon`). Pinned exactly: key
+# Falcon-512 post-quantum account keys (`pq-falcon-keys`, and `pq-falcon` for
+# signing, which adds fn-dsa-sign). Pinned exactly: key
 # derivation must not change under a dependency update. fn-dsa-sign is patched
 # in the workspace to sign original Falcon (vendor/fn-dsa-sign/PATCH.md).
 fn-dsa-comm = { version = "=0.4.0", optional = true }
