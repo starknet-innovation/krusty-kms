@@ -21,7 +21,7 @@
 
 use crate::slh::address::Address;
 use crate::slh::blake2s::{blake2s_from, new_core, DIGEST_LEN};
-use crate::slh::{HashSuite, Node, N};
+use crate::slh::{HashSuite, MsgDigest, Node, MAX_DIGEST_LEN, N};
 use blake2::digest::block_api::{Block, UpdateCore};
 use blake2::{Blake2s256, Blake2sVarCore, Digest};
 use krusty_kms_common::Result;
@@ -36,14 +36,14 @@ const OPAD: u8 = 0x5c;
 /// The per-key hash context: `PK.seed`, which `H_msg` hashes on its own, and
 /// BLAKE2s after absorbing `PK.seed || 0^48`, which the other functions extend.
 #[derive(Clone)]
-pub(crate) struct Blake2sSuite {
+pub(super) struct Blake2sSuite {
     pk_seed: Node,
     seeded: Blake2sVarCore,
 }
 
 impl Blake2sSuite {
     /// `Trunc_n(BLAKE2s(PK.seed || 0^48 || ADRS || parts...))`.
-    fn tweak(&self, adrs: &Address, parts: &[&[u8]]) -> Node {
+    fn tweak(&self, adrs: &Address, parts: &[&[u8]]) -> Zeroizing<Node> {
         let adrs = adrs.fips_bytes();
         let mut all = Vec::with_capacity(parts.len() + 1);
         all.push(adrs.as_slice());
@@ -65,19 +65,19 @@ impl HashSuite for Blake2sSuite {
     }
 
     fn f(&self, adrs: &Address, m: &Node) -> Node {
-        self.tweak(adrs, &[m])
+        *self.tweak(adrs, &[m])
     }
 
     fn h(&self, adrs: &Address, left: &Node, right: &Node) -> Node {
-        self.tweak(adrs, &[left, right])
+        *self.tweak(adrs, &[left, right])
     }
 
     fn t(&self, adrs: &Address, nodes: &[Node]) -> Node {
-        self.tweak(adrs, &[nodes.as_flattened()])
+        *self.tweak(adrs, &[nodes.as_flattened()])
     }
 
     fn prf(&self, adrs: &Address, sk_seed: &Node) -> Zeroizing<Node> {
-        Zeroizing::new(self.tweak(adrs, &[sk_seed]))
+        self.tweak(adrs, &[sk_seed])
     }
 
     /// HMAC-BLAKE2s keyed by `SK.prf`.
@@ -88,11 +88,12 @@ impl HashSuite for Blake2sSuite {
         let inner = blake2s_from(new_core()?, &[pad.as_slice(), opt_rand, message]);
         pad.iter_mut().for_each(|byte| *byte ^= IPAD ^ OPAD);
         let mac = blake2s_from(new_core()?, &[pad.as_slice(), inner.as_slice()]);
-        Ok(truncate(mac.as_ref()))
+        Ok(*truncate(mac.as_ref()))
     }
 
     /// MGF1-BLAKE2s with a 4-byte big-endian counter.
-    fn h_msg(&self, r: &Node, pk_root: &Node, message: &[u8], digest: &mut [u8]) {
+    fn h_msg(&self, r: &Node, pk_root: &Node, message: &[u8]) -> MsgDigest {
+        let mut digest = [0u8; MAX_DIGEST_LEN];
         let inner = Blake2s256::new()
             .chain_update(r)
             .chain_update(self.pk_seed)
@@ -108,11 +109,13 @@ impl HashSuite for Blake2sSuite {
                 .finalize();
             chunk.copy_from_slice(&block[..chunk.len()]);
         }
+        digest
     }
 }
 
-fn truncate(digest: &[u8]) -> Node {
-    let mut node = [0u8; N];
+/// The first `n` bytes, in a buffer that wipes: `PRF` returns a secret.
+fn truncate(digest: &[u8]) -> Zeroizing<Node> {
+    let mut node = Zeroizing::new([0u8; N]);
     node.copy_from_slice(&digest[..N]);
     node
 }
@@ -139,9 +142,30 @@ mod tests {
                 .chain_update(adrs.fips_bytes())
                 .chain_update(input.as_flattened())
                 .finalize();
-            assert_eq!(suite.t(&adrs, &input), truncate(&expected), "{nodes} nodes");
+            assert_eq!(
+                suite.t(&adrs, &input),
+                *truncate(&expected),
+                "{nodes} nodes"
+            );
         }
         assert_eq!(suite.f(&adrs, &m), suite.t(&adrs, &[m]));
         assert_eq!(suite.h(&adrs, &m, &m), suite.t(&adrs, &[m, m]));
+    }
+
+    /// `H_msg` against MGF1 written out: 30 bytes are its first block.
+    #[test]
+    fn h_msg_is_mgf1() {
+        let (pk_seed, r, pk_root) = ([7u8; N], [8u8; N], [9u8; N]);
+        let seed = [
+            r.as_slice(),
+            &pk_seed,
+            &Blake2s256::digest([r.as_slice(), &pk_seed, &pk_root, b"message"].concat()),
+        ]
+        .concat();
+        let expected = Blake2s256::digest([&seed[..], &0u32.to_be_bytes()].concat());
+        let digest = Blake2sSuite::new(&pk_seed)
+            .unwrap()
+            .h_msg(&r, &pk_root, b"message");
+        assert_eq!(digest, expected[..MAX_DIGEST_LEN]);
     }
 }
