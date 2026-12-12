@@ -217,9 +217,12 @@ BLAKE2s scheme.
   equal `ledger_core`'s `SigningKey::from_seed` and `authorize_tx` byte for
   byte. The generator, `tools/l1-account-vectors.rs`, arrives with step 6 and
   runs in that repository.
-- Tag 1 a second time: OpenSSL 4.1.1 reproduces the key, and an authorization
-  from the test mnemonic (commands in `tools/l1-account-vectors.rs`). NIST's
-  ACVP vectors for SHA2-128s are still to add.
+- Tag 1 against two more sources. NIST's ACVP sample vectors for
+  SLH-DSA-SHA2-128s: every key generation case, every deterministic signing
+  case of the internal interface, and one verification case per outcome (the
+  two with a signature one byte short or long are refused on length).
+  OpenSSL 4.1.1 reproduces the key, and an authorization from the test
+  mnemonic (commands in `tools/l1-account-vectors.rs`).
 - Derivation: fixed vectors from the BIP-39 test mnemonic, reproduced in full
   outside Krusty: Python for the derivation, then OpenSSL 4.1.1 for the SHA-2 key
   generation and an independent Python implementation for the BLAKE2s
