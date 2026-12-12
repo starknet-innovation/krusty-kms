@@ -1,8 +1,12 @@
 //! Merkle trees, XMSS and the hypertree (FIPS 205 §6 and §7).
+//!
+//! Each tree a signature needs is built once, leaves first, and its
+//! authentication path read off the levels; that computes every node exactly
+//! once, the same nodes the recursive `xmss_node` of the standard computes.
 
 use super::address::{Address, AddressType};
 use super::wots::{wots_pk_from_sig, wots_pk_gen, wots_sign, LEN};
-use super::{Node, D, HP, XMSS_SIG_NODES};
+use super::{Node, Params};
 use crate::pq_account::hash::HashSuite;
 
 /// Every level of a Merkle tree, leaves first. `adrs` carries the tree's
@@ -69,10 +73,15 @@ pub(super) fn climb(
 }
 
 /// The XMSS tree at `adrs`'s layer and tree address, leaves first.
-fn xmss_levels(suite: &HashSuite, sk_seed: &Node, adrs: &Address) -> Vec<Vec<Node>> {
+fn xmss_levels(
+    params: &Params,
+    suite: &HashSuite,
+    sk_seed: &Node,
+    adrs: &Address,
+) -> Vec<Vec<Node>> {
     let mut leaf_adrs = *adrs;
     leaf_adrs.set_type_and_clear(AddressType::WotsHash);
-    let leaves = (0..1u32 << HP)
+    let leaves = (0..1u32 << params.hp)
         .map(|u| {
             leaf_adrs.set_key_pair(u);
             wots_pk_gen(suite, sk_seed, &leaf_adrs)
@@ -84,11 +93,11 @@ fn xmss_levels(suite: &HashSuite, sk_seed: &Node, adrs: &Address) -> Vec<Vec<Nod
 }
 
 /// The root of the top XMSS tree: `PK.root` (Algorithm 18).
-pub(super) fn public_root(suite: &HashSuite, sk_seed: &Node) -> Node {
+pub(super) fn public_root(params: &Params, suite: &HashSuite, sk_seed: &Node) -> Node {
     let mut adrs = Address::default();
-    adrs.set_layer(D - 1);
-    let levels = xmss_levels(suite, sk_seed, &adrs);
-    levels[HP as usize][0]
+    adrs.set_layer(params.d - 1);
+    let levels = xmss_levels(params, suite, sk_seed, &adrs);
+    levels[params.hp as usize][0]
 }
 
 /// `xmss_pkFromSig` (Algorithm 11).
@@ -110,12 +119,12 @@ fn xmss_pk_from_sig(
 }
 
 /// Splits a hypertree position into each layer's (tree, leaf), bottom first.
-fn hypertree_path(mut tree: u64, mut leaf: u32) -> Vec<(u64, u32)> {
-    (0..D)
+fn hypertree_path(params: &Params, mut tree: u64, mut leaf: u32) -> Vec<(u64, u32)> {
+    (0..params.d)
         .map(|_| {
             let here = (tree, leaf);
-            leaf = (tree & ((1 << HP) - 1)) as u32;
-            tree >>= HP;
+            leaf = (tree & ((1 << params.hp) - 1)) as u32;
+            tree >>= params.hp;
             here
         })
         .collect()
@@ -124,42 +133,43 @@ fn hypertree_path(mut tree: u64, mut leaf: u32) -> Vec<(u64, u32)> {
 /// `ht_sign` (Algorithm 12), using each tree's computed root as the message
 /// of the layer above.
 pub(super) fn ht_sign(
+    params: &Params,
     suite: &HashSuite,
     message: &Node,
     sk_seed: &Node,
     tree: u64,
     leaf: u32,
 ) -> Vec<Node> {
-    let mut sig = Vec::with_capacity(D as usize * XMSS_SIG_NODES);
+    let mut sig = Vec::with_capacity(params.d as usize * params.xmss_sig_nodes());
     let mut signed = *message;
-    for (layer, (tree, leaf)) in (0u32..).zip(hypertree_path(tree, leaf)) {
+    for (layer, (tree, leaf)) in (0u32..).zip(hypertree_path(params, tree, leaf)) {
         let mut adrs = Address::default();
         adrs.set_layer(layer);
         adrs.set_tree(tree);
-        let levels = xmss_levels(suite, sk_seed, &adrs);
+        let levels = xmss_levels(params, suite, sk_seed, &adrs);
         let mut wots_adrs = adrs;
         wots_adrs.set_type_and_clear(AddressType::WotsHash);
         wots_adrs.set_key_pair(leaf);
         sig.extend(wots_sign(suite, &signed, sk_seed, &wots_adrs));
         sig.extend(auth_path(&levels, leaf as usize));
-        signed = levels[HP as usize][0];
+        signed = levels[params.hp as usize][0];
     }
     sig
 }
 
 /// `ht_verify` (Algorithm 13).
 pub(super) fn ht_verify(
+    params: &Params,
     suite: &HashSuite,
     message: &Node,
     sig: &[Node],
-    tree: u64,
-    leaf: u32,
+    position: (u64, u32),
     root: &Node,
 ) -> bool {
     let mut node = *message;
     for ((layer, (tree, leaf)), xmss_sig) in (0u32..)
-        .zip(hypertree_path(tree, leaf))
-        .zip(sig.as_chunks::<XMSS_SIG_NODES>().0)
+        .zip(hypertree_path(params, position.0, position.1))
+        .zip(sig.chunks_exact(params.xmss_sig_nodes()))
     {
         let mut adrs = Address::default();
         adrs.set_layer(layer);
@@ -174,9 +184,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hypertree_path_peels_nine_bits_per_layer() {
-        let path = hypertree_path((5 << HP) | 3, 7);
-        assert_eq!(path[0], ((5 << HP) | 3, 7));
+    fn hypertree_path_peels_the_tree_height_per_layer() {
+        let hp = Params::S128.hp;
+        let path = hypertree_path(&Params::S128, (5 << hp) | 3, 7);
+        assert_eq!(path.len(), 7);
+        assert_eq!(path[0], ((5 << hp) | 3, 7));
         assert_eq!(path[1], (5, 3));
         assert_eq!(path[2], (0, 5));
     }
