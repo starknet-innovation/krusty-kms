@@ -35,6 +35,10 @@ All notable changes to the published Rust crates are documented here.
 
 ### Changed
 
+- The native KMS account ABI moves to version 3. Rebuild consumers with the
+  matching headers and library, use the `_v3` account and proof symbols, and
+  obtain opaque account handles through the wrapper factories.
+
 - Without the Falcon features, `pq_public_key` for Falcon-512 now fails with
   "Falcon-512 key generation needs the `pq-falcon-keys` feature", and
   `sign_pq_hash` with "Falcon-512 signing needs the `pq-falcon` feature"

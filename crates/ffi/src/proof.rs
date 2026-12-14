@@ -86,7 +86,7 @@ fn serialize_audit(audit: &krusty_kms_sdk::operations::Audit) -> Result<String, 
 // Fund proof
 // ---------------------------------------------------------------------------
 
-#[no_mangle]
+#[export_name = "kms_generate_fund_proof_v3"]
 pub unsafe extern "C" fn kms_generate_fund_proof(
     h: KmsAccountHandle,
     params_json: *const c_char,
@@ -191,7 +191,7 @@ pub unsafe extern "C" fn kms_generate_fund_proof(
 // Transfer proof
 // ---------------------------------------------------------------------------
 
-#[no_mangle]
+#[export_name = "kms_generate_transfer_proof_v3"]
 pub unsafe extern "C" fn kms_generate_transfer_proof(
     h: KmsAccountHandle,
     params_json: *const c_char,
@@ -374,7 +374,7 @@ pub unsafe extern "C" fn kms_generate_transfer_proof(
 // Rollover proof
 // ---------------------------------------------------------------------------
 
-#[no_mangle]
+#[export_name = "kms_generate_rollover_proof_v3"]
 pub unsafe extern "C" fn kms_generate_rollover_proof(
     h: KmsAccountHandle,
     params_json: *const c_char,
@@ -450,7 +450,7 @@ pub unsafe extern "C" fn kms_generate_rollover_proof(
 // Withdraw proof
 // ---------------------------------------------------------------------------
 
-#[no_mangle]
+#[export_name = "kms_generate_withdraw_proof_v3"]
 pub unsafe extern "C" fn kms_generate_withdraw_proof(
     h: KmsAccountHandle,
     params_json: *const c_char,
@@ -603,7 +603,7 @@ pub unsafe extern "C" fn kms_generate_withdraw_proof(
 // Ragequit proof
 // ---------------------------------------------------------------------------
 
-#[no_mangle]
+#[export_name = "kms_generate_ragequit_proof_v3"]
 pub unsafe extern "C" fn kms_generate_ragequit_proof(
     h: KmsAccountHandle,
     params_json: *const c_char,

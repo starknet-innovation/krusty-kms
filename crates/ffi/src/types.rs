@@ -45,10 +45,16 @@ pub struct KmsNostrKeyPair {
 /// The fields are an ABI representation only. Callers must preserve the whole
 /// value exactly and must not interpret or synthesize either half.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Default, Eq, Hash, PartialEq)]
 pub struct KmsAccountHandle {
     pub low: u64,
     pub high: u64,
+}
+
+impl std::fmt::Debug for KmsAccountHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("KmsAccountHandle(<opaque>)")
+    }
 }
 
 impl KmsAccountHandle {

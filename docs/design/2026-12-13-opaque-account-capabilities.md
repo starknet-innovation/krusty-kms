@@ -2,10 +2,8 @@
 
 ## Purpose
 
-FFI account handles authorize reads, state changes, proof generation, and
-destruction. They must therefore be capabilities rather than predictable object
-identifiers: a caller that was not given a handle must not be able to derive a
-live handle from account creation order.
+Treat FFI account handles as opaque capabilities for account reads, state
+changes, proof generation, and destruction.
 
 ## Design
 
@@ -24,34 +22,25 @@ are documented as opaque.
 
 ## Compatibility
 
-Changing a by-value account handle from one word to two changes function calling
-conventions, so the C ABI major version moves from 2 to 3. Existing account
-lifecycle and proof APIs otherwise keep their names, status codes, and behavior.
-The canonical C header, language bindings, and frozen FFI snapshot move together.
+ABI 3 changes the handle representation from one word to two. The ten C
+account and proof functions use an `_v3` suffix. Older programs require their
+matching ABI 2 library. An incompatible account or proof symbol fails to
+resolve when a consumer links or loads it. Keep the library and headers
+together. C callers should recompile against the new headers, update the
+function names, and recreate account handles after upgrading. Rust keeps its
+implementation names and assigns versioned linker names to those functions.
 
-Java and Dart check the library's ABI major before exposing native operations.
-The JNI version probe and the account and proof entry points include `V3` in
-their names to prevent stale Java and JNI builds from binding across the change.
-Deploy C consumers with a library built for their headers.
-
-Two further checks cover pairings the Java check cannot see:
-
-- The JNI bridge compares the library's ABI major with the `kms.h` it was
-  compiled against in `JNI_OnLoad`, so a bridge and `libkms` built for
-  different majors fail at `System.loadLibrary` with `UnsatisfiedLinkError`.
-- Swift refuses account creation, the only source of handles, when the loaded
-  library's major differs from its header. A later major that changes another
-  by-value type must widen that guard.
-
-Limits: a wrapper released before these checks has none and cannot gain one, so
-a wrapper and `libkms` must come from the same release; the library file name
-does not encode the ABI major. Only the major is compared. A library older than
-the wrapper within one major can still lack a symbol: Dart raises
-`ArgumentError` when the bindings are created, while the JNI bridge binds
-symbols lazily unless linked with `-Wl,-z,now`, so the process exits with a
-symbol lookup error at the first call to the missing function.
+Java and Dart check the library's ABI major at initialization. The JNI bridge
+also checks the ABI major in `JNI_OnLoad` against its own C header. Its JNI
+version probe and account and proof entry points use a `V3` suffix. Java callers
+should use the public `Kms` facade because `KmsNative` is package-private. Swift
+checks the ABI before creating a handle. Java, Dart, and Swift callers should get
+handles from account factories because the raw constructors and accessors have
+been removed.
 
 ## Verification in CI
+
+The FFI job compares the native account and proof exports against the headers.
 
 `wrappers.yml` builds `libkms` and runs the Dart `integration` tests against
 it. A `jvm-runtime` job runs a Java account-lifecycle smoke test through the

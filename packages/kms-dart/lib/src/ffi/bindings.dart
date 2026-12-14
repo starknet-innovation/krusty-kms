@@ -367,36 +367,36 @@ class KmsBindings {
     // Account management
     accountCreateFromMnemonic =
         lib.lookupFunction<_AccountCreateFromMnemonicC, _AccountCreateFromMnemonicDart>(
-            'kms_account_create_from_mnemonic');
+            'kms_account_create_from_mnemonic_v3');
     accountCreateFromPrivateKey =
         lib.lookupFunction<_AccountCreateFromPrivateKeyC, _AccountCreateFromPrivateKeyDart>(
-            'kms_account_create_from_private_key');
+            'kms_account_create_from_private_key_v3');
     accountGetState =
         lib.lookupFunction<_AccountGetStateC, _AccountGetStateDart>(
-            'kms_account_get_state');
+            'kms_account_get_state_v3');
     accountUpdateState =
         lib.lookupFunction<_AccountUpdateStateC, _AccountUpdateStateDart>(
-            'kms_account_update_state');
+            'kms_account_update_state_v3');
     accountDestroy =
         lib.lookupFunction<_AccountDestroyC, _AccountDestroyDart>(
-            'kms_account_destroy');
+            'kms_account_destroy_v3');
 
     // Proof generation
     generateFundProof =
         lib.lookupFunction<_GenerateProofC, _GenerateProofDart>(
-            'kms_generate_fund_proof');
+            'kms_generate_fund_proof_v3');
     generateTransferProof =
         lib.lookupFunction<_GenerateProofC, _GenerateProofDart>(
-            'kms_generate_transfer_proof');
+            'kms_generate_transfer_proof_v3');
     generateRolloverProof =
         lib.lookupFunction<_GenerateProofC, _GenerateProofDart>(
-            'kms_generate_rollover_proof');
+            'kms_generate_rollover_proof_v3');
     generateWithdrawProof =
         lib.lookupFunction<_GenerateProofC, _GenerateProofDart>(
-            'kms_generate_withdraw_proof');
+            'kms_generate_withdraw_proof_v3');
     generateRagequitProof =
         lib.lookupFunction<_GenerateProofC, _GenerateProofDart>(
-            'kms_generate_ragequit_proof');
+            'kms_generate_ragequit_proof_v3');
 
     // ElGamal
     elgamalEncrypt =

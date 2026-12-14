@@ -891,7 +891,7 @@ JNIEXPORT jlongArray JNICALL Java_io_krustykms_KmsNative_accountCreateFromMnemon
     }
     KmsAccountHandle handle = {0};
 
-    int32_t rc = kms_account_create_from_mnemonic(
+    int32_t rc = kms_account_create_from_mnemonic_v3(
         m, (uint32_t)index, (uint32_t)accountIndex, &cAddr, pp, &handle);
 
     secure_free(m, m_cap);
@@ -916,7 +916,7 @@ JNIEXPORT jlongArray JNICALL Java_io_krustykms_KmsNative_accountCreateFromPrivat
     }
     KmsAccountHandle handle = {0};
 
-    int32_t rc = kms_account_create_from_private_key(&cPrivateKey, &cAddr, &handle);
+    int32_t rc = kms_account_create_from_private_key_v3(&cPrivateKey, &cAddr, &handle);
     secure_wipe(&cPrivateKey, sizeof(cPrivateKey));
     if (rc != KMS_OK) { throw_kms_error(env, rc); return NULL; }
     set_account_handle_jlongarray(env, out, handle);
@@ -928,7 +928,7 @@ JNIEXPORT jlongArray JNICALL Java_io_krustykms_KmsNative_accountGetStateV3(
     (void)cls;
     KmsAccountState state;
     KmsAccountHandle handle = account_handle_from_jlongs(handleLow, handleHigh);
-    int32_t rc = kms_account_get_state(handle, &state);
+    int32_t rc = kms_account_get_state_v3(handle, &state);
     if (rc != KMS_OK) { throw_kms_error(env, rc); return NULL; }
 
     jlongArray arr = (*env)->NewLongArray(env, 5);
@@ -957,7 +957,7 @@ JNIEXPORT void JNICALL Java_io_krustykms_KmsNative_accountUpdateStateV3(
         .nonce = (uint64_t)nonce
     };
     KmsAccountHandle handle = account_handle_from_jlongs(handleLow, handleHigh);
-    int32_t rc = kms_account_update_state(handle, &state);
+    int32_t rc = kms_account_update_state_v3(handle, &state);
     if (rc != KMS_OK) { throw_kms_error(env, rc); }
 }
 
@@ -965,7 +965,7 @@ JNIEXPORT void JNICALL Java_io_krustykms_KmsNative_accountDestroyV3(
     JNIEnv *env, jclass cls, jlong handleLow, jlong handleHigh) {
     (void)cls;
     KmsAccountHandle handle = account_handle_from_jlongs(handleLow, handleHigh);
-    int32_t rc = kms_account_destroy(handle);
+    int32_t rc = kms_account_destroy_v3(handle);
     if (rc != KMS_OK) { throw_kms_error(env, rc); }
 }
 
@@ -980,7 +980,7 @@ JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateFundProofV3(
     char *json = require_utf8_chars(env, paramsJson, &json_cap);
     if (json == NULL) return NULL;
     KmsAccountHandle handle = account_handle_from_jlongs(handleLow, handleHigh);
-    jstring result = string_dynamic_handle(env, kms_generate_fund_proof, handle, json);
+    jstring result = string_dynamic_handle(env, kms_generate_fund_proof_v3, handle, json);
     secure_free(json, json_cap);
     return result;
 }
@@ -992,7 +992,7 @@ JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateTransferProofV3(
     char *json = require_utf8_chars(env, paramsJson, &json_cap);
     if (json == NULL) return NULL;
     KmsAccountHandle handle = account_handle_from_jlongs(handleLow, handleHigh);
-    jstring result = string_dynamic_handle(env, kms_generate_transfer_proof, handle, json);
+    jstring result = string_dynamic_handle(env, kms_generate_transfer_proof_v3, handle, json);
     secure_free(json, json_cap);
     return result;
 }
@@ -1004,7 +1004,7 @@ JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateRolloverProofV3(
     char *json = require_utf8_chars(env, paramsJson, &json_cap);
     if (json == NULL) return NULL;
     KmsAccountHandle handle = account_handle_from_jlongs(handleLow, handleHigh);
-    jstring result = string_dynamic_handle(env, kms_generate_rollover_proof, handle, json);
+    jstring result = string_dynamic_handle(env, kms_generate_rollover_proof_v3, handle, json);
     secure_free(json, json_cap);
     return result;
 }
@@ -1016,7 +1016,7 @@ JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateWithdrawProofV3(
     char *json = require_utf8_chars(env, paramsJson, &json_cap);
     if (json == NULL) return NULL;
     KmsAccountHandle handle = account_handle_from_jlongs(handleLow, handleHigh);
-    jstring result = string_dynamic_handle(env, kms_generate_withdraw_proof, handle, json);
+    jstring result = string_dynamic_handle(env, kms_generate_withdraw_proof_v3, handle, json);
     secure_free(json, json_cap);
     return result;
 }
@@ -1028,7 +1028,7 @@ JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateRagequitProofV3(
     char *json = require_utf8_chars(env, paramsJson, &json_cap);
     if (json == NULL) return NULL;
     KmsAccountHandle handle = account_handle_from_jlongs(handleLow, handleHigh);
-    jstring result = string_dynamic_handle(env, kms_generate_ragequit_proof, handle, json);
+    jstring result = string_dynamic_handle(env, kms_generate_ragequit_proof_v3, handle, json);
     secure_free(json, json_cap);
     return result;
 }

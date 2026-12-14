@@ -1962,6 +1962,7 @@ def extract_wasm_exports(root: Path | None = None) -> list[str]:
 _EXTERN_C_FN_START_RE = re.compile(
     r'^\s*pub\s+(?:unsafe\s+)?extern\s+"C"\s+fn\s+([A-Za-z_]\w*)\s*\('
 )
+_RUST_FFI_EXPORT_NAME_RE = re.compile(r'^\s*#\[export_name\s*=\s*"([A-Za-z_]\w*)"\]$')
 _C_HEADER_FN_RE = re.compile(
     r"^(?P<ret>[\w\s\*]+?)\b(?P<name>kms_[A-Za-z0-9_]+)\s*\((?P<params>.*)\)\s*;\s*$"
 )
@@ -2098,7 +2099,8 @@ def extract_rust_ffi_functions(root: Path | None = None) -> dict[str, str]:
             match = _EXTERN_C_FN_START_RE.match(line)
             if not match:
                 continue
-            name = match.group(1)
+            export_name = _RUST_FFI_EXPORT_NAME_RE.match(lines[i - 1]) if i else None
+            name = export_name.group(1) if export_name else match.group(1)
             sig = _collect_rust_signature(lines, i)
             fingerprint = _rust_ffi_type_fingerprint(sig)
             cfg_attrs = _collect_preceding_api_attrs(lines, i)
@@ -3607,6 +3609,9 @@ pub struct Foo {
     jni_natives = extract_jni_native_methods(
         (repo_root() / "packages/kms-jvm/src/main/c/kms_jni.c").read_text()
     )
+    rust_exports = extract_rust_ffi_functions(repo_root())
+    assert "kms_account_create_from_private_key_v3" in rust_exports
+    assert "kms_account_create_from_private_key" not in rust_exports
     assert "getAbiVersionV3" in java_natives
     assert java_natives["getAbiVersionV3"] == jni_natives["getAbiVersionV3"]
     assert "accountCreateFromPrivateKeyV3" in jni_natives

@@ -165,21 +165,21 @@ const char* kms_error_message(int32_t code);
 /* Account management                                                      */
 /* ====================================================================== */
 
-int32_t kms_account_create_from_mnemonic(const char* mnemonic, uint32_t index, uint32_t account_index, const KmsFelt* contract_address, const char* passphrase, KmsAccountHandle* out_handle);
-int32_t kms_account_create_from_private_key(const KmsFelt* private_key, const KmsFelt* contract_address, KmsAccountHandle* out_handle);
-int32_t kms_account_get_state(KmsAccountHandle handle, KmsAccountState* out_state);
-int32_t kms_account_update_state(KmsAccountHandle handle, const KmsAccountState* state);
-int32_t kms_account_destroy(KmsAccountHandle handle);
+int32_t kms_account_create_from_mnemonic_v3(const char* mnemonic, uint32_t index, uint32_t account_index, const KmsFelt* contract_address, const char* passphrase, KmsAccountHandle* out_handle);
+int32_t kms_account_create_from_private_key_v3(const KmsFelt* private_key, const KmsFelt* contract_address, KmsAccountHandle* out_handle);
+int32_t kms_account_get_state_v3(KmsAccountHandle handle, KmsAccountState* out_state);
+int32_t kms_account_update_state_v3(KmsAccountHandle handle, const KmsAccountState* state);
+int32_t kms_account_destroy_v3(KmsAccountHandle handle);
 
 /* ====================================================================== */
 /* Proof generation (JSON in/out via two-call pattern)                     */
 /* ====================================================================== */
 
-int32_t kms_generate_fund_proof(KmsAccountHandle handle, const char* params_json, char* out, size_t out_len, size_t* out_written);
-int32_t kms_generate_transfer_proof(KmsAccountHandle handle, const char* params_json, char* out, size_t out_len, size_t* out_written);
-int32_t kms_generate_rollover_proof(KmsAccountHandle handle, const char* params_json, char* out, size_t out_len, size_t* out_written);
-int32_t kms_generate_withdraw_proof(KmsAccountHandle handle, const char* params_json, char* out, size_t out_len, size_t* out_written);
-int32_t kms_generate_ragequit_proof(KmsAccountHandle handle, const char* params_json, char* out, size_t out_len, size_t* out_written);
+int32_t kms_generate_fund_proof_v3(KmsAccountHandle handle, const char* params_json, char* out, size_t out_len, size_t* out_written);
+int32_t kms_generate_transfer_proof_v3(KmsAccountHandle handle, const char* params_json, char* out, size_t out_len, size_t* out_written);
+int32_t kms_generate_rollover_proof_v3(KmsAccountHandle handle, const char* params_json, char* out, size_t out_len, size_t* out_written);
+int32_t kms_generate_withdraw_proof_v3(KmsAccountHandle handle, const char* params_json, char* out, size_t out_len, size_t* out_written);
+int32_t kms_generate_ragequit_proof_v3(KmsAccountHandle handle, const char* params_json, char* out, size_t out_len, size_t* out_written);
 
 /* ====================================================================== */
 /* ElGamal encrypt/decrypt                                                 */

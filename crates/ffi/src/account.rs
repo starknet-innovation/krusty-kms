@@ -28,7 +28,7 @@ fn pair_to_u128(low: u64, high: u64) -> u128 {
 // ---------------------------------------------------------------------------
 
 /// Create a `TongoAccount` from a mnemonic and return an opaque handle.
-#[no_mangle]
+#[export_name = "kms_account_create_from_mnemonic_v3"]
 pub unsafe extern "C" fn kms_account_create_from_mnemonic(
     mnemonic: *const c_char,
     index: u32,
@@ -72,7 +72,7 @@ pub unsafe extern "C" fn kms_account_create_from_mnemonic(
 }
 
 /// Create a `TongoAccount` from a private key.
-#[no_mangle]
+#[export_name = "kms_account_create_from_private_key_v3"]
 pub unsafe extern "C" fn kms_account_create_from_private_key(
     private_key: *const KmsFelt,
     contract_address: *const KmsFelt,
@@ -107,7 +107,7 @@ pub unsafe extern "C" fn kms_account_create_from_private_key(
 }
 
 /// Read the current state of an account.
-#[no_mangle]
+#[export_name = "kms_account_get_state_v3"]
 pub unsafe extern "C" fn kms_account_get_state(
     h: KmsAccountHandle,
     out_state: *mut KmsAccountState,
@@ -137,7 +137,7 @@ pub unsafe extern "C" fn kms_account_get_state(
 }
 
 /// Update the state of an account.
-#[no_mangle]
+#[export_name = "kms_account_update_state_v3"]
 pub unsafe extern "C" fn kms_account_update_state(
     h: KmsAccountHandle,
     state: *const KmsAccountState,
@@ -166,7 +166,7 @@ pub unsafe extern "C" fn kms_account_update_state(
 }
 
 /// Destroy an account, releasing its resources.
-#[no_mangle]
+#[export_name = "kms_account_destroy_v3"]
 pub unsafe extern "C" fn kms_account_destroy(h: KmsAccountHandle) -> i32 {
     catch_unwind(|| match handle::remove(h) {
         Ok(()) => KMS_OK,
