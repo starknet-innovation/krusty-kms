@@ -18,6 +18,8 @@ The WASM exports follow and are not built yet.
 Later: [2026-12-14](2026-12-14-starknet-l1-128f-signers.md) adds the 128f
 schemes. Where this note says two schemes, 128s alone or 7,889 bytes, read
 that note.
+[2026-12-14](2026-12-14-starknet-l1-transactions.md) adds the transaction's
+body and its hash, which commits to the network: read it for Open question 5.
 
 ## Context
 

@@ -12,6 +12,7 @@ pub mod encryption;
 pub mod eth_signer;
 pub mod keystore;
 pub mod l1_account;
+pub mod l1_transaction;
 pub mod mnemonic;
 pub mod multisig;
 pub mod nostr_application_data;
@@ -65,6 +66,10 @@ pub use keystore::{decrypt_ethers_keystore, decrypt_keystore, encrypt_keystore};
 pub use l1_account::{
     l1_address, l1_authorize_tx, l1_authorize_tx_from_seed, l1_public_key, l1_public_key_from_seed,
     l1_verify_tx, L1Scheme,
+};
+pub use l1_transaction::{
+    L1Action, L1ActionBody, L1DefinitionChange, L1GuardianChange, L1RecoveryDelay, L1SignerSet,
+    L1Transfer, L1_MAX_ALERT_LEVEL, L1_MAX_KEYS, L1_MAX_TRANSFERS, L1_MAX_WATCHTOWERS,
 };
 pub use mnemonic::{generate_mnemonic, mnemonic_from_entropy, mnemonic_to_seed, validate_mnemonic};
 pub use multisig::{OpenZeppelinMultisig, OzMultisigDeploymentDescriptor};
