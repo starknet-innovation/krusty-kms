@@ -48,8 +48,10 @@ Limits of this check:
 - The Swift guard covers account creation only, which is what the 2 to 3
   change affects. A later major that changes another by-value type must widen it.
 - Only the major is compared. A library older than the wrapper within one major
-  can still lack a symbol, which surfaces as a lookup error (Dart `ArgumentError`,
-  JVM `UnsatisfiedLinkError`) rather than as this check.
+  can still lack a symbol. In Dart that surfaces as an `ArgumentError` when the
+  bindings are created. In the JNI bridge symbols are bound lazily unless it is
+  linked with `-Wl,-z,now`, so the process aborts with a symbol lookup error at
+  the first call to the missing function instead of raising a Java exception.
 
 ## Verification in CI
 
