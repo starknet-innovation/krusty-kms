@@ -28,3 +28,20 @@ Changing a by-value account handle from one word to two changes function calling
 conventions, so the C ABI major version moves from 2 to 3. Existing account
 lifecycle and proof APIs otherwise keep their names, status codes, and behavior.
 The canonical C header, language bindings, and frozen FFI snapshot move together.
+
+## Mixed versions
+
+A wrapper and a `libkms` built for different ABI majors disagree on the size of
+a by-value handle, so the pairing must be rejected rather than attempted. Each
+wrapper compares `kms_get_abi_version` with the major it was built for and
+fails closed on a mismatch:
+
+- JNI: `JNI_OnLoad` fails, so `System.loadLibrary` throws `UnsatisfiedLinkError`.
+- Dart: constructing `Kms` throws `KmsException` and no instance is cached.
+- Swift: account creation, the only source of handles, throws `KmsError`.
+
+## Verification in CI
+
+`wrappers.yml` builds `libkms` and runs the Dart `integration` tests against
+it, and runs a Java account-lifecycle smoke test through the JNI bridge under
+`-Xcheck:jni`. Swift is compiled but not executed.

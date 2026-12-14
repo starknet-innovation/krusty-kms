@@ -46,6 +46,9 @@ class Kms {
   Kms._() {
     final lib = loadKmsLibrary();
     _bindings = KmsBindings(lib);
+    // Fail closed on a library built for another ABI major. A throw here
+    // leaves `_instance` unset, so no call can reach a mismatched library.
+    ensureAbiMajor(getAbiVersion().$1);
   }
 
   static Kms get instance => _instance ??= Kms._();

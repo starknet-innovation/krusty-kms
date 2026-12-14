@@ -42,6 +42,27 @@ static void secure_free(void *ptr, size_t len) {
     free(ptr);
 }
 
+/* Refuse to load against a libkms built for another ABI major.
+ * This bridge was compiled against kms.h at KMS_ABI_VERSION_MAJOR; struct
+ * layouts and by-value arguments differ across majors, so a mismatch must
+ * fail here, before any call can pass or receive a mis-sized value. */
+JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
+    (void)reserved;
+    JNIEnv *env = NULL;
+    if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK) return JNI_ERR;
+
+    uint32_t major = 0, minor = 0;
+    if (kms_get_abi_version(&major, &minor) != KMS_OK || major != KMS_ABI_VERSION_MAJOR) {
+        jclass cls = (*env)->FindClass(env, "java/lang/UnsatisfiedLinkError");
+        if (cls != NULL) {
+            (*env)->ThrowNew(env, cls,
+                "libkms ABI major version does not match this JNI bridge");
+        }
+        return JNI_ERR;
+    }
+    return JNI_VERSION_1_6;
+}
+
 static void throw_kms_error(JNIEnv *env, int32_t code) {
     const char *msg = kms_error_message(code);
     jclass ex = (*env)->FindClass(env, "io/krustykms/KmsException");

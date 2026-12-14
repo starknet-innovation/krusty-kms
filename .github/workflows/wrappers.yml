@@ -4,10 +4,14 @@ on:
   push:
     paths:
       - "packages/**"
+      - "crates/ffi/**"
+      - ".github/scripts/jvm-account-smoke.sh"
       - ".github/workflows/wrappers.yml"
   pull_request:
     paths:
       - "packages/**"
+      - "crates/ffi/**"
+      - ".github/scripts/jvm-account-smoke.sh"
       - ".github/workflows/wrappers.yml"
 
 permissions:
@@ -33,9 +37,14 @@ jobs:
             jvm:
               - 'packages/kms-jvm/**'
               - 'packages/kms-c/**'
+              - 'crates/ffi/**'
+              - '.github/scripts/jvm-account-smoke.sh'
+              - '.github/workflows/wrappers.yml'
             dart:
               - 'packages/kms-dart/**'
               - 'packages/kms-c/**'
+              - 'crates/ffi/**'
+              - '.github/workflows/wrappers.yml'
 
   swift:
     needs: changes
@@ -113,6 +122,30 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
       - run: dart pub get
       - run: dart analyze
-      - run: dart test
+      # Build libkms and point the wrapper at it so the `integration` group
+      # runs: it is the only place the Dart FFI calls are actually executed.
+      - name: Build libkms
+        run: cargo build --locked -p krusty-kms-cabi
+        working-directory: .
+      - name: Run tests against libkms
+        run: dart test
+        env:
+          KMS_LIB_PATH: ${{ github.workspace }}/target/debug/libkms.so
+
+  # Executes the JNI bridge: builds libkms and kms_jni, then drives the account
+  # lifecycle through the public Java API under -Xcheck:jni.
+  jvm-runtime:
+    needs: changes
+    if: needs.changes.outputs.jvm == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - run: bash .github/scripts/jvm-account-smoke.sh
