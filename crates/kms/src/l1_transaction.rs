@@ -1,5 +1,5 @@
-//! The body of a Starknet L1 transaction: its fields, its canonical encoding
-//! and the hash an account signs.
+//! A Starknet L1 transaction: its body, the hash an account signs, and the
+//! signed bytes a node takes.
 //!
 //! A transaction is an *action* an account sends: transfers, a change to the
 //! account's definition, or an alert. Its body is what the signers approve.
@@ -51,6 +51,18 @@
 //! balance, whether the signer set is the one the account's definition asks
 //! for, and whether a definition change gives a valid definition.
 //!
+//! # Signed transaction
+//!
+//! [`L1Transaction`] is a body with the authorizations of its signer set:
+//!
+//! ```text
+//! transaction = kind (1 byte, 0) || body || signer set (1 byte, the body's)
+//!            || owner's authorization, when the set has the owner
+//!            || guardian's authorization, when the set has the guardian
+//! ```
+//!
+//! Encoding and decoding one verify each authorization on the body's hash.
+//!
 //! # Provisional
 //!
 //! The format tracks the network's reference implementation, the
@@ -59,6 +71,7 @@
 
 mod change;
 mod codec;
+mod signed;
 
 #[cfg(test)]
 mod tests;
@@ -67,6 +80,7 @@ use ::blake2::{Blake2s256, Digest};
 pub use change::{L1DefinitionChange, L1GuardianChange, L1RecoveryDelay};
 use codec::{malformed, Reader};
 use krusty_kms_common::{KmsError, Result};
+pub use signed::L1Transaction;
 
 /// Bytes of an address, a key hash and a transaction hash.
 pub(crate) const L1_HASH_BYTES: usize = 32;

@@ -69,7 +69,8 @@ pub use l1_account::{
 };
 pub use l1_transaction::{
     L1Action, L1ActionBody, L1DefinitionChange, L1GuardianChange, L1RecoveryDelay, L1SignerSet,
-    L1Transfer, L1_MAX_ALERT_LEVEL, L1_MAX_KEYS, L1_MAX_TRANSFERS, L1_MAX_WATCHTOWERS,
+    L1Transaction, L1Transfer, L1_MAX_ALERT_LEVEL, L1_MAX_KEYS, L1_MAX_TRANSFERS,
+    L1_MAX_WATCHTOWERS,
 };
 pub use mnemonic::{generate_mnemonic, mnemonic_from_entropy, mnemonic_to_seed, validate_mnemonic};
 pub use multisig::{OpenZeppelinMultisig, OzMultisigDeploymentDescriptor};

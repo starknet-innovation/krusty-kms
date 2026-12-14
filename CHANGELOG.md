@@ -40,6 +40,10 @@ All notable changes to the published Rust crates are documented here.
   network applies without reading state. The format is provisional: it
   tracks the unreleased network's reference implementation and changes if
   the network's does.
+- `L1Transaction` in `krusty-kms`: a body with the authorizations of its
+  signer set, with `encode` and `decode` for the bytes a node takes. Both
+  verify each authorization on the body's hash. They do not say whose keys
+  signed: the account's definition, in the network's state, does.
 
 ### Changed
 
