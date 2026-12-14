@@ -14,7 +14,7 @@ public final class Kms {
     // ---------------------------------------------------------------------------
 
     public static int[] getAbiVersion() {
-        return KmsNative.getAbiVersion();
+        return KmsNative.getAbiVersionV3();
     }
 
     public static String getVersionString() {
@@ -179,14 +179,14 @@ public final class Kms {
     public static AccountHandle accountCreateFromMnemonic(
             String mnemonic, int index, int accountIndex,
             Felt contractAddress, String passphrase) {
-        long[] handle = KmsNative.accountCreateFromMnemonic(
+        long[] handle = KmsNative.accountCreateFromMnemonicV3(
             mnemonic, index, accountIndex, contractAddress.bytes(), passphrase);
         return adoptAccountHandle(handle);
     }
 
     public static AccountHandle accountCreateFromPrivateKey(
             Felt privateKey, Felt contractAddress) {
-        long[] handle = KmsNative.accountCreateFromPrivateKey(
+        long[] handle = KmsNative.accountCreateFromPrivateKeyV3(
             privateKey.bytes(), contractAddress.bytes());
         return adoptAccountHandle(handle);
     }
@@ -198,7 +198,7 @@ public final class Kms {
             return new AccountHandle(handle[0], handle[1]);
         } catch (Throwable t) {
             try {
-                KmsNative.accountDestroy(handle[0], handle[1]);
+                KmsNative.accountDestroyV3(handle[0], handle[1]);
             } catch (Throwable destroyFailure) {
                 t.addSuppressed(destroyFailure);
             }
@@ -207,19 +207,19 @@ public final class Kms {
     }
 
     public static AccountState accountGetState(AccountHandle handle) {
-        long[] state = KmsNative.accountGetState(handle.low(), handle.high());
+        long[] state = KmsNative.accountGetStateV3(handle.low(), handle.high());
         return new AccountState(state[0], state[1], state[2], state[3], state[4]);
     }
 
     public static void accountUpdateState(AccountHandle handle, AccountState state) {
-        KmsNative.accountUpdateState(handle.low(), handle.high(),
+        KmsNative.accountUpdateStateV3(handle.low(), handle.high(),
             state.balanceLow(), state.balanceHigh(),
             state.pendingBalanceLow(), state.pendingBalanceHigh(),
             state.nonce());
     }
 
     public static void accountDestroy(AccountHandle handle) {
-        KmsNative.accountDestroy(handle.low(), handle.high());
+        KmsNative.accountDestroyV3(handle.low(), handle.high());
     }
 
     // ---------------------------------------------------------------------------
@@ -227,23 +227,23 @@ public final class Kms {
     // ---------------------------------------------------------------------------
 
     public static String generateFundProof(AccountHandle handle, String paramsJson) {
-        return KmsNative.generateFundProof(handle.low(), handle.high(), paramsJson);
+        return KmsNative.generateFundProofV3(handle.low(), handle.high(), paramsJson);
     }
 
     public static String generateTransferProof(AccountHandle handle, String paramsJson) {
-        return KmsNative.generateTransferProof(handle.low(), handle.high(), paramsJson);
+        return KmsNative.generateTransferProofV3(handle.low(), handle.high(), paramsJson);
     }
 
     public static String generateRolloverProof(AccountHandle handle, String paramsJson) {
-        return KmsNative.generateRolloverProof(handle.low(), handle.high(), paramsJson);
+        return KmsNative.generateRolloverProofV3(handle.low(), handle.high(), paramsJson);
     }
 
     public static String generateWithdrawProof(AccountHandle handle, String paramsJson) {
-        return KmsNative.generateWithdrawProof(handle.low(), handle.high(), paramsJson);
+        return KmsNative.generateWithdrawProofV3(handle.low(), handle.high(), paramsJson);
     }
 
     public static String generateRagequitProof(AccountHandle handle, String paramsJson) {
-        return KmsNative.generateRagequitProof(handle.low(), handle.high(), paramsJson);
+        return KmsNative.generateRagequitProofV3(handle.low(), handle.high(), paramsJson);
     }
 
     // ---------------------------------------------------------------------------

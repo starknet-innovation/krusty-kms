@@ -112,31 +112,9 @@ jobs:
             packages/kms-jvm/src/test/c/utf16_to_utf8_test.c
           /tmp/utf16_to_utf8_test
 
-  dart:
-    needs: changes
-    if: needs.changes.outputs.dart == 'true'
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: packages/kms-dart
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
-      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-      - run: dart pub get
-      - run: dart analyze
-      # Build libkms and point the wrapper at it so the `integration` group
-      # runs: it is the only place the Dart FFI calls are actually executed.
-      - name: Build libkms
-        run: cargo build --locked -p krusty-kms-cabi
-        working-directory: .
-      - name: Run tests against libkms
-        run: dart test
-        env:
-          KMS_LIB_PATH: ${{ github.workspace }}/target/debug/libkms.so
-
-  # Executes the JNI bridge: builds libkms and kms_jni, then drives the account
-  # lifecycle through the public Java API under -Xcheck:jni.
+  # Executes the JNI bridge: builds libkms and kms_jni, drives the account
+  # lifecycle through the public Java API under -Xcheck:jni, and checks that a
+  # bridge compiled for another ABI major refuses to load.
   jvm-runtime:
     needs: changes
     if: needs.changes.outputs.jvm == 'true'
@@ -149,3 +127,26 @@ jobs:
           java-version: "21"
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
       - run: bash .github/scripts/jvm-account-smoke.sh
+
+  dart:
+    needs: changes
+    if: needs.changes.outputs.dart == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/kms-dart
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+      - run: dart pub get
+      - run: dart analyze
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: Build native library for Dart integration tests
+        working-directory: .
+        run: cargo build --locked -p krusty-kms-cabi
+      - name: Run Dart tests against the native library
+        env:
+          KMS_LIB_PATH: ${{ github.workspace }}/target/debug/libkms.so
+        run: |
+          test -f "$KMS_LIB_PATH"
+          dart test

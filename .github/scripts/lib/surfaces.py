@@ -3607,8 +3607,10 @@ pub struct Foo {
     jni_natives = extract_jni_native_methods(
         (repo_root() / "packages/kms-jvm/src/main/c/kms_jni.c").read_text()
     )
-    assert "getAbiVersion" in java_natives
-    assert java_natives["getAbiVersion"] == jni_natives["getAbiVersion"]
+    assert "getAbiVersionV3" in java_natives
+    assert java_natives["getAbiVersionV3"] == jni_natives["getAbiVersionV3"]
+    assert "accountCreateFromPrivateKeyV3" in jni_natives
+    assert "accountCreateFromPrivateKey" not in jni_natives
     assert compare_ffi_jvm_natives(repo_root()) == []
     cfg_gated_ffi = (
         '#[cfg(feature = "zz_never_enabled")]\n'

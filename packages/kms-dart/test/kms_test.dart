@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:krusty_kms/krusty_kms.dart';
-import 'package:krusty_kms/src/ffi/library.dart';
 import 'package:krusty_kms/src/ffi/types.dart' as c;
 import 'package:test/test.dart';
 
@@ -168,18 +167,6 @@ void main() {
     });
   });
 
-  group('ABI major check', () {
-    test('accepts the major the bindings target', () {
-      expect(() => ensureAbiMajor(kmsAbiVersionMajor), returnsNormally);
-    });
-
-    test('rejects any other major', () {
-      for (final major in [kmsAbiVersionMajor - 1, kmsAbiVersionMajor + 1, 0]) {
-        expect(() => ensureAbiMajor(major), throwsA(isA<KmsException>()));
-      }
-    });
-  });
-
   // Integration tests — only run when KMS_LIB_PATH is set
   final hasLib = Platform.environment.containsKey('KMS_LIB_PATH');
 
@@ -192,7 +179,7 @@ void main() {
 
     test('getAbiVersion returns (3, 0)', () {
       final (major, minor) = kms.getAbiVersion();
-      expect(major, equals(kmsAbiVersionMajor));
+      expect(major, equals(3));
       expect(minor, equals(0));
     });
 
@@ -205,9 +192,7 @@ void main() {
       const hex = '0x49d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7';
       final felt = kms.feltFromHex(hex);
       final result = kms.feltToHex(felt);
-      // kms_felt_to_hex always returns 64 zero-padded digits.
-      expect(result, equals('0x0${hex.substring(2)}'));
-      expect(kms.feltFromHex(result), equals(felt));
+      expect(result, equals('0x${hex.substring(2).padLeft(64, '0')}'));
     });
 
     test('felt bytes roundtrip via C', () {

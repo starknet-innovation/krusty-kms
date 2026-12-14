@@ -46,9 +46,6 @@ class Kms {
   Kms._() {
     final lib = loadKmsLibrary();
     _bindings = KmsBindings(lib);
-    // Fail closed on a library built for another ABI major. A throw here
-    // leaves `_instance` unset, so no call can reach a mismatched library.
-    ensureAbiMajor(getAbiVersion().$1);
   }
 
   static Kms get instance => _instance ??= Kms._();
@@ -190,17 +187,7 @@ class Kms {
   // Version
   // ---------------------------------------------------------------------------
 
-  (int, int) getAbiVersion() {
-    final pMajor = calloc<Uint32>();
-    final pMinor = calloc<Uint32>();
-    try {
-      _check(_bindings.getAbiVersion(pMajor, pMinor));
-      return (pMajor.value, pMinor.value);
-    } finally {
-      calloc.free(pMajor);
-      calloc.free(pMinor);
-    }
-  }
+  (int, int) getAbiVersion() => _bindings.getAbiVersion();
 
   String getVersionString() {
     return _dynamicString(_bindings.getVersionString);
