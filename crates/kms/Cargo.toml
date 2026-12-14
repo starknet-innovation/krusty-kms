@@ -89,3 +89,7 @@ hmac.workspace = true
 
 [lints]
 workspace = true
+
+[[example]]
+name = "falcon_multisig"
+required-features = ["pq-falcon"]
