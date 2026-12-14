@@ -12,7 +12,7 @@ extern "C" {
 /* ABI version                                                             */
 /* ====================================================================== */
 
-#define KMS_ABI_VERSION_MAJOR 2
+#define KMS_ABI_VERSION_MAJOR 3
 #define KMS_ABI_VERSION_MINOR 0
 
 /* ====================================================================== */
@@ -57,8 +57,14 @@ typedef struct {
   uint8_t public_key_xonly[32];
 } KmsNostrKeyPair;
 
-/** Opaque handle to a TongoAccount in the global registry. */
-typedef uint64_t KmsAccountHandle;
+/**
+ * Opaque 128-bit capability for a TongoAccount in the global registry.
+ * Preserve the complete value exactly; do not interpret or synthesize fields.
+ */
+typedef struct {
+  uint64_t low;
+  uint64_t high;
+} KmsAccountHandle;
 
 /**
  * Account state exposed over the C ABI.

@@ -1,6 +1,6 @@
 package io.krustykms;
 
-public final class KmsNative {
+final class KmsNative {
     static {
         System.loadLibrary("kms_jni");
     }
@@ -51,18 +51,18 @@ public final class KmsNative {
     public static native String errorMessage(int code);
 
     // Account management
-    public static native long accountCreateFromMnemonic(String mnemonic, int index, int accountIndex, byte[] contractAddress, String passphrase);
-    public static native long accountCreateFromPrivateKey(byte[] privateKey, byte[] contractAddress);
-    public static native long[] accountGetState(long handle);
-    public static native void accountUpdateState(long handle, long balanceLow, long balanceHigh, long pendingBalanceLow, long pendingBalanceHigh, long nonce);
-    public static native void accountDestroy(long handle);
+    public static native long[] accountCreateFromMnemonic(String mnemonic, int index, int accountIndex, byte[] contractAddress, String passphrase);
+    public static native long[] accountCreateFromPrivateKey(byte[] privateKey, byte[] contractAddress);
+    public static native long[] accountGetState(long handleLow, long handleHigh);
+    public static native void accountUpdateState(long handleLow, long handleHigh, long balanceLow, long balanceHigh, long pendingBalanceLow, long pendingBalanceHigh, long nonce);
+    public static native void accountDestroy(long handleLow, long handleHigh);
 
     // Proof generation
-    public static native String generateFundProof(long handle, String paramsJson);
-    public static native String generateTransferProof(long handle, String paramsJson);
-    public static native String generateRolloverProof(long handle, String paramsJson);
-    public static native String generateWithdrawProof(long handle, String paramsJson);
-    public static native String generateRagequitProof(long handle, String paramsJson);
+    public static native String generateFundProof(long handleLow, long handleHigh, String paramsJson);
+    public static native String generateTransferProof(long handleLow, long handleHigh, String paramsJson);
+    public static native String generateRolloverProof(long handleLow, long handleHigh, String paramsJson);
+    public static native String generateWithdrawProof(long handleLow, long handleHigh, String paramsJson);
+    public static native String generateRagequitProof(long handleLow, long handleHigh, String paramsJson);
 
     // ElGamal
     public static native byte[][] elgamalEncrypt(byte[] message, byte[] pubX, byte[] pubY, byte[] pubZ, byte[] random, byte[] prefix);

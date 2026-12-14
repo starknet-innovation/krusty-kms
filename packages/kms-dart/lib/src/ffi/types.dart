@@ -29,6 +29,14 @@ final class KmsNostrKeyPair extends Struct {
   external Array<Uint8> publicKeyXonly;
 }
 
+final class KmsAccountHandle extends Struct {
+  @Uint64()
+  external int low;
+
+  @Uint64()
+  external int high;
+}
+
 final class KmsAccountState extends Struct {
   @Uint64()
   external int balanceLow;

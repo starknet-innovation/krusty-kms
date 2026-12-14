@@ -28,6 +28,10 @@ void main() {
       expect(sizeOf<c.KmsNostrKeyPair>(), equals(64));
     });
 
+    test('KmsAccountHandle is 16 bytes', () {
+      expect(sizeOf<c.KmsAccountHandle>(), equals(16));
+    });
+
     test('KmsAccountState is 40 bytes', () {
       expect(sizeOf<c.KmsAccountState>(), equals(40));
     });
@@ -134,17 +138,6 @@ void main() {
     });
   });
 
-  group('AccountHandle', () {
-    test('equality', () {
-      expect(AccountHandle(42), equals(AccountHandle(42)));
-      expect(AccountHandle(1), isNot(equals(AccountHandle(2))));
-    });
-
-    test('toString', () {
-      expect(AccountHandle(42).toString(), equals('AccountHandle(42)'));
-    });
-  });
-
   group('AccountState', () {
     test('equality', () {
       final a = AccountState(
@@ -184,9 +177,9 @@ void main() {
       kms = Kms.instance;
     });
 
-    test('getAbiVersion returns (2, 0)', () {
+    test('getAbiVersion returns (3, 0)', () {
       final (major, minor) = kms.getAbiVersion();
-      expect(major, equals(2));
+      expect(major, equals(3));
       expect(minor, equals(0));
     });
 

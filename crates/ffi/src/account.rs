@@ -192,7 +192,7 @@ mod tests {
     fn test_account_lifecycle() {
         let mnemonic = CString::new(TEST_MNEMONIC).unwrap();
         let contract_addr = felt_to_kms(&Felt::from(123456u64));
-        let mut h: KmsAccountHandle = 0;
+        let mut h = KmsAccountHandle::default();
 
         // Create
         let rc = unsafe {
@@ -206,7 +206,7 @@ mod tests {
             )
         };
         assert_eq!(rc, KMS_OK);
-        assert_ne!(h, 0);
+        assert!(h.is_valid());
 
         // Get state (default zeros)
         let mut state = KmsAccountState {
@@ -252,11 +252,11 @@ mod tests {
     fn test_account_from_private_key() {
         let private_key = felt_to_kms(&Felt::from(42u64));
         let addr = felt_to_kms(&Felt::from(456u64));
-        let mut h: KmsAccountHandle = 0;
+        let mut h = KmsAccountHandle::default();
 
         let rc = unsafe { kms_account_create_from_private_key(&private_key, &addr, &mut h) };
         assert_eq!(rc, KMS_OK);
-        assert_ne!(h, 0);
+        assert!(h.is_valid());
 
         let rc = unsafe { kms_account_destroy(h) };
         assert_eq!(rc, KMS_OK);
@@ -266,10 +266,10 @@ mod tests {
     fn test_account_from_private_key_rejects_noncanonical() {
         let private_key = KmsFelt { bytes: [0xff; 32] };
         let addr = felt_to_kms(&Felt::from(456u64));
-        let mut h: KmsAccountHandle = 0;
+        let mut h = KmsAccountHandle::default();
 
         let rc = unsafe { kms_account_create_from_private_key(&private_key, &addr, &mut h) };
         assert_eq!(rc, KMS_ERR_INVALID_INPUT);
-        assert_eq!(h, 0);
+        assert_eq!(h, KmsAccountHandle::default());
     }
 }

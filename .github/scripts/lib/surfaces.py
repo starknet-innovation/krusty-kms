@@ -3581,7 +3581,9 @@ pub struct Foo {
     )
     assert swapped != header_layouts["KmsAccountState"]
     assert rust_layouts["KmsFelt"] == "struct KmsFelt { bytes: u8[32] }"
-    assert rust_layouts["KmsAccountHandle"] == "type KmsAccountHandle = u64"
+    assert rust_layouts["KmsAccountHandle"] == (
+        "struct KmsAccountHandle { low: u64; high: u64 }"
+    )
     assert compare_ffi_layouts(repo_root()) == []
     dart_layouts = extract_dart_ffi_layouts(
         (repo_root() / "packages/kms-dart/lib/src/ffi/types.dart").read_text()
@@ -3589,9 +3591,10 @@ pub struct Foo {
     assert dart_layouts["KmsAccountState"] == header_layouts["KmsAccountState"]
     assert dart_layouts["KmsFelt"] == header_layouts["KmsFelt"]
     assert dart_layouts["KmsNostrKeyPair"] == header_layouts["KmsNostrKeyPair"]
+    assert dart_layouts["KmsAccountHandle"] == header_layouts["KmsAccountHandle"]
     assert compare_ffi_dart_layouts(repo_root()) == []
     assert compare_ffi_constants(repo_root()) == []
-    assert extract_rust_ffi_constants(repo_root())["KMS_ABI_VERSION_MAJOR"] == "2"
+    assert extract_rust_ffi_constants(repo_root())["KMS_ABI_VERSION_MAJOR"] == "3"
     assert extract_c_header_constants(
         (repo_root() / "packages/kms-c/include/kms.h").read_text()
     )["KMS_ERR_JSON"] == "7"

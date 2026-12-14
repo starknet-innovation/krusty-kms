@@ -90,10 +90,14 @@ public struct NostrKeyPair: Equatable {
 }
 
 public struct AccountHandle: Equatable {
-    public let rawValue: UInt64
+    fileprivate let cValue: KmsAccountHandle
 
-    public init(rawValue: UInt64) {
-        self.rawValue = rawValue
+    fileprivate init(cValue: KmsAccountHandle) {
+        self.cValue = cValue
+    }
+
+    public static func == (lhs: AccountHandle, rhs: AccountHandle) -> Bool {
+        lhs.cValue.low == rhs.cValue.low && lhs.cValue.high == rhs.cValue.high
     }
 }
 
@@ -479,14 +483,14 @@ public enum Kms {
         passphrase: String = ""
     ) throws -> AccountHandle {
         var cAddr = contractAddress.toCValue()
-        var handle: KmsAccountHandle = 0
+        var handle = KmsAccountHandle()
         let rc = mnemonic.withCString { m in
             passphrase.withCString { p in
                 kms_account_create_from_mnemonic(m, index, accountIndex, &cAddr, p, &handle)
             }
         }
         try check(rc)
-        return AccountHandle(rawValue: handle)
+        return AccountHandle(cValue: handle)
     }
 
     public static func accountCreateFromPrivateKey(
@@ -495,26 +499,26 @@ public enum Kms {
     ) throws -> AccountHandle {
         var cPrivateKey = privateKey.toCValue()
         var cAddr = contractAddress.toCValue()
-        var handle: KmsAccountHandle = 0
+        var handle = KmsAccountHandle()
         // Wipe the C-side copy of the private key once the FFI call returns.
         defer { secureZeroFelt(&cPrivateKey) }
         try check(kms_account_create_from_private_key(&cPrivateKey, &cAddr, &handle))
-        return AccountHandle(rawValue: handle)
+        return AccountHandle(cValue: handle)
     }
 
     public static func accountGetState(_ handle: AccountHandle) throws -> AccountState {
         var out = KmsAccountState()
-        try check(kms_account_get_state(handle.rawValue, &out))
+        try check(kms_account_get_state(handle.cValue, &out))
         return AccountState(cValue: out)
     }
 
     public static func accountUpdateState(_ handle: AccountHandle, state: AccountState) throws {
         var cState = state.toCValue()
-        try check(kms_account_update_state(handle.rawValue, &cState))
+        try check(kms_account_update_state(handle.cValue, &cState))
     }
 
     public static func accountDestroy(_ handle: AccountHandle) throws {
-        try check(kms_account_destroy(handle.rawValue))
+        try check(kms_account_destroy(handle.cValue))
     }
 
     // MARK: - Proof generation
@@ -522,7 +526,7 @@ public enum Kms {
     public static func generateFundProof(handle: AccountHandle, paramsJson: String) throws -> String {
         try paramsJson.withCString { json in
             try dynamicString { out, outLen, outWritten in
-                kms_generate_fund_proof(handle.rawValue, json, out, outLen, outWritten)
+                kms_generate_fund_proof(handle.cValue, json, out, outLen, outWritten)
             }
         }
     }
@@ -530,7 +534,7 @@ public enum Kms {
     public static func generateTransferProof(handle: AccountHandle, paramsJson: String) throws -> String {
         try paramsJson.withCString { json in
             try dynamicString { out, outLen, outWritten in
-                kms_generate_transfer_proof(handle.rawValue, json, out, outLen, outWritten)
+                kms_generate_transfer_proof(handle.cValue, json, out, outLen, outWritten)
             }
         }
     }
@@ -538,7 +542,7 @@ public enum Kms {
     public static func generateRolloverProof(handle: AccountHandle, paramsJson: String) throws -> String {
         try paramsJson.withCString { json in
             try dynamicString { out, outLen, outWritten in
-                kms_generate_rollover_proof(handle.rawValue, json, out, outLen, outWritten)
+                kms_generate_rollover_proof(handle.cValue, json, out, outLen, outWritten)
             }
         }
     }
@@ -546,7 +550,7 @@ public enum Kms {
     public static func generateWithdrawProof(handle: AccountHandle, paramsJson: String) throws -> String {
         try paramsJson.withCString { json in
             try dynamicString { out, outLen, outWritten in
-                kms_generate_withdraw_proof(handle.rawValue, json, out, outLen, outWritten)
+                kms_generate_withdraw_proof(handle.cValue, json, out, outLen, outWritten)
             }
         }
     }
@@ -554,7 +558,7 @@ public enum Kms {
     public static func generateRagequitProof(handle: AccountHandle, paramsJson: String) throws -> String {
         try paramsJson.withCString { json in
             try dynamicString { out, outLen, outWritten in
-                kms_generate_ragequit_proof(handle.rawValue, json, out, outLen, outWritten)
+                kms_generate_ragequit_proof(handle.cValue, json, out, outLen, outWritten)
             }
         }
     }

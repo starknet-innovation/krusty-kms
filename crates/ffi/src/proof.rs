@@ -777,7 +777,7 @@ mod tests {
         let owner_private_key = Felt::from(42u64);
         let owner_key_kms = felt_to_kms(&owner_private_key);
 
-        let mut handle: KmsAccountHandle = 0;
+        let mut handle = KmsAccountHandle::default();
         let rc = unsafe {
             kms_account_create_from_private_key(&owner_key_kms, &contract_addr_kms, &mut handle)
         };

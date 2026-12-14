@@ -179,32 +179,32 @@ public final class Kms {
     public static AccountHandle accountCreateFromMnemonic(
             String mnemonic, int index, int accountIndex,
             Felt contractAddress, String passphrase) {
-        long handle = KmsNative.accountCreateFromMnemonic(
+        long[] handle = KmsNative.accountCreateFromMnemonic(
             mnemonic, index, accountIndex, contractAddress.bytes(), passphrase);
-        return new AccountHandle(handle);
+        return new AccountHandle(handle[0], handle[1]);
     }
 
     public static AccountHandle accountCreateFromPrivateKey(
             Felt privateKey, Felt contractAddress) {
-        long handle = KmsNative.accountCreateFromPrivateKey(
+        long[] handle = KmsNative.accountCreateFromPrivateKey(
             privateKey.bytes(), contractAddress.bytes());
-        return new AccountHandle(handle);
+        return new AccountHandle(handle[0], handle[1]);
     }
 
     public static AccountState accountGetState(AccountHandle handle) {
-        long[] state = KmsNative.accountGetState(handle.rawValue());
+        long[] state = KmsNative.accountGetState(handle.low(), handle.high());
         return new AccountState(state[0], state[1], state[2], state[3], state[4]);
     }
 
     public static void accountUpdateState(AccountHandle handle, AccountState state) {
-        KmsNative.accountUpdateState(handle.rawValue(),
+        KmsNative.accountUpdateState(handle.low(), handle.high(),
             state.balanceLow(), state.balanceHigh(),
             state.pendingBalanceLow(), state.pendingBalanceHigh(),
             state.nonce());
     }
 
     public static void accountDestroy(AccountHandle handle) {
-        KmsNative.accountDestroy(handle.rawValue());
+        KmsNative.accountDestroy(handle.low(), handle.high());
     }
 
     // ---------------------------------------------------------------------------
@@ -212,23 +212,23 @@ public final class Kms {
     // ---------------------------------------------------------------------------
 
     public static String generateFundProof(AccountHandle handle, String paramsJson) {
-        return KmsNative.generateFundProof(handle.rawValue(), paramsJson);
+        return KmsNative.generateFundProof(handle.low(), handle.high(), paramsJson);
     }
 
     public static String generateTransferProof(AccountHandle handle, String paramsJson) {
-        return KmsNative.generateTransferProof(handle.rawValue(), paramsJson);
+        return KmsNative.generateTransferProof(handle.low(), handle.high(), paramsJson);
     }
 
     public static String generateRolloverProof(AccountHandle handle, String paramsJson) {
-        return KmsNative.generateRolloverProof(handle.rawValue(), paramsJson);
+        return KmsNative.generateRolloverProof(handle.low(), handle.high(), paramsJson);
     }
 
     public static String generateWithdrawProof(AccountHandle handle, String paramsJson) {
-        return KmsNative.generateWithdrawProof(handle.rawValue(), paramsJson);
+        return KmsNative.generateWithdrawProof(handle.low(), handle.high(), paramsJson);
     }
 
     public static String generateRagequitProof(AccountHandle handle, String paramsJson) {
-        return KmsNative.generateRagequitProof(handle.rawValue(), paramsJson);
+        return KmsNative.generateRagequitProof(handle.low(), handle.high(), paramsJson);
     }
 
     // ---------------------------------------------------------------------------

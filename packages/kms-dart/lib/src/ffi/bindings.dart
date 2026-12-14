@@ -131,35 +131,35 @@ typedef _ErrorMessageDart = Pointer<Utf8> Function(int code);
 // Native function typedefs — account management
 typedef _AccountCreateFromMnemonicC = Int32 Function(Pointer<Utf8> mnemonic,
     Uint32 index, Uint32 accountIndex, Pointer<KmsFelt> contractAddress,
-    Pointer<Utf8> passphrase, Pointer<Uint64> outHandle);
+    Pointer<Utf8> passphrase, Pointer<KmsAccountHandle> outHandle);
 typedef _AccountCreateFromMnemonicDart = int Function(Pointer<Utf8> mnemonic,
     int index, int accountIndex, Pointer<KmsFelt> contractAddress,
-    Pointer<Utf8> passphrase, Pointer<Uint64> outHandle);
+    Pointer<Utf8> passphrase, Pointer<KmsAccountHandle> outHandle);
 
 typedef _AccountCreateFromPrivateKeyC = Int32 Function(Pointer<KmsFelt> privateKey,
     Pointer<KmsFelt> contractAddress,
-    Pointer<Uint64> outHandle);
+    Pointer<KmsAccountHandle> outHandle);
 typedef _AccountCreateFromPrivateKeyDart = int Function(Pointer<KmsFelt> privateKey,
     Pointer<KmsFelt> contractAddress,
-    Pointer<Uint64> outHandle);
+    Pointer<KmsAccountHandle> outHandle);
 
 typedef _AccountGetStateC = Int32 Function(
-    Uint64 handle, Pointer<KmsAccountState> outState);
+    KmsAccountHandle handle, Pointer<KmsAccountState> outState);
 typedef _AccountGetStateDart = int Function(
-    int handle, Pointer<KmsAccountState> outState);
+    KmsAccountHandle handle, Pointer<KmsAccountState> outState);
 
 typedef _AccountUpdateStateC = Int32 Function(
-    Uint64 handle, Pointer<KmsAccountState> state);
+    KmsAccountHandle handle, Pointer<KmsAccountState> state);
 typedef _AccountUpdateStateDart = int Function(
-    int handle, Pointer<KmsAccountState> state);
+    KmsAccountHandle handle, Pointer<KmsAccountState> state);
 
-typedef _AccountDestroyC = Int32 Function(Uint64 handle);
-typedef _AccountDestroyDart = int Function(int handle);
+typedef _AccountDestroyC = Int32 Function(KmsAccountHandle handle);
+typedef _AccountDestroyDart = int Function(KmsAccountHandle handle);
 
 // Native function typedefs — proof generation
-typedef _GenerateProofC = Int32 Function(Uint64 handle, Pointer<Utf8> paramsJson,
+typedef _GenerateProofC = Int32 Function(KmsAccountHandle handle, Pointer<Utf8> paramsJson,
     Pointer<Uint8> out, Size outLen, Pointer<Size> outWritten);
-typedef _GenerateProofDart = int Function(int handle, Pointer<Utf8> paramsJson,
+typedef _GenerateProofDart = int Function(KmsAccountHandle handle, Pointer<Utf8> paramsJson,
     Pointer<Uint8> out, int outLen, Pointer<Size> outWritten);
 
 // Native function typedefs — ElGamal

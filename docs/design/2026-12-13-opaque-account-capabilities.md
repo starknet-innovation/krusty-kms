@@ -1,0 +1,30 @@
+# Opaque account capabilities
+
+## Purpose
+
+FFI account handles authorize reads, state changes, proof generation, and
+destruction. They must therefore be capabilities rather than predictable object
+identifiers: a caller that was not given a handle must not be able to derive a
+live handle from account creation order.
+
+## Design
+
+`KmsAccountHandle` is a two-word C-layout value populated from 128 bits of OS
+randomness. Creation rejects the reserved legacy shape whose high word is zero
+and checks the registry for collisions before insertion. Every account and proof
+operation continues to resolve the complete value through the existing shared
+registry helpers, so unknown capabilities retain `KMS_ERR_INVALID_HANDLE`
+semantics.
+
+Java, Dart, and Swift expose account handles as opaque values created only by
+their account factories. Their wrappers preserve both words across every read,
+update, proof, and destroy call without exposing a public raw-value constructor.
+The C representation remains visible for ABI interoperability, but its fields
+are documented as opaque.
+
+## Compatibility
+
+Changing a by-value account handle from one word to two changes function calling
+conventions, so the C ABI major version moves from 2 to 3. Existing account
+lifecycle and proof APIs otherwise keep their names, status codes, and behavior.
+The canonical C header, language bindings, and frozen FFI snapshot move together.
