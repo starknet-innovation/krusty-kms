@@ -40,8 +40,20 @@ fails closed on a mismatch:
 - Dart: constructing `Kms` throws `KmsException` and no instance is cached.
 - Swift: account creation, the only source of handles, throws `KmsError`.
 
+Limits of this check:
+
+- It protects wrappers from this release on. A wrapper released earlier has no
+  check and cannot gain one, so a wrapper and `libkms` must always be taken
+  from the same release; the library file name does not encode the ABI major.
+- The Swift guard covers account creation only, which is what the 2 to 3
+  change affects. A later major that changes another by-value type must widen it.
+- Only the major is compared. A library older than the wrapper within one major
+  can still lack a symbol, which surfaces as a lookup error (Dart `ArgumentError`,
+  JVM `UnsatisfiedLinkError`) rather than as this check.
+
 ## Verification in CI
 
 `wrappers.yml` builds `libkms` and runs the Dart `integration` tests against
 it, and runs a Java account-lifecycle smoke test through the JNI bridge under
-`-Xcheck:jni`. Swift is compiled but not executed.
+`-Xcheck:jni`, plus a check that a bridge built for another ABI major refuses
+to load. Swift and the Kotlin extensions are compiled but not executed.

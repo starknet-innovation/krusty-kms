@@ -13,7 +13,7 @@ const int kmsAbiVersionMajor = 3;
 void ensureAbiMajor(int libraryMajor) {
   if (libraryMajor != kmsAbiVersionMajor) {
     throw KmsException(
-        -10,
+        KmsException.errInternal,
         'libkms ABI major $libraryMajor does not match the major '
         '$kmsAbiVersionMajor these bindings target');
   }

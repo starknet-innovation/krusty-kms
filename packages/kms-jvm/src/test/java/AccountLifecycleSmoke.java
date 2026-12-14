@@ -2,6 +2,7 @@ import io.krustykms.AccountHandle;
 import io.krustykms.AccountState;
 import io.krustykms.Felt;
 import io.krustykms.Kms;
+import io.krustykms.KmsException;
 
 /**
  * Runtime smoke test for the JNI bridge: drives the account lifecycle through
@@ -18,9 +19,15 @@ public final class AccountLifecycleSmoke {
         require(abi[0] == 3, "ABI major is 3");
 
         Felt contract = Kms.feltFromHex("0x1c8");
+        String mnemonic = Kms.generateMnemonic(12);
         AccountHandle first = Kms.accountCreateFromPrivateKey(Kms.feltFromHex("0x2a"), contract);
-        AccountHandle second = Kms.accountCreateFromMnemonic(
-            Kms.generateMnemonic(12), 0, 0, contract, "");
+        AccountHandle second;
+        try {
+            second = Kms.accountCreateFromMnemonic(mnemonic, 0, 0, contract, "");
+        } catch (Throwable t) {
+            Kms.accountDestroy(first);
+            throw t;
+        }
         try {
             require(!first.equals(second), "handles are distinct");
             require(first.toString().equals("AccountHandle(<opaque>)"), "toString is opaque");
@@ -38,13 +45,15 @@ public final class AccountLifecycleSmoke {
             Kms.accountDestroy(second);
         }
 
-        boolean rejected = false;
+        // KMS_ERR_INVALID_HANDLE; also proves native errors arrive as KmsException.
+        final int invalidHandle = 6;
+        int code = 0;
         try {
             Kms.accountGetState(first);
-        } catch (Throwable expected) {
-            rejected = true;
+        } catch (KmsException expected) {
+            code = expected.code();
         }
-        require(rejected, "destroyed handle is rejected");
+        require(code == invalidHandle, "destroyed handle is rejected with INVALID_HANDLE");
 
         System.out.println("account lifecycle smoke: ok");
     }

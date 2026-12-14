@@ -193,7 +193,6 @@ void main() {
     test('getAbiVersion returns (3, 0)', () {
       final (major, minor) = kms.getAbiVersion();
       expect(major, equals(kmsAbiVersionMajor));
-      expect(major, equals(3));
       expect(minor, equals(0));
     });
 
