@@ -162,6 +162,26 @@ public enum Kms {
         if code != KMS_OK { throw KmsError.fromCode(code) }
     }
 
+    /// Whether the loaded libkms reports the ABI major of the `kms.h` this
+    /// package was compiled against. Evaluated once.
+    private static let abiMajorMatches: Bool = {
+        var major: UInt32 = 0
+        var minor: UInt32 = 0
+        return kms_get_abi_version(&major, &minor) == KMS_OK
+            && major == UInt32(KMS_ABI_VERSION_MAJOR)
+    }()
+
+    /// Account handles are passed by value and their layout is tied to the ABI
+    /// major, so account creation (the only source of handles) refuses a
+    /// library built for another major.
+    private static func requireMatchingAbi() throws {
+        guard abiMajorMatches else {
+            throw KmsError.code(
+                KMS_ERR_INTERNAL,
+                "libkms ABI major version does not match this package")
+        }
+    }
+
     /// Best-effort wipe of secret bytes before buffer release.
     ///
     /// Uses `kms_secure_wipe` (`memset_s` on Apple, `explicit_bzero` on Linux)
@@ -482,6 +502,7 @@ public enum Kms {
         contractAddress: Felt,
         passphrase: String = ""
     ) throws -> AccountHandle {
+        try requireMatchingAbi()
         var cAddr = contractAddress.toCValue()
         var handle = KmsAccountHandle()
         let rc = mnemonic.withCString { m in
@@ -497,6 +518,7 @@ public enum Kms {
         privateKey: Felt,
         contractAddress: Felt
     ) throws -> AccountHandle {
+        try requireMatchingAbi()
         var cPrivateKey = privateKey.toCValue()
         var cAddr = contractAddress.toCValue()
         var handle = KmsAccountHandle()

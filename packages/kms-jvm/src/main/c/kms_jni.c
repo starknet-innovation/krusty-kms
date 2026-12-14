@@ -42,16 +42,51 @@ static void secure_free(void *ptr, size_t len) {
     free(ptr);
 }
 
-static void throw_kms_error(JNIEnv *env, int32_t code) {
-    const char *msg = kms_error_message(code);
-    jclass ex = (*env)->FindClass(env, "io/krustykms/KmsException");
-    if (ex == NULL) {
-        ex = (*env)->FindClass(env, "java/lang/RuntimeException");
+/* Refuse to load against a libkms built for another ABI major.
+ * This bridge was compiled against kms.h at KMS_ABI_VERSION_MAJOR; struct
+ * layouts and by-value arguments differ across majors, so a mismatch must
+ * fail here, before any call can pass or receive a mis-sized value. */
+JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
+    (void)reserved;
+    JNIEnv *env = NULL;
+    if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK) return JNI_ERR;
+
+    uint32_t major = 0, minor = 0;
+    if (kms_get_abi_version(&major, &minor) != KMS_OK || major != KMS_ABI_VERSION_MAJOR) {
+        jclass cls = (*env)->FindClass(env, "java/lang/UnsatisfiedLinkError");
+        if (cls != NULL) {
+            char buf[128];
+            snprintf(buf, sizeof(buf),
+                "libkms ABI major %u does not match the major %u this JNI bridge targets",
+                (unsigned)major, (unsigned)KMS_ABI_VERSION_MAJOR);
+            (*env)->ThrowNew(env, cls, buf);
+        }
+        return JNI_ERR;
     }
-    if (ex != NULL) {
+    return JNI_VERSION_1_6;
+}
+
+/* Throw io.krustykms.KmsException(code). The class only has an (int)
+ * constructor, which builds its own message, so it must be constructed with
+ * NewObject; ThrowNew would look for a (String) constructor. If the class or
+ * constructor cannot be resolved, fall back to a RuntimeException that still
+ * carries the code. A failed NewObject leaves its own exception pending. */
+static void throw_kms_error(JNIEnv *env, int32_t code) {
+    jclass ex = (*env)->FindClass(env, "io/krustykms/KmsException");
+    jmethodID ctor = ex != NULL ? (*env)->GetMethodID(env, ex, "<init>", "(I)V") : NULL;
+    if (ctor != NULL) {
+        jthrowable obj = (jthrowable)(*env)->NewObject(env, ex, ctor, (jint)code);
+        if (obj != NULL) (*env)->Throw(env, obj);
+        return;
+    }
+
+    (*env)->ExceptionClear(env);
+    jclass fallback = (*env)->FindClass(env, "java/lang/RuntimeException");
+    if (fallback != NULL) {
+        const char *msg = kms_error_message(code);
         char buf[256];
         snprintf(buf, sizeof(buf), "kms error %d: %s", code, msg ? msg : "unknown");
-        (*env)->ThrowNew(env, ex, buf);
+        (*env)->ThrowNew(env, fallback, buf);
     }
 }
 

@@ -32,4 +32,29 @@ The canonical C header, language bindings, and frozen FFI snapshot move together
 Java and Dart check the library's ABI major before exposing native operations.
 The JNI version probe and the account and proof entry points include `V3` in
 their names to prevent stale Java and JNI builds from binding across the change.
-Deploy C and Swift consumers with a library built for their headers.
+Deploy C consumers with a library built for their headers.
+
+Two further checks cover pairings the Java check cannot see:
+
+- The JNI bridge compares the library's ABI major with the `kms.h` it was
+  compiled against in `JNI_OnLoad`, so a bridge and `libkms` built for
+  different majors fail at `System.loadLibrary` with `UnsatisfiedLinkError`.
+- Swift refuses account creation, the only source of handles, when the loaded
+  library's major differs from its header. A later major that changes another
+  by-value type must widen that guard.
+
+Limits: a wrapper released before these checks has none and cannot gain one, so
+a wrapper and `libkms` must come from the same release; the library file name
+does not encode the ABI major. Only the major is compared. A library older than
+the wrapper within one major can still lack a symbol: Dart raises
+`ArgumentError` when the bindings are created, while the JNI bridge binds
+symbols lazily unless linked with `-Wl,-z,now`, so the process exits with a
+symbol lookup error at the first call to the missing function.
+
+## Verification in CI
+
+`wrappers.yml` builds `libkms` and runs the Dart `integration` tests against
+it. A `jvm-runtime` job runs a Java account-lifecycle smoke test through the
+JNI bridge under `-Xcheck:jni` and checks that a bridge built for another ABI
+major refuses to load. Swift and the Kotlin extensions are compiled but not
+executed.
