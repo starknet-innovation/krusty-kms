@@ -6,6 +6,11 @@ All notable changes to the published Rust crates are documented here.
 
 ### Added
 
+- Native Starknet Falcon multisig account and
+  `krusty_kms::pq_account::multisig::FalconPolicy` for policy-bound approvals,
+  signature assembly and verification. Supports up to three signatures,
+  eight owners, quorum-authorized policy changes and SRC9 v2.
+
 - `krusty-kms` feature `pq-falcon-keys`: Falcon-512 key generation alone
   (`pq_public_key` and `pq_public_key_from_seed` for scheme 2), on the
   published `fn-dsa-comm` and `fn-dsa-kgen` 0.4.0. Unlike `pq-falcon`, it
