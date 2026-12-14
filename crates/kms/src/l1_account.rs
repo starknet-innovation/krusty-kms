@@ -11,6 +11,7 @@
 //! | 1 | SLH-DSA-SHA2-128s (FIPS 205) | 7,856 bytes |
 //! | 2 | SLH-BLAKE2s-128s (the network's BLAKE2s instantiation) | 7,856 bytes |
 //! | 3 | SLH-BLAKE2s-128f (the same instantiation) | 17,088 bytes |
+//! | 4 | SLH-DSA-SHA2-128f (FIPS 205) | 17,088 bytes |
 //!
 //! These are not the post-quantum account signers of `pq_account`. The scheme
 //! numbers differ, the BLAKE2s constructions differ, and no key is shared.

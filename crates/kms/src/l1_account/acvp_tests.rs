@@ -1,19 +1,35 @@
-//! SLH-DSA-SHA2-128s against NIST's ACVP sample vectors, a source that shares
-//! nothing with the network's reference crate. The fixture is
-//! `tests/fixtures/slh_dsa_sha2_128s_acvp_vectors.json`, which
-//! `tools/l1-acvp-vectors.py` extracts from NIST's files; its `_source` names
-//! their commit. The cases use FIPS 205's internal interface, which is what
+//! SLH-DSA-SHA2-128s and SLH-DSA-SHA2-128f against NIST's ACVP sample
+//! vectors, a source that shares nothing with the network's reference crate.
+//! The fixtures are `tests/fixtures/slh_dsa_sha2_128{s,f}_acvp_vectors.json`,
+//! which `tools/l1-acvp-vectors.py` extracts from NIST's files; each `_source`
+//! names their commit. The cases use FIPS 205's internal interface, which is what
 //! the engine implements: the message is signed as given, with no context.
 
 use super::*;
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 
-const VECTORS: &str = include_str!("../../tests/fixtures/slh_dsa_sha2_128s_acvp_vectors.json");
-const SCHEME: L1Scheme = L1Scheme::SlhDsaSha2_128s;
+/// Each FIPS 205 scheme with its fixture.
+const SETS: [(L1Scheme, &str); 2] = [
+    (
+        L1Scheme::SlhDsaSha2_128s,
+        include_str!("../../tests/fixtures/slh_dsa_sha2_128s_acvp_vectors.json"),
+    ),
+    (
+        L1Scheme::SlhDsaSha2_128f,
+        include_str!("../../tests/fixtures/slh_dsa_sha2_128f_acvp_vectors.json"),
+    ),
+];
+
+#[derive(Deserialize)]
+struct Source {
+    parameter_set: String,
+}
 
 #[derive(Deserialize)]
 struct Vectors {
+    #[serde(rename = "_source")]
+    source: Source,
     key_gen: Vec<KeyGen>,
     sig_gen: Vec<SigGen>,
     sig_ver: Vec<SigVer>,
@@ -45,8 +61,13 @@ struct SigVer {
     signature: String,
 }
 
-fn vectors() -> Vectors {
-    serde_json::from_str(VECTORS).unwrap()
+/// Each scheme with its vectors, which must be the ones of its own set.
+fn sets() -> impl Iterator<Item = (L1Scheme, Vectors)> {
+    SETS.into_iter().map(|(scheme, fixture)| {
+        let vectors: Vectors = serde_json::from_str(fixture).unwrap();
+        assert_eq!(vectors.source.parameter_set, scheme.name());
+        (scheme, vectors)
+    })
 }
 
 fn bytes<const L: usize>(hex_text: &str) -> [u8; L] {
@@ -58,34 +79,36 @@ fn bytes<const L: usize>(hex_text: &str) -> [u8; L] {
 
 #[test]
 fn key_generation_matches_acvp() {
-    let cases = vectors().key_gen;
-    assert_eq!(cases.len(), 10);
-    for case in cases {
-        let key = SCHEME.keygen(&bytes(&case.seed)).unwrap();
-        assert_eq!(
-            hex::encode(key.public_key()),
-            case.public_key,
-            "tcId {}",
-            case.tc_id
-        );
+    for (scheme, vectors) in sets() {
+        assert_eq!(vectors.key_gen.len(), 10);
+        for case in vectors.key_gen {
+            let key = scheme.keygen(&bytes(&case.seed)).unwrap();
+            assert_eq!(
+                hex::encode(key.public_key()),
+                case.public_key,
+                "tcId {}",
+                case.tc_id
+            );
+        }
     }
 }
 
 #[test]
 fn deterministic_signatures_match_acvp() {
-    let cases = vectors().sig_gen;
-    assert_eq!(cases.len(), 7);
-    for case in cases {
-        let key = SCHEME.keygen(&bytes(&case.seed)).unwrap();
-        assert_eq!(hex::encode(key.public_key()), case.public_key);
-        let message = hex::decode(&case.message).unwrap();
-        let signature = key.sign(&message).unwrap();
-        assert_eq!(
-            hex::encode(Sha256::digest(signature.as_flattened())),
-            case.signature_sha256,
-            "tcId {}",
-            case.tc_id
-        );
+    for (scheme, vectors) in sets() {
+        assert_eq!(vectors.sig_gen.len(), 7);
+        for case in vectors.sig_gen {
+            let key = scheme.keygen(&bytes(&case.seed)).unwrap();
+            assert_eq!(hex::encode(key.public_key()), case.public_key);
+            let message = hex::decode(&case.message).unwrap();
+            let signature = key.sign(&message).unwrap();
+            assert_eq!(
+                hex::encode(Sha256::digest(signature.as_flattened())),
+                case.signature_sha256,
+                "tcId {}",
+                case.tc_id
+            );
+        }
     }
 }
 
@@ -96,21 +119,23 @@ fn deterministic_signatures_match_acvp() {
 /// of the short one it is also given the whole nodes, and must refuse them.
 #[test]
 fn verification_verdicts_match_acvp() {
-    let cases = vectors().sig_ver;
-    assert_eq!(cases.len(), 7);
-    assert_eq!(cases.iter().filter(|case| case.valid).count(), 1);
-    for case in cases {
-        let message = hex::decode(&case.message).unwrap();
-        let signature = hex::decode(&case.signature).unwrap();
-        let (nodes, rest) = signature.as_chunks::<N>();
-        let verified = rest.is_empty()
-            && SCHEME
-                .verify(&bytes(&case.public_key), &message, nodes)
-                .unwrap();
-        assert_eq!(verified, case.valid, "tcId {}: {}", case.tc_id, case.reason);
-        if nodes.len() * N < SCHEME.signature_bytes() {
-            let public_key = bytes(&case.public_key);
-            assert!(!SCHEME.verify(&public_key, &message, nodes).unwrap());
+    for (scheme, vectors) in sets() {
+        let cases = vectors.sig_ver;
+        assert_eq!(cases.len(), 7);
+        assert_eq!(cases.iter().filter(|case| case.valid).count(), 1);
+        for case in cases {
+            let message = hex::decode(&case.message).unwrap();
+            let signature = hex::decode(&case.signature).unwrap();
+            let (nodes, rest) = signature.as_chunks::<N>();
+            let verified = rest.is_empty()
+                && scheme
+                    .verify(&bytes(&case.public_key), &message, nodes)
+                    .unwrap();
+            assert_eq!(verified, case.valid, "tcId {}: {}", case.tc_id, case.reason);
+            if nodes.len() * N < scheme.signature_bytes() {
+                let public_key = bytes(&case.public_key);
+                assert!(!scheme.verify(&public_key, &message, nodes).unwrap());
+            }
         }
     }
 }

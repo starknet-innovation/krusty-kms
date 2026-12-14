@@ -9,7 +9,7 @@ use sha2::{Digest as _, Sha256};
 const VECTORS: &str = include_str!("../../tests/fixtures/l1_account_vectors.json");
 const MNEMONIC: &str =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
-const SCHEMES: [L1Scheme; 3] = L1Scheme::ALL;
+const SCHEMES: [L1Scheme; 4] = L1Scheme::ALL;
 /// The scheme of the checks that do not depend on one: its hash is the faster.
 const SCHEME: L1Scheme = L1Scheme::SlhDsaSha2_128s;
 
@@ -45,13 +45,14 @@ fn tags_round_trip_and_unknown_tags_fail() {
         (1, L1Scheme::SlhDsaSha2_128s),
         (2, L1Scheme::SlhBlake2s128s),
         (3, L1Scheme::SlhBlake2s128f),
+        (4, L1Scheme::SlhDsaSha2_128f),
     ];
     assert_eq!(tags.map(|(_, scheme)| scheme), SCHEMES);
     for (tag, scheme) in tags {
         assert_eq!(L1Scheme::from_tag(tag).unwrap(), scheme);
         assert_eq!(scheme.tag(), tag);
     }
-    for tag in [0, 4, 0xff] {
+    for tag in [0, 5, 0xff] {
         assert!(matches!(
             L1Scheme::from_tag(tag),
             Err(KmsError::InvalidDerivationPath(_))
@@ -69,13 +70,18 @@ fn scheme_names_are_pinned() {
     let names = SCHEMES.map(L1Scheme::name);
     assert_eq!(
         names,
-        ["SLH-DSA-SHA2-128s", "SLH-BLAKE2s-128s", "SLH-BLAKE2s-128f"]
+        [
+            "SLH-DSA-SHA2-128s",
+            "SLH-BLAKE2s-128s",
+            "SLH-BLAKE2s-128f",
+            "SLH-DSA-SHA2-128f"
+        ]
     );
 }
 
 #[test]
 fn authorization_lengths_are_pinned() {
-    for (scheme, signature_bytes) in SCHEMES.into_iter().zip([7_856, 7_856, 17_088]) {
+    for (scheme, signature_bytes) in SCHEMES.into_iter().zip([7_856, 7_856, 17_088, 17_088]) {
         assert_eq!(scheme.signature_bytes(), signature_bytes);
         assert_eq!(scheme.authorization_bytes(), 33 + signature_bytes);
     }
@@ -101,41 +107,65 @@ fn keys_addresses_and_authorizations_match_the_reference() {
     }
 }
 
-/// SLH-BLAKE2s-128f has no entry in the reference fixture, which predates it.
-/// These are the same two cases the fixture's tool makes, recorded from this
-/// implementation and reproduced by two Python implementations, one of them
-/// written from the source of the network's `ledger_core` alone by this
-/// change's reviewer. The reference itself has not been run on them.
+/// The 128f schemes have no entry in the reference fixture, which predates
+/// them. These are the same two cases the fixture's tool makes, recorded from
+/// this implementation and reproduced outside it: SLH-BLAKE2s-128f by two
+/// Python implementations, one of them written from the source of the
+/// network's `ledger_core` alone by this change's reviewer, SLH-DSA-SHA2-128f
+/// by OpenSSL 4.1.1 (see the tool's header). The reference itself has not
+/// been run on them.
 #[test]
-fn blake2s_128f_keys_addresses_and_authorizations_are_pinned() {
-    let scheme = L1Scheme::SlhBlake2s128f;
+fn the_128f_keys_addresses_and_authorizations_are_pinned() {
     let expected = [
         (
-            "0a079f61722f6992d40d1777000af86a",
-            "8c2d04d6ca661ea3b1592fdbaabd4bb390a5996dfba0e798fbcb515328efb190",
-            "ea1fb42f839a652cefc49ac37bd566a6fa1a47698dc099c71735ddd0290fc9aa",
+            L1Scheme::SlhBlake2s128f,
+            [
+                (
+                    "0a079f61722f6992d40d1777000af86a",
+                    "8c2d04d6ca661ea3b1592fdbaabd4bb390a5996dfba0e798fbcb515328efb190",
+                    "ea1fb42f839a652cefc49ac37bd566a6fa1a47698dc099c71735ddd0290fc9aa",
+                ),
+                (
+                    "ac2f91dc6801f02a4f9c8160139e90ef",
+                    "8f4bda07129fd98861382b57656f9fe6608a9fee2477581f814c8efe9528b7b6",
+                    "bd3bbc12d9f49ec28b863aa545ba64fe8b488414acb0ba071df82150be114a68",
+                ),
+            ],
         ),
         (
-            "ac2f91dc6801f02a4f9c8160139e90ef",
-            "8f4bda07129fd98861382b57656f9fe6608a9fee2477581f814c8efe9528b7b6",
-            "bd3bbc12d9f49ec28b863aa545ba64fe8b488414acb0ba071df82150be114a68",
+            L1Scheme::SlhDsaSha2_128f,
+            [
+                (
+                    "e0162108708242c8bb9e84102021181a",
+                    "c141a706b5d014a15f642402766ceb0dc101f9081f8d8b1ae7720d760211f0e0",
+                    "04ef442de43c544b7570b7137a3a18d6e0a291f52903f56e22a0c50f84c6bc44",
+                ),
+                (
+                    "0804f5274083573193812f23f993256a",
+                    "f5779f3811160b75a29e5ce38369c89ea96ebf0f43efb4cea9b1ec9d49333aa7",
+                    "46ceac1c0f829fb0e41c99019ea8b1670e84d593b767418f6288325fb166c500",
+                ),
+            ],
         ),
     ];
-    // The fixture holds each case once per 128s scheme, so every other entry
-    // is a new case. A fixture regenerated with more schemes changes this.
-    let cases = vectors().into_iter().step_by(2);
-    for ((_, vector), (pk_root, address, authorization_sha256)) in cases.zip(expected) {
-        let key = scheme.keygen(&bytes(&vector.seed)).unwrap();
-        let public_key = key.public_key();
-        assert_eq!(hex::encode(&public_key[N..]), pk_root);
-        assert_eq!(hex::encode(l1_address(scheme, &public_key)), address);
-        let tx_hash = bytes(&vector.tx_hash);
-        let authorization = authorize(&key, &tx_hash).unwrap();
-        assert_eq!(
-            hex::encode(Sha256::digest(&authorization)),
-            authorization_sha256
-        );
-        assert!(l1_verify_tx(&authorization, &tx_hash).unwrap());
+    for (scheme, expected) in expected {
+        // The fixture holds each case once per 128s scheme, so every other entry
+        // is a new case. A fixture regenerated with more schemes changes this.
+        let cases = vectors().into_iter().step_by(2);
+        for ((_, vector), (pk_root, address, authorization_sha256)) in cases.zip(expected) {
+            let key = scheme.keygen(&bytes(&vector.seed)).unwrap();
+            let public_key = key.public_key();
+            assert_eq!(hex::encode(&public_key[N..]), pk_root, "{scheme:?}");
+            assert_eq!(hex::encode(l1_address(scheme, &public_key)), address);
+            let tx_hash = bytes(&vector.tx_hash);
+            let authorization = authorize(&key, &tx_hash).unwrap();
+            assert_eq!(
+                hex::encode(Sha256::digest(&authorization)),
+                authorization_sha256,
+                "{scheme:?}"
+            );
+            assert!(l1_verify_tx(&authorization, &tx_hash).unwrap());
+        }
     }
 }
 
@@ -269,7 +299,7 @@ fn an_address_commits_to_its_scheme() {
 /// The derivation mapping is a compatibility contract: these keys must not
 /// move. Recorded from this implementation for the BIP-39 test mnemonic, and
 /// reproduced in full outside it: Python's `hashlib` and `hmac` for the
-/// derivation, then OpenSSL 4.1.1 for the SHA-2 key generation and
+/// derivation, then OpenSSL 4.1.1 for the SHA-2 key generations and
 /// independent Python implementations for the BLAKE2s ones.
 #[test]
 fn derivation_from_the_test_mnemonic_is_pinned() {
@@ -298,6 +328,14 @@ fn derivation_from_the_test_mnemonic_is_pinned() {
                 "1856500df39312eb4854627784f2c8a514a08248f6c2703dfe89eeb95f4147cf",
                 "3d6866a40c80bc0f1a8f7177cadcdc6bb01e10403ede4bfd7c6f392342e37f9c",
                 "3c184b7b42c287b17c27758148dfdb9b2721456561ca35c944a5d19607ef563e",
+            ],
+        ),
+        (
+            L1Scheme::SlhDsaSha2_128f,
+            [
+                "608c016f894809e3af18d58413b7293c0f04c48a687e1bc1046fc5e6485a0e38",
+                "1e709eb89ffdc549c33acee53add1e6fa837ce85503c56634f71f5d205c9a548",
+                "eb7f57f6a060da9a7814fa5ca9d4b163f01ce389c8cc565a8590fe9593a62e40",
             ],
         ),
     ];
