@@ -31,7 +31,10 @@ fn binds_each_approval_to_policy_account_revision_and_message() -> krusty_kms_co
         pq_public_key_from_seed(&[2; 64], Falcon512, 0)?,
     ];
     let policy = FalconPolicy::new(2, &keys)?;
-    let address = policy.address(&Felt::ONE, &Felt::TWO)?;
+    // Two deployments of the same class and policy, differing only in public address salt.
+    let address = policy.address(&Felt::ONE, &krusty_kms::hash_elements(&keys[0]))?;
+    let other_address = policy.address(&Felt::ONE, &krusty_kms::hash_elements(&keys[1]))?;
+    assert_ne!(address, other_address);
     let hash = Felt::ONE;
     let digest = policy.digest(address, 0, hash);
     let a = (0, sign_pq_hash_from_seed(&[1; 64], Falcon512, 0, &digest)?);
@@ -46,7 +49,7 @@ fn binds_each_approval_to_policy_account_revision_and_message() -> krusty_kms_co
     assert_eq!(sig[2], Felt::ZERO);
     assert!(policy.verify(address, 0, hash, &sig));
     assert!(!policy.verify(address, 1, hash, &sig));
-    assert!(!policy.verify(Felt::ONE, 0, hash, &sig));
+    assert!(!policy.verify(other_address, 0, hash, &sig));
     assert!(!policy.verify(address, 0, Felt::TWO, &sig));
     assert_ne!(
         digest,
