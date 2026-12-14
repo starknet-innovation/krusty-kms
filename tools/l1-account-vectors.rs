@@ -9,8 +9,9 @@
 //! commit was not in the public repository then, whose `main` was at 3de81e7
 //! with tags 1 and 2; the rows of those two tags are the same at both.
 //!
-//! `ledger_core` takes its tag 1 scheme from the RustCrypto `slh-dsa` crate. OpenSSL 4.1.1
-//! reproduces SLH-DSA-SHA2-128s keys and authorizations from a keygen seed:
+//! `ledger_core` takes its tag 1 and tag 4 schemes from the RustCrypto `slh-dsa` crate. OpenSSL
+//! 4.1.1 reproduces SLH-DSA-SHA2-128s keys and authorizations from a keygen seed, and
+//! SLH-DSA-SHA2-128f ones with that name in place of this one:
 //!
 //! ```text
 //! openssl genpkey -algorithm SLH-DSA-SHA2-128s -pkeyopt hexseed:<seed> -out key.pem

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Extract `crates/kms/tests/fixtures/slh_dsa_sha2_128s_acvp_vectors.json`.
+"""Extract `crates/kms/tests/fixtures/slh_dsa_sha2_128{s,f}_acvp_vectors.json`.
 
-Reads NIST's ACVP sample vectors for SLH-DSA (FIPS 205) and keeps the
-SLH-DSA-SHA2-128s cases the Starknet L1 signer's engine can be held to:
+Reads NIST's ACVP sample vectors for SLH-DSA (FIPS 205) and keeps the cases
+of one parameter set, SLH-DSA-SHA2-128s or SLH-DSA-SHA2-128f, that the
+Starknet L1 signer's engine can be held to:
 
   key_gen  every case: `slh_keygen_internal` from SK.seed, SK.prf, PK.seed.
   sig_gen  every deterministic case of the internal interface
@@ -17,20 +18,21 @@ The source files are `internalProjection.json` of `SLH-DSA-keyGen-FIPS205`,
 three in one directory, named `keyGen.json`, `sigGen.json` and `sigVer.json`.
 
 Usage:
-  python3 tools/l1-acvp-vectors.py DIR COMMIT > crates/kms/tests/fixtures/slh_dsa_sha2_128s_acvp_vectors.json
+  python3 tools/l1-acvp-vectors.py DIR COMMIT SLH-DSA-SHA2-128s > crates/kms/tests/fixtures/slh_dsa_sha2_128s_acvp_vectors.json
+  python3 tools/l1-acvp-vectors.py DIR COMMIT SLH-DSA-SHA2-128f > crates/kms/tests/fixtures/slh_dsa_sha2_128f_acvp_vectors.json
 """
 
 import hashlib
 import json
 import sys
 
-PARAMETER_SET = "SLH-DSA-SHA2-128s"
+PARAMETER_SETS = ("SLH-DSA-SHA2-128s", "SLH-DSA-SHA2-128f")
 
 
-def groups(directory, mode, **wanted):
+def groups(directory, parameter_set, mode, **wanted):
     with open(f"{directory}/{mode}.json") as source:
         document = json.load(source)
-    wanted["parameterSet"] = PARAMETER_SET
+    wanted["parameterSet"] = parameter_set
     found = [
         group
         for group in document["testGroups"]
@@ -50,11 +52,11 @@ def seed_of(case):
 
 
 def main():
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 4 or sys.argv[3] not in PARAMETER_SETS:
         sys.exit(__doc__)
-    directory, commit = sys.argv[1], sys.argv[2]
+    directory, commit, parameter_set = sys.argv[1:]
 
-    vs_id, cases = groups(directory, "keyGen")
+    vs_id, cases = groups(directory, parameter_set, "keyGen")
     key_gen = [
         {
             "tc_id": case["tcId"],
@@ -65,7 +67,11 @@ def main():
     ]
 
     _, cases = groups(
-        directory, "sigGen", deterministic=True, signatureInterface="internal"
+        directory,
+        parameter_set,
+        "sigGen",
+        deterministic=True,
+        signatureInterface="internal",
     )
     sig_gen = [
         {
@@ -80,7 +86,7 @@ def main():
         for case in cases
     ]
 
-    _, cases = groups(directory, "sigVer", signatureInterface="internal")
+    _, cases = groups(directory, parameter_set, "sigVer", signatureInterface="internal")
     shortest = {}
     for case in cases:
         kept = shortest.get(case["reason"])
@@ -105,7 +111,7 @@ def main():
                 "commit": commit,
                 "files": "gen-val/json-files/SLH-DSA-{keyGen,sigGen,sigVer}-FIPS205/internalProjection.json",
                 "vs_id": vs_id,
-                "parameter_set": PARAMETER_SET,
+                "parameter_set": parameter_set,
                 "extracted_by": "tools/l1-acvp-vectors.py",
             },
             "key_gen": key_gen,
