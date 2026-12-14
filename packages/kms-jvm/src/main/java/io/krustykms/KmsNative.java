@@ -1,14 +1,22 @@
 package io.krustykms;
 
 final class KmsNative {
+    private static final int ABI_MAJOR = 3;
+
     static {
         System.loadLibrary("kms_jni");
+        int[] version = getAbiVersionV3();
+        if (version[0] != ABI_MAJOR) {
+            throw new UnsatisfiedLinkError(
+                "Krusty KMS native ABI " + ABI_MAJOR + " is required, found "
+                + version[0] + "." + version[1]);
+        }
     }
 
     private KmsNative() {}
 
     // Version / ABI
-    public static native int[] getAbiVersion();
+    public static native int[] getAbiVersionV3();
     public static native String getVersionString();
 
     // Felt ops
@@ -50,19 +58,21 @@ final class KmsNative {
     public static native String errorName(int code);
     public static native String errorMessage(int code);
 
+    // Account and proof JNI names include the ABI major so older Java code
+    // cannot bind to entry points that use the two-word handle.
     // Account management
-    public static native long[] accountCreateFromMnemonic(String mnemonic, int index, int accountIndex, byte[] contractAddress, String passphrase);
-    public static native long[] accountCreateFromPrivateKey(byte[] privateKey, byte[] contractAddress);
-    public static native long[] accountGetState(long handleLow, long handleHigh);
-    public static native void accountUpdateState(long handleLow, long handleHigh, long balanceLow, long balanceHigh, long pendingBalanceLow, long pendingBalanceHigh, long nonce);
-    public static native void accountDestroy(long handleLow, long handleHigh);
+    public static native long[] accountCreateFromMnemonicV3(String mnemonic, int index, int accountIndex, byte[] contractAddress, String passphrase);
+    public static native long[] accountCreateFromPrivateKeyV3(byte[] privateKey, byte[] contractAddress);
+    public static native long[] accountGetStateV3(long handleLow, long handleHigh);
+    public static native void accountUpdateStateV3(long handleLow, long handleHigh, long balanceLow, long balanceHigh, long pendingBalanceLow, long pendingBalanceHigh, long nonce);
+    public static native void accountDestroyV3(long handleLow, long handleHigh);
 
     // Proof generation
-    public static native String generateFundProof(long handleLow, long handleHigh, String paramsJson);
-    public static native String generateTransferProof(long handleLow, long handleHigh, String paramsJson);
-    public static native String generateRolloverProof(long handleLow, long handleHigh, String paramsJson);
-    public static native String generateWithdrawProof(long handleLow, long handleHigh, String paramsJson);
-    public static native String generateRagequitProof(long handleLow, long handleHigh, String paramsJson);
+    public static native String generateFundProofV3(long handleLow, long handleHigh, String paramsJson);
+    public static native String generateTransferProofV3(long handleLow, long handleHigh, String paramsJson);
+    public static native String generateRolloverProofV3(long handleLow, long handleHigh, String paramsJson);
+    public static native String generateWithdrawProofV3(long handleLow, long handleHigh, String paramsJson);
+    public static native String generateRagequitProofV3(long handleLow, long handleHigh, String paramsJson);
 
     // ElGamal
     public static native byte[][] elgamalEncrypt(byte[] message, byte[] pubX, byte[] pubY, byte[] pubZ, byte[] random, byte[] prefix);

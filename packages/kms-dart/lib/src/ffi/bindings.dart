@@ -2,6 +2,7 @@ import 'dart:ffi';
 
 import 'package:ffi/ffi.dart';
 
+import '../exceptions.dart';
 import 'types.dart';
 
 // Native function typedefs — version
@@ -208,7 +209,8 @@ typedef _EncodeCalldataDart = int Function(
 
 class KmsBindings {
   // Version
-  late final _GetAbiVersionDart getAbiVersion;
+  static const _abiMajor = 3;
+  late final _GetAbiVersionDart _getAbiVersion;
   late final _GetVersionStringDart getVersionString;
 
   // Felt
@@ -283,8 +285,13 @@ class KmsBindings {
 
   KmsBindings(DynamicLibrary lib) {
     // Version
-    getAbiVersion =
-        lib.lookupFunction<_GetAbiVersionC, _GetAbiVersionDart>('kms_get_abi_version');
+    _getAbiVersion = lib.lookupFunction<_GetAbiVersionC, _GetAbiVersionDart>(
+        'kms_get_abi_version');
+    final (major, minor) = getAbiVersion();
+    if (major != _abiMajor) {
+      throw KmsException(KmsException.errInternal,
+          'Krusty KMS native ABI $_abiMajor is required, found $major.$minor');
+    }
     getVersionString = lib
         .lookupFunction<_GetVersionStringC, _GetVersionStringDart>('kms_get_version_string');
 
@@ -427,5 +434,18 @@ class KmsBindings {
     encodeRagequitCalls =
         lib.lookupFunction<_EncodeCalldataC, _EncodeCalldataDart>(
             'kms_encode_ragequit_calls');
+  }
+
+  (int, int) getAbiVersion() {
+    final version = calloc<Uint32>(2);
+    try {
+      final status = _getAbiVersion(version, version + 1);
+      if (status != KmsException.ok) {
+        throw KmsException(status, 'Could not query the Krusty KMS native ABI');
+      }
+      return (version[0], version[1]);
+    } finally {
+      calloc.free(version);
+    }
   }
 }

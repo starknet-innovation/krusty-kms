@@ -265,7 +265,7 @@ static jstring string_dynamic_noarg(JNIEnv *env,
 /* Version / ABI                                                           */
 /* ====================================================================== */
 
-JNIEXPORT jintArray JNICALL Java_io_krustykms_KmsNative_getAbiVersion(
+JNIEXPORT jintArray JNICALL Java_io_krustykms_KmsNative_getAbiVersionV3(
     JNIEnv *env, jclass cls) {
     (void)cls;
     uint32_t major = 0, minor = 0;
@@ -833,7 +833,7 @@ JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_errorMessage(
 /* Account management                                                      */
 /* ====================================================================== */
 
-JNIEXPORT jlongArray JNICALL Java_io_krustykms_KmsNative_accountCreateFromMnemonic(
+JNIEXPORT jlongArray JNICALL Java_io_krustykms_KmsNative_accountCreateFromMnemonicV3(
     JNIEnv *env, jclass cls, jstring mnemonic, jint index,
     jint accountIndex, jbyteArray contractAddress, jstring passphrase) {
     (void)cls;
@@ -867,7 +867,7 @@ JNIEXPORT jlongArray JNICALL Java_io_krustykms_KmsNative_accountCreateFromMnemon
     return out;
 }
 
-JNIEXPORT jlongArray JNICALL Java_io_krustykms_KmsNative_accountCreateFromPrivateKey(
+JNIEXPORT jlongArray JNICALL Java_io_krustykms_KmsNative_accountCreateFromPrivateKeyV3(
     JNIEnv *env, jclass cls, jbyteArray privateKey,
     jbyteArray contractAddress) {
     (void)cls;
@@ -888,7 +888,7 @@ JNIEXPORT jlongArray JNICALL Java_io_krustykms_KmsNative_accountCreateFromPrivat
     return out;
 }
 
-JNIEXPORT jlongArray JNICALL Java_io_krustykms_KmsNative_accountGetState(
+JNIEXPORT jlongArray JNICALL Java_io_krustykms_KmsNative_accountGetStateV3(
     JNIEnv *env, jclass cls, jlong handleLow, jlong handleHigh) {
     (void)cls;
     KmsAccountState state;
@@ -909,7 +909,7 @@ JNIEXPORT jlongArray JNICALL Java_io_krustykms_KmsNative_accountGetState(
     return arr;
 }
 
-JNIEXPORT void JNICALL Java_io_krustykms_KmsNative_accountUpdateState(
+JNIEXPORT void JNICALL Java_io_krustykms_KmsNative_accountUpdateStateV3(
     JNIEnv *env, jclass cls, jlong handleLow, jlong handleHigh,
     jlong balanceLow, jlong balanceHigh,
     jlong pendingBalanceLow, jlong pendingBalanceHigh, jlong nonce) {
@@ -926,7 +926,7 @@ JNIEXPORT void JNICALL Java_io_krustykms_KmsNative_accountUpdateState(
     if (rc != KMS_OK) { throw_kms_error(env, rc); }
 }
 
-JNIEXPORT void JNICALL Java_io_krustykms_KmsNative_accountDestroy(
+JNIEXPORT void JNICALL Java_io_krustykms_KmsNative_accountDestroyV3(
     JNIEnv *env, jclass cls, jlong handleLow, jlong handleHigh) {
     (void)cls;
     KmsAccountHandle handle = account_handle_from_jlongs(handleLow, handleHigh);
@@ -938,7 +938,7 @@ JNIEXPORT void JNICALL Java_io_krustykms_KmsNative_accountDestroy(
 /* Proof generation                                                        */
 /* ====================================================================== */
 
-JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateFundProof(
+JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateFundProofV3(
     JNIEnv *env, jclass cls, jlong handleLow, jlong handleHigh, jstring paramsJson) {
     (void)cls;
     size_t json_cap = 0;
@@ -950,7 +950,7 @@ JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateFundProof(
     return result;
 }
 
-JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateTransferProof(
+JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateTransferProofV3(
     JNIEnv *env, jclass cls, jlong handleLow, jlong handleHigh, jstring paramsJson) {
     (void)cls;
     size_t json_cap = 0;
@@ -962,7 +962,7 @@ JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateTransferProof(
     return result;
 }
 
-JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateRolloverProof(
+JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateRolloverProofV3(
     JNIEnv *env, jclass cls, jlong handleLow, jlong handleHigh, jstring paramsJson) {
     (void)cls;
     size_t json_cap = 0;
@@ -974,7 +974,7 @@ JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateRolloverProof(
     return result;
 }
 
-JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateWithdrawProof(
+JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateWithdrawProofV3(
     JNIEnv *env, jclass cls, jlong handleLow, jlong handleHigh, jstring paramsJson) {
     (void)cls;
     size_t json_cap = 0;
@@ -986,7 +986,7 @@ JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateWithdrawProof(
     return result;
 }
 
-JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateRagequitProof(
+JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateRagequitProofV3(
     JNIEnv *env, jclass cls, jlong handleLow, jlong handleHigh, jstring paramsJson) {
     (void)cls;
     size_t json_cap = 0;

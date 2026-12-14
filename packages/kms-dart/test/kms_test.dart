@@ -192,7 +192,7 @@ void main() {
       const hex = '0x49d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7';
       final felt = kms.feltFromHex(hex);
       final result = kms.feltToHex(felt);
-      expect(result, equals(hex));
+      expect(result, equals('0x${hex.substring(2).padLeft(64, '0')}'));
     });
 
     test('felt bytes roundtrip via C', () {

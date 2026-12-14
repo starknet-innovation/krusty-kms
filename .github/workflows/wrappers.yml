@@ -4,10 +4,12 @@ on:
   push:
     paths:
       - "packages/**"
+      - "crates/ffi/**"
       - ".github/workflows/wrappers.yml"
   pull_request:
     paths:
       - "packages/**"
+      - "crates/ffi/**"
       - ".github/workflows/wrappers.yml"
 
 permissions:
@@ -36,6 +38,8 @@ jobs:
             dart:
               - 'packages/kms-dart/**'
               - 'packages/kms-c/**'
+              - 'crates/ffi/**'
+              - '.github/workflows/wrappers.yml'
 
   swift:
     needs: changes
@@ -115,4 +119,13 @@ jobs:
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
       - run: dart pub get
       - run: dart analyze
-      - run: dart test
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: Build native library for Dart integration tests
+        working-directory: .
+        run: cargo build --locked -p krusty-kms-cabi
+      - name: Run Dart tests against the native library
+        env:
+          KMS_LIB_PATH: ${{ github.workspace }}/target/debug/libkms.so
+        run: |
+          test -f "$KMS_LIB_PATH"
+          dart test

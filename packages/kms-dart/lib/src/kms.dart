@@ -187,17 +187,7 @@ class Kms {
   // Version
   // ---------------------------------------------------------------------------
 
-  (int, int) getAbiVersion() {
-    final pMajor = calloc<Uint32>();
-    final pMinor = calloc<Uint32>();
-    try {
-      _check(_bindings.getAbiVersion(pMajor, pMinor));
-      return (pMajor.value, pMinor.value);
-    } finally {
-      calloc.free(pMajor);
-      calloc.free(pMinor);
-    }
-  }
+  (int, int) getAbiVersion() => _bindings.getAbiVersion();
 
   String getVersionString() {
     return _dynamicString(_bindings.getVersionString);

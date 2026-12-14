@@ -28,3 +28,8 @@ Changing a by-value account handle from one word to two changes function calling
 conventions, so the C ABI major version moves from 2 to 3. Existing account
 lifecycle and proof APIs otherwise keep their names, status codes, and behavior.
 The canonical C header, language bindings, and frozen FFI snapshot move together.
+
+Java and Dart check the library's ABI major before exposing native operations.
+The JNI version probe and the account and proof entry points include `V3` in
+their names to prevent stale Java and JNI builds from binding across the change.
+Deploy C and Swift consumers with a library built for their headers.
