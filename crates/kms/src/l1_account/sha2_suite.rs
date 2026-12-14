@@ -79,7 +79,7 @@ impl HashSuite for Sha2Suite {
     }
 
     /// MGF1-SHA-256 with a 4-byte big-endian counter.
-    fn h_msg(&self, r: &Node, pk_root: &Node, message: &[u8]) -> MsgDigest {
+    fn h_msg(&self, r: &Node, pk_root: &Node, message: &[u8], m: usize) -> MsgDigest {
         let mut digest = [0u8; MAX_DIGEST_LEN];
         let inner = Sha256::new()
             .chain_update(r)
@@ -87,7 +87,7 @@ impl HashSuite for Sha2Suite {
             .chain_update(pk_root)
             .chain_update(message)
             .finalize();
-        for (counter, chunk) in (0u32..).zip(digest.chunks_mut(DIGEST_LEN)) {
+        for (counter, chunk) in (0u32..).zip(digest[..m].chunks_mut(DIGEST_LEN)) {
             let block = Sha256::new()
                 .chain_update(r)
                 .chain_update(self.pk_seed)

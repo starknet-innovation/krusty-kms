@@ -6,14 +6,17 @@ use sha2::{Digest, Sha256};
 #[test]
 fn layout_matches_fips_205_table_2() {
     assert_eq!(Params::S128.signature_nodes() * N, 7_856);
-    assert_eq!(Params::S128.digest_len(), MAX_DIGEST_LEN);
+    assert_eq!(Params::S128.digest_len(), 30);
     assert_eq!(Params::S128.d * Params::S128.hp, 63);
+    assert_eq!(Params::F128.signature_nodes() * N, 17_088);
+    assert_eq!(Params::F128.digest_len(), MAX_DIGEST_LEN);
+    assert_eq!(Params::F128.d * Params::F128.hp, 66);
 }
 
 #[test]
 fn split_digest_reads_128s_fields() {
     // 21 bytes of FORS digest, 7 of tree (54 bits kept), 2 of leaf (9 bits kept).
-    let mut digest = [0u8; MAX_DIGEST_LEN];
+    let mut digest = [0u8; 30];
     digest[0] = 0xff;
     digest[1] = 0xf0;
     digest[21..].fill(0xff);
@@ -23,6 +26,24 @@ fn split_digest_reads_128s_fields() {
     assert_eq!(indices[1], 0);
     assert_eq!(tree, (1 << 54) - 1);
     assert_eq!(leaf, 0x1ff);
+}
+
+#[test]
+fn split_digest_reads_128f_fields() {
+    // 25 bytes of FORS digest (198 bits kept), 8 of tree (63 bits kept), 1 of
+    // leaf (3 bits kept).
+    let mut digest = [0u8; 34];
+    digest[0] = 0xfc;
+    digest[24] = 0xff;
+    digest[25..].fill(0xff);
+    let (indices, (tree, leaf)) = split_digest(&Params::F128, &digest);
+    assert_eq!(indices.len(), 33);
+    assert_eq!(indices[0], 0x3f);
+    assert_eq!(indices[1], 0);
+    // The last index ends two bits before the FORS digest does.
+    assert_eq!(indices[32], 0x3f);
+    assert_eq!(tree, (1 << 63) - 1);
+    assert_eq!(leaf, 7);
 }
 
 /// A suite of this module's own, so that the engine's tests need no
@@ -74,9 +95,12 @@ impl HashSuite for TestSuite {
         Ok(*self.node(4, &Address::default(), &[sk_prf, opt_rand, message]))
     }
 
-    fn h_msg(&self, r: &Node, pk_root: &Node, message: &[u8]) -> MsgDigest {
+    fn h_msg(&self, r: &Node, pk_root: &Node, message: &[u8], m: usize) -> MsgDigest {
         let mut digest = [0u8; MAX_DIGEST_LEN];
-        digest.copy_from_slice(&self.hash(5, &[r, pk_root, message])[..MAX_DIGEST_LEN]);
+        for (block, chunk) in (0u8..).zip(digest[..m].chunks_mut(32)) {
+            let hash = self.hash(5, &[&[block], r, pk_root, message]);
+            chunk.copy_from_slice(&hash[..chunk.len()]);
+        }
         digest
     }
 }
@@ -86,7 +110,11 @@ impl HashSuite for TestSuite {
 /// output is any standard's: known answers come with each caller's suite.
 #[test]
 fn a_key_signs_and_its_signature_verifies() {
-    let params = &Params::S128;
+    signs_and_verifies(&Params::S128);
+    signs_and_verifies(&Params::F128);
+}
+
+fn signs_and_verifies(params: &'static Params) {
     let key = SecretKey::<TestSuite>::from_seed(params, &[7u8; SEED_LEN]).unwrap();
     let signature = key.sign(b"message").unwrap();
     assert_eq!(signature.len(), params.signature_nodes());

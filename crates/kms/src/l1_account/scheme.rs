@@ -18,11 +18,17 @@ pub enum L1Scheme {
     SlhDsaSha2_128s,
     /// SLH-BLAKE2s-128s, tag 2.
     SlhBlake2s128s,
+    /// SLH-BLAKE2s-128f, tag 3.
+    SlhBlake2s128f,
 }
 
 impl L1Scheme {
     /// Every scheme, in tag order.
-    pub(super) const ALL: [Self; 2] = [Self::SlhDsaSha2_128s, Self::SlhBlake2s128s];
+    pub(super) const ALL: [Self; 3] = [
+        Self::SlhDsaSha2_128s,
+        Self::SlhBlake2s128s,
+        Self::SlhBlake2s128f,
+    ];
 
     /// The scheme a wire tag names.
     ///
@@ -33,6 +39,7 @@ impl L1Scheme {
         match tag {
             1 => Ok(Self::SlhDsaSha2_128s),
             2 => Ok(Self::SlhBlake2s128s),
+            3 => Ok(Self::SlhBlake2s128f),
             _ => Err(KmsError::InvalidDerivationPath(format!(
                 "unknown Starknet L1 scheme tag {tag}"
             ))),
@@ -44,6 +51,7 @@ impl L1Scheme {
         match self {
             Self::SlhDsaSha2_128s => 1,
             Self::SlhBlake2s128s => 2,
+            Self::SlhBlake2s128f => 3,
         }
     }
 
@@ -53,6 +61,7 @@ impl L1Scheme {
         match self {
             Self::SlhDsaSha2_128s => "SLH-DSA-SHA2-128s",
             Self::SlhBlake2s128s => "SLH-BLAKE2s-128s",
+            Self::SlhBlake2s128f => "SLH-BLAKE2s-128f",
         }
     }
 
@@ -69,6 +78,7 @@ impl L1Scheme {
     pub(super) const fn params(self) -> &'static Params {
         match self {
             Self::SlhDsaSha2_128s | Self::SlhBlake2s128s => &Params::S128,
+            Self::SlhBlake2s128f => &Params::F128,
         }
     }
 
@@ -80,7 +90,7 @@ impl L1Scheme {
             Self::SlhDsaSha2_128s => {
                 SuiteKey::Sha2(slh::SecretKey::from_seed(self.params(), seed)?)
             }
-            Self::SlhBlake2s128s => {
+            Self::SlhBlake2s128s | Self::SlhBlake2s128f => {
                 SuiteKey::Blake2s(slh::SecretKey::from_seed(self.params(), seed)?)
             }
         };
@@ -103,7 +113,7 @@ impl L1Scheme {
             Self::SlhDsaSha2_128s => {
                 slh::verify_internal::<Sha2Suite>(params, pk_seed, pk_root, message, sig)
             }
-            Self::SlhBlake2s128s => {
+            Self::SlhBlake2s128s | Self::SlhBlake2s128f => {
                 slh::verify_internal::<L1Blake2s>(params, pk_seed, pk_root, message, sig)
             }
         }

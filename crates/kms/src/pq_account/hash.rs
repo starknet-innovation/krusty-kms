@@ -92,7 +92,7 @@ impl HashSuite for Blake2sSuite {
     }
 
     /// MGF1-BLAKE2s with a 4-byte big-endian counter.
-    fn h_msg(&self, r: &Node, pk_root: &Node, message: &[u8]) -> MsgDigest {
+    fn h_msg(&self, r: &Node, pk_root: &Node, message: &[u8], m: usize) -> MsgDigest {
         let mut digest = [0u8; MAX_DIGEST_LEN];
         let inner = Blake2s256::new()
             .chain_update(r)
@@ -100,7 +100,7 @@ impl HashSuite for Blake2sSuite {
             .chain_update(pk_root)
             .chain_update(message)
             .finalize();
-        for (counter, chunk) in (0u32..).zip(digest.chunks_mut(DIGEST_LEN)) {
+        for (counter, chunk) in (0u32..).zip(digest[..m].chunks_mut(DIGEST_LEN)) {
             let block = Blake2s256::new()
                 .chain_update(r)
                 .chain_update(self.pk_seed)
@@ -165,7 +165,8 @@ mod tests {
         let expected = Blake2s256::digest([&seed[..], &0u32.to_be_bytes()].concat());
         let digest = Blake2sSuite::new(&pk_seed)
             .unwrap()
-            .h_msg(&r, &pk_root, b"message");
-        assert_eq!(digest, expected[..MAX_DIGEST_LEN]);
+            .h_msg(&r, &pk_root, b"message", 30);
+        assert_eq!(digest[..30], expected[..30]);
+        assert_eq!(digest[30..], [0; 4]);
     }
 }
