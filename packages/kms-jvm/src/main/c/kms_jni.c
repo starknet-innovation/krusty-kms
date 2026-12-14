@@ -135,12 +135,18 @@ static KmsAccountHandle account_handle_from_jlongs(jlong low, jlong high) {
     return handle;
 }
 
-static jlongArray account_handle_to_jlongarray(JNIEnv *env, KmsAccountHandle handle) {
-    jlongArray arr = (*env)->NewLongArray(env, 2);
-    if (arr == NULL) return NULL;
+/* Allocate the long[2] that carries an account handle back to Java.
+ * Account creation calls this BEFORE creating the native account: once the
+ * account exists nothing may fail, or it would stay in the registry with no
+ * owner. Returns NULL with an OutOfMemoryError pending on failure. */
+static jlongArray new_account_handle_jlongarray(JNIEnv *env) {
+    return (*env)->NewLongArray(env, 2);
+}
+
+/* Store a handle into an array from new_account_handle_jlongarray; cannot fail. */
+static void set_account_handle_jlongarray(JNIEnv *env, jlongArray arr, KmsAccountHandle handle) {
     jlong values[2] = {(jlong)handle.low, (jlong)handle.high};
     (*env)->SetLongArrayRegion(env, arr, 0, 2, values);
-    return arr;
 }
 
 /* Read exactly 32 bytes from a Java byte array into a felt.
@@ -831,6 +837,8 @@ JNIEXPORT jlongArray JNICALL Java_io_krustykms_KmsNative_accountCreateFromMnemon
     JNIEnv *env, jclass cls, jstring mnemonic, jint index,
     jint accountIndex, jbyteArray contractAddress, jstring passphrase) {
     (void)cls;
+    jlongArray out = new_account_handle_jlongarray(env);
+    if (out == NULL) return NULL;
     size_t m_cap = 0;
     char *m = require_utf8_chars(env, mnemonic, &m_cap);
     if (m == NULL) return NULL;
@@ -855,13 +863,16 @@ JNIEXPORT jlongArray JNICALL Java_io_krustykms_KmsNative_accountCreateFromMnemon
     secure_free(pp, pp_cap);
 
     if (rc != KMS_OK) { throw_kms_error(env, rc); return NULL; }
-    return account_handle_to_jlongarray(env, handle);
+    set_account_handle_jlongarray(env, out, handle);
+    return out;
 }
 
 JNIEXPORT jlongArray JNICALL Java_io_krustykms_KmsNative_accountCreateFromPrivateKey(
     JNIEnv *env, jclass cls, jbyteArray privateKey,
     jbyteArray contractAddress) {
     (void)cls;
+    jlongArray out = new_account_handle_jlongarray(env);
+    if (out == NULL) return NULL;
     KmsFelt cPrivateKey, cAddr;
     if (jbytearray_to_felt(env, privateKey, &cPrivateKey)) return NULL;
     if (jbytearray_to_felt(env, contractAddress, &cAddr)) {
@@ -873,7 +884,8 @@ JNIEXPORT jlongArray JNICALL Java_io_krustykms_KmsNative_accountCreateFromPrivat
     int32_t rc = kms_account_create_from_private_key(&cPrivateKey, &cAddr, &handle);
     secure_wipe(&cPrivateKey, sizeof(cPrivateKey));
     if (rc != KMS_OK) { throw_kms_error(env, rc); return NULL; }
-    return account_handle_to_jlongarray(env, handle);
+    set_account_handle_jlongarray(env, out, handle);
+    return out;
 }
 
 JNIEXPORT jlongArray JNICALL Java_io_krustykms_KmsNative_accountGetState(

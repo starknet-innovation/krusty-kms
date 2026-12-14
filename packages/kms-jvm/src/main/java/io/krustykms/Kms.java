@@ -181,14 +181,29 @@ public final class Kms {
             Felt contractAddress, String passphrase) {
         long[] handle = KmsNative.accountCreateFromMnemonic(
             mnemonic, index, accountIndex, contractAddress.bytes(), passphrase);
-        return new AccountHandle(handle[0], handle[1]);
+        return adoptAccountHandle(handle);
     }
 
     public static AccountHandle accountCreateFromPrivateKey(
             Felt privateKey, Felt contractAddress) {
         long[] handle = KmsNative.accountCreateFromPrivateKey(
             privateKey.bytes(), contractAddress.bytes());
-        return new AccountHandle(handle[0], handle[1]);
+        return adoptAccountHandle(handle);
+    }
+
+    // The native account already exists here. If wrapping its handle fails
+    // (OutOfMemoryError), destroy it: no caller would ever hold the handle.
+    private static AccountHandle adoptAccountHandle(long[] handle) {
+        try {
+            return new AccountHandle(handle[0], handle[1]);
+        } catch (Throwable t) {
+            try {
+                KmsNative.accountDestroy(handle[0], handle[1]);
+            } catch (Throwable destroyFailure) {
+                t.addSuppressed(destroyFailure);
+            }
+            throw t;
+        }
     }
 
     public static AccountState accountGetState(AccountHandle handle) {

@@ -300,5 +300,62 @@ void main() {
       final affine2 = kms.projectiveToAffine(back);
       expect(affine, equals(affine2));
     });
+
+    test('account lifecycle through an opaque handle', () {
+      final privateKey = kms.feltFromHex('0x2a');
+      final contractAddress = kms.feltFromHex('0x1c8');
+      void destroyAtTearDown(AccountHandle h) => addTearDown(() {
+            try {
+              kms.accountDestroy(h);
+            } on KmsException catch (e) {
+              // Already destroyed by the test body; anything else is real.
+              if (e.code != KmsException.errInvalidHandle) rethrow;
+            }
+          });
+      final handle = kms.accountCreateFromPrivateKey(privateKey, contractAddress);
+      destroyAtTearDown(handle);
+      final other = kms.accountCreateFromMnemonic(
+        kms.generateMnemonic(12),
+        index: 0,
+        accountIndex: 0,
+        contractAddress: contractAddress,
+      );
+      destroyAtTearDown(other);
+
+      expect(handle, isNot(equals(other)));
+      expect(handle.toString(), equals('AccountHandle(<opaque>)'));
+
+      const zero = AccountState(
+        balanceLow: 0,
+        balanceHigh: 0,
+        pendingBalanceLow: 0,
+        pendingBalanceHigh: 0,
+        nonce: 0,
+      );
+      expect(kms.accountGetState(handle), equals(zero));
+
+      const updated = AccountState(
+        balanceLow: 1000,
+        balanceHigh: 1,
+        pendingBalanceLow: 50,
+        pendingBalanceHigh: 2,
+        nonce: 5,
+      );
+      kms.accountUpdateState(handle, updated);
+      expect(kms.accountGetState(handle), equals(updated));
+      // Each handle addresses its own account.
+      expect(kms.accountGetState(other), equals(zero));
+
+      kms.accountDestroy(handle);
+      final invalidHandle = throwsA(isA<KmsException>()
+          .having((e) => e.code, 'code', KmsException.errInvalidHandle));
+      expect(() => kms.accountGetState(handle), invalidHandle);
+      expect(() => kms.accountUpdateState(handle, updated), invalidHandle);
+      expect(() => kms.accountDestroy(handle), invalidHandle);
+
+      // Destroying one handle leaves the other usable.
+      expect(kms.accountGetState(other), equals(zero));
+      kms.accountDestroy(other);
+    });
   });
 }
