@@ -40,8 +40,34 @@ pub struct KmsNostrKeyPair {
     pub public_key_xonly: [u8; 32],
 }
 
-/// Opaque handle to a `TongoAccount` stored in the global registry.
-pub type KmsAccountHandle = u64;
+/// Opaque 128-bit capability for a `TongoAccount` in the global registry.
+///
+/// The fields are an ABI representation only. Callers must preserve the whole
+/// value exactly and must not interpret or synthesize either half.
+#[repr(C)]
+#[derive(Clone, Copy, Default, Eq, Hash, PartialEq)]
+pub struct KmsAccountHandle {
+    pub low: u64,
+    pub high: u64,
+}
+
+impl std::fmt::Debug for KmsAccountHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("KmsAccountHandle(<opaque>)")
+    }
+}
+
+impl KmsAccountHandle {
+    pub(crate) const fn from_parts(low: u64, high: u64) -> Self {
+        Self { low, high }
+    }
+
+    pub(crate) const fn is_valid(self) -> bool {
+        // Keeping the high half non-zero makes every legacy sequential u64
+        // handle unconditionally invalid as well as reserving the zero value.
+        self.high != 0
+    }
+}
 
 /// Account state exposed over the C ABI.
 ///

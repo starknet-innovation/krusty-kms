@@ -45,7 +45,7 @@ pub mod types;
 // ABI version
 // ---------------------------------------------------------------------------
 
-const ABI_MAJOR: u32 = 2;
+const ABI_MAJOR: u32 = 3;
 const ABI_MINOR: u32 = 0;
 
 // ---------------------------------------------------------------------------
@@ -173,7 +173,7 @@ mod tests {
         let mut minor = 0u32;
         let rc = unsafe { kms_get_abi_version(&mut major, &mut minor) };
         assert_eq!(rc, KMS_OK);
-        assert_eq!(major, 2);
+        assert_eq!(major, 3);
         assert_eq!(minor, 0);
     }
 

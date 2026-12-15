@@ -148,22 +148,6 @@ class NostrKeyPair {
       'publicKeyXonly: [${publicKeyXonly.length} bytes])';
 }
 
-class AccountHandle {
-  final int rawValue;
-
-  const AccountHandle(this.rawValue);
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) || (other is AccountHandle && rawValue == other.rawValue);
-
-  @override
-  int get hashCode => rawValue.hashCode;
-
-  @override
-  String toString() => 'AccountHandle($rawValue)';
-}
-
 class AccountState {
   final int balanceLow;
   final int balanceHigh;

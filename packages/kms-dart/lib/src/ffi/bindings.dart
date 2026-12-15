@@ -2,6 +2,7 @@ import 'dart:ffi';
 
 import 'package:ffi/ffi.dart';
 
+import '../exceptions.dart';
 import 'types.dart';
 
 // Native function typedefs — version
@@ -131,35 +132,35 @@ typedef _ErrorMessageDart = Pointer<Utf8> Function(int code);
 // Native function typedefs — account management
 typedef _AccountCreateFromMnemonicC = Int32 Function(Pointer<Utf8> mnemonic,
     Uint32 index, Uint32 accountIndex, Pointer<KmsFelt> contractAddress,
-    Pointer<Utf8> passphrase, Pointer<Uint64> outHandle);
+    Pointer<Utf8> passphrase, Pointer<KmsAccountHandle> outHandle);
 typedef _AccountCreateFromMnemonicDart = int Function(Pointer<Utf8> mnemonic,
     int index, int accountIndex, Pointer<KmsFelt> contractAddress,
-    Pointer<Utf8> passphrase, Pointer<Uint64> outHandle);
+    Pointer<Utf8> passphrase, Pointer<KmsAccountHandle> outHandle);
 
 typedef _AccountCreateFromPrivateKeyC = Int32 Function(Pointer<KmsFelt> privateKey,
     Pointer<KmsFelt> contractAddress,
-    Pointer<Uint64> outHandle);
+    Pointer<KmsAccountHandle> outHandle);
 typedef _AccountCreateFromPrivateKeyDart = int Function(Pointer<KmsFelt> privateKey,
     Pointer<KmsFelt> contractAddress,
-    Pointer<Uint64> outHandle);
+    Pointer<KmsAccountHandle> outHandle);
 
 typedef _AccountGetStateC = Int32 Function(
-    Uint64 handle, Pointer<KmsAccountState> outState);
+    KmsAccountHandle handle, Pointer<KmsAccountState> outState);
 typedef _AccountGetStateDart = int Function(
-    int handle, Pointer<KmsAccountState> outState);
+    KmsAccountHandle handle, Pointer<KmsAccountState> outState);
 
 typedef _AccountUpdateStateC = Int32 Function(
-    Uint64 handle, Pointer<KmsAccountState> state);
+    KmsAccountHandle handle, Pointer<KmsAccountState> state);
 typedef _AccountUpdateStateDart = int Function(
-    int handle, Pointer<KmsAccountState> state);
+    KmsAccountHandle handle, Pointer<KmsAccountState> state);
 
-typedef _AccountDestroyC = Int32 Function(Uint64 handle);
-typedef _AccountDestroyDart = int Function(int handle);
+typedef _AccountDestroyC = Int32 Function(KmsAccountHandle handle);
+typedef _AccountDestroyDart = int Function(KmsAccountHandle handle);
 
 // Native function typedefs — proof generation
-typedef _GenerateProofC = Int32 Function(Uint64 handle, Pointer<Utf8> paramsJson,
+typedef _GenerateProofC = Int32 Function(KmsAccountHandle handle, Pointer<Utf8> paramsJson,
     Pointer<Uint8> out, Size outLen, Pointer<Size> outWritten);
-typedef _GenerateProofDart = int Function(int handle, Pointer<Utf8> paramsJson,
+typedef _GenerateProofDart = int Function(KmsAccountHandle handle, Pointer<Utf8> paramsJson,
     Pointer<Uint8> out, int outLen, Pointer<Size> outWritten);
 
 // Native function typedefs — ElGamal
@@ -208,7 +209,8 @@ typedef _EncodeCalldataDart = int Function(
 
 class KmsBindings {
   // Version
-  late final _GetAbiVersionDart getAbiVersion;
+  static const _abiMajor = 3;
+  late final _GetAbiVersionDart _getAbiVersion;
   late final _GetVersionStringDart getVersionString;
 
   // Felt
@@ -283,8 +285,13 @@ class KmsBindings {
 
   KmsBindings(DynamicLibrary lib) {
     // Version
-    getAbiVersion =
-        lib.lookupFunction<_GetAbiVersionC, _GetAbiVersionDart>('kms_get_abi_version');
+    _getAbiVersion = lib.lookupFunction<_GetAbiVersionC, _GetAbiVersionDart>(
+        'kms_get_abi_version');
+    final (major, minor) = getAbiVersion();
+    if (major != _abiMajor) {
+      throw KmsException(KmsException.errInternal,
+          'Krusty KMS native ABI $_abiMajor is required, found $major.$minor');
+    }
     getVersionString = lib
         .lookupFunction<_GetVersionStringC, _GetVersionStringDart>('kms_get_version_string');
 
@@ -360,36 +367,36 @@ class KmsBindings {
     // Account management
     accountCreateFromMnemonic =
         lib.lookupFunction<_AccountCreateFromMnemonicC, _AccountCreateFromMnemonicDart>(
-            'kms_account_create_from_mnemonic');
+            'kms_account_create_from_mnemonic_v3');
     accountCreateFromPrivateKey =
         lib.lookupFunction<_AccountCreateFromPrivateKeyC, _AccountCreateFromPrivateKeyDart>(
-            'kms_account_create_from_private_key');
+            'kms_account_create_from_private_key_v3');
     accountGetState =
         lib.lookupFunction<_AccountGetStateC, _AccountGetStateDart>(
-            'kms_account_get_state');
+            'kms_account_get_state_v3');
     accountUpdateState =
         lib.lookupFunction<_AccountUpdateStateC, _AccountUpdateStateDart>(
-            'kms_account_update_state');
+            'kms_account_update_state_v3');
     accountDestroy =
         lib.lookupFunction<_AccountDestroyC, _AccountDestroyDart>(
-            'kms_account_destroy');
+            'kms_account_destroy_v3');
 
     // Proof generation
     generateFundProof =
         lib.lookupFunction<_GenerateProofC, _GenerateProofDart>(
-            'kms_generate_fund_proof');
+            'kms_generate_fund_proof_v3');
     generateTransferProof =
         lib.lookupFunction<_GenerateProofC, _GenerateProofDart>(
-            'kms_generate_transfer_proof');
+            'kms_generate_transfer_proof_v3');
     generateRolloverProof =
         lib.lookupFunction<_GenerateProofC, _GenerateProofDart>(
-            'kms_generate_rollover_proof');
+            'kms_generate_rollover_proof_v3');
     generateWithdrawProof =
         lib.lookupFunction<_GenerateProofC, _GenerateProofDart>(
-            'kms_generate_withdraw_proof');
+            'kms_generate_withdraw_proof_v3');
     generateRagequitProof =
         lib.lookupFunction<_GenerateProofC, _GenerateProofDart>(
-            'kms_generate_ragequit_proof');
+            'kms_generate_ragequit_proof_v3');
 
     // ElGamal
     elgamalEncrypt =
@@ -427,5 +434,18 @@ class KmsBindings {
     encodeRagequitCalls =
         lib.lookupFunction<_EncodeCalldataC, _EncodeCalldataDart>(
             'kms_encode_ragequit_calls');
+  }
+
+  (int, int) getAbiVersion() {
+    final version = calloc<Uint32>(2);
+    try {
+      final status = _getAbiVersion(version, version + 1);
+      if (status != KmsException.ok) {
+        throw KmsException(status, 'Could not query the Krusty KMS native ABI');
+      }
+      return (version[0], version[1]);
+    } finally {
+      calloc.free(version);
+    }
   }
 }

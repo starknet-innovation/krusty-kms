@@ -14,7 +14,7 @@ public final class Kms {
     // ---------------------------------------------------------------------------
 
     public static int[] getAbiVersion() {
-        return KmsNative.getAbiVersion();
+        return KmsNative.getAbiVersionV3();
     }
 
     public static String getVersionString() {
@@ -179,32 +179,47 @@ public final class Kms {
     public static AccountHandle accountCreateFromMnemonic(
             String mnemonic, int index, int accountIndex,
             Felt contractAddress, String passphrase) {
-        long handle = KmsNative.accountCreateFromMnemonic(
+        long[] handle = KmsNative.accountCreateFromMnemonicV3(
             mnemonic, index, accountIndex, contractAddress.bytes(), passphrase);
-        return new AccountHandle(handle);
+        return adoptAccountHandle(handle);
     }
 
     public static AccountHandle accountCreateFromPrivateKey(
             Felt privateKey, Felt contractAddress) {
-        long handle = KmsNative.accountCreateFromPrivateKey(
+        long[] handle = KmsNative.accountCreateFromPrivateKeyV3(
             privateKey.bytes(), contractAddress.bytes());
-        return new AccountHandle(handle);
+        return adoptAccountHandle(handle);
+    }
+
+    // The native account already exists here. If wrapping its handle fails
+    // (OutOfMemoryError), destroy it: no caller would ever hold the handle.
+    private static AccountHandle adoptAccountHandle(long[] handle) {
+        try {
+            return new AccountHandle(handle[0], handle[1]);
+        } catch (Throwable t) {
+            try {
+                KmsNative.accountDestroyV3(handle[0], handle[1]);
+            } catch (Throwable destroyFailure) {
+                t.addSuppressed(destroyFailure);
+            }
+            throw t;
+        }
     }
 
     public static AccountState accountGetState(AccountHandle handle) {
-        long[] state = KmsNative.accountGetState(handle.rawValue());
+        long[] state = KmsNative.accountGetStateV3(handle.low(), handle.high());
         return new AccountState(state[0], state[1], state[2], state[3], state[4]);
     }
 
     public static void accountUpdateState(AccountHandle handle, AccountState state) {
-        KmsNative.accountUpdateState(handle.rawValue(),
+        KmsNative.accountUpdateStateV3(handle.low(), handle.high(),
             state.balanceLow(), state.balanceHigh(),
             state.pendingBalanceLow(), state.pendingBalanceHigh(),
             state.nonce());
     }
 
     public static void accountDestroy(AccountHandle handle) {
-        KmsNative.accountDestroy(handle.rawValue());
+        KmsNative.accountDestroyV3(handle.low(), handle.high());
     }
 
     // ---------------------------------------------------------------------------
@@ -212,23 +227,23 @@ public final class Kms {
     // ---------------------------------------------------------------------------
 
     public static String generateFundProof(AccountHandle handle, String paramsJson) {
-        return KmsNative.generateFundProof(handle.rawValue(), paramsJson);
+        return KmsNative.generateFundProofV3(handle.low(), handle.high(), paramsJson);
     }
 
     public static String generateTransferProof(AccountHandle handle, String paramsJson) {
-        return KmsNative.generateTransferProof(handle.rawValue(), paramsJson);
+        return KmsNative.generateTransferProofV3(handle.low(), handle.high(), paramsJson);
     }
 
     public static String generateRolloverProof(AccountHandle handle, String paramsJson) {
-        return KmsNative.generateRolloverProof(handle.rawValue(), paramsJson);
+        return KmsNative.generateRolloverProofV3(handle.low(), handle.high(), paramsJson);
     }
 
     public static String generateWithdrawProof(AccountHandle handle, String paramsJson) {
-        return KmsNative.generateWithdrawProof(handle.rawValue(), paramsJson);
+        return KmsNative.generateWithdrawProofV3(handle.low(), handle.high(), paramsJson);
     }
 
     public static String generateRagequitProof(AccountHandle handle, String paramsJson) {
-        return KmsNative.generateRagequitProof(handle.rawValue(), paramsJson);
+        return KmsNative.generateRagequitProofV3(handle.low(), handle.high(), paramsJson);
     }
 
     // ---------------------------------------------------------------------------

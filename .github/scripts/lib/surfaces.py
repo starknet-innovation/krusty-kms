@@ -1962,6 +1962,7 @@ def extract_wasm_exports(root: Path | None = None) -> list[str]:
 _EXTERN_C_FN_START_RE = re.compile(
     r'^\s*pub\s+(?:unsafe\s+)?extern\s+"C"\s+fn\s+([A-Za-z_]\w*)\s*\('
 )
+_RUST_FFI_EXPORT_NAME_RE = re.compile(r'^\s*#\[export_name\s*=\s*"([A-Za-z_]\w*)"\]$')
 _C_HEADER_FN_RE = re.compile(
     r"^(?P<ret>[\w\s\*]+?)\b(?P<name>kms_[A-Za-z0-9_]+)\s*\((?P<params>.*)\)\s*;\s*$"
 )
@@ -2098,7 +2099,8 @@ def extract_rust_ffi_functions(root: Path | None = None) -> dict[str, str]:
             match = _EXTERN_C_FN_START_RE.match(line)
             if not match:
                 continue
-            name = match.group(1)
+            export_name = _RUST_FFI_EXPORT_NAME_RE.match(lines[i - 1]) if i else None
+            name = export_name.group(1) if export_name else match.group(1)
             sig = _collect_rust_signature(lines, i)
             fingerprint = _rust_ffi_type_fingerprint(sig)
             cfg_attrs = _collect_preceding_api_attrs(lines, i)
@@ -3581,7 +3583,9 @@ pub struct Foo {
     )
     assert swapped != header_layouts["KmsAccountState"]
     assert rust_layouts["KmsFelt"] == "struct KmsFelt { bytes: u8[32] }"
-    assert rust_layouts["KmsAccountHandle"] == "type KmsAccountHandle = u64"
+    assert rust_layouts["KmsAccountHandle"] == (
+        "struct KmsAccountHandle { low: u64; high: u64 }"
+    )
     assert compare_ffi_layouts(repo_root()) == []
     dart_layouts = extract_dart_ffi_layouts(
         (repo_root() / "packages/kms-dart/lib/src/ffi/types.dart").read_text()
@@ -3589,9 +3593,10 @@ pub struct Foo {
     assert dart_layouts["KmsAccountState"] == header_layouts["KmsAccountState"]
     assert dart_layouts["KmsFelt"] == header_layouts["KmsFelt"]
     assert dart_layouts["KmsNostrKeyPair"] == header_layouts["KmsNostrKeyPair"]
+    assert dart_layouts["KmsAccountHandle"] == header_layouts["KmsAccountHandle"]
     assert compare_ffi_dart_layouts(repo_root()) == []
     assert compare_ffi_constants(repo_root()) == []
-    assert extract_rust_ffi_constants(repo_root())["KMS_ABI_VERSION_MAJOR"] == "2"
+    assert extract_rust_ffi_constants(repo_root())["KMS_ABI_VERSION_MAJOR"] == "3"
     assert extract_c_header_constants(
         (repo_root() / "packages/kms-c/include/kms.h").read_text()
     )["KMS_ERR_JSON"] == "7"
@@ -3604,8 +3609,13 @@ pub struct Foo {
     jni_natives = extract_jni_native_methods(
         (repo_root() / "packages/kms-jvm/src/main/c/kms_jni.c").read_text()
     )
-    assert "getAbiVersion" in java_natives
-    assert java_natives["getAbiVersion"] == jni_natives["getAbiVersion"]
+    rust_exports = extract_rust_ffi_functions(repo_root())
+    assert "kms_account_create_from_private_key_v3" in rust_exports
+    assert "kms_account_create_from_private_key" not in rust_exports
+    assert "getAbiVersionV3" in java_natives
+    assert java_natives["getAbiVersionV3"] == jni_natives["getAbiVersionV3"]
+    assert "accountCreateFromPrivateKeyV3" in jni_natives
+    assert "accountCreateFromPrivateKey" not in jni_natives
     assert compare_ffi_jvm_natives(repo_root()) == []
     cfg_gated_ffi = (
         '#[cfg(feature = "zz_never_enabled")]\n'
