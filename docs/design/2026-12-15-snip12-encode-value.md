@@ -27,5 +27,6 @@ The vectors in `snip12_encode_value_starknet_js_vectors.json` come from
 starknet.js 10.8.0 `typedData.encodeValue`, and `npm run verify:snip12`
 re-checks them with starknet.js in cross-compat CI. The walk lives in
 `typed_data_value.rs` and the shared decode in `typed_data_decode.rs`, so
-neither ratcheted file grows (`typed_data_compat.rs` shrinks). No WASM or FFI
-binding is added; the Rust caller is wallet-core.
+`typed_data.rs` does not grow and `typed_data_compat.rs` drops under the soft
+limit and out of the file-size baseline. No WASM or FFI binding is added; the
+Rust caller is wallet-core.
