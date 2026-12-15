@@ -46,7 +46,7 @@ def body(b):
         out += b'\x01' + change(a['change'])
     else:
         out += b'\x02' + u(a['alert'], 1)
-    return out
+    return out + opt(b.get('metadata'), bytes.fromhex)
 
 def addr(i): return bytes([i]) * 32
 A = lambda i: addr(i).hex()
@@ -66,6 +66,13 @@ cases = {
   'recovery': {**base, 'signer_set': 'guardian', 'action': {'change': {'key_hashes': [A(9)], 'threshold': 1}}},
   'alert_high': {**base, 'action': {'alert': 3}},
   'alert_none': {**base, 'action': {'alert': 0}},
+  'transfer_metadata': {**base, 'metadata': bytes(range(1, 33)).hex(),
+      'action': {'transfers': [[A(1), 1_000_000_000_000_000_000]]}},
+  'transfer_metadata_zeros': {**base, 'metadata': A(0),
+      'action': {'transfers': [[A(1), 1_000_000_000_000_000_000]]}},
+  'recovery_metadata': {**base, 'signer_set': 'guardian', 'metadata': A(0xff),
+      'action': {'change': {'key_hashes': [A(9)], 'threshold': 1}}},
+  'alert_metadata': {**base, 'metadata': A(0x5a), 'action': {'alert': 2}},
 }
 vectors = {}
 for name, b in cases.items():

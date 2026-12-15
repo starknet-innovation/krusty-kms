@@ -15,15 +15,15 @@ fn with_byte(valid: &[u8], at: usize, byte: u8) -> Vec<u8> {
 #[test]
 fn encodings_of_bodies_that_break_a_rule_do_not_decode() {
     // In a transfer the signer set is at 81, the action at 82, the count at
-    // 83 and the amount at 119.
+    // 83 and the amount at 119. The last byte says there is no metadata.
     let valid = one_transfer().encode().unwrap();
     let mut zero_amount = valid.clone();
     zero_amount[119..].fill(0);
     let mut no_transfers = valid[..83].to_vec();
-    no_transfers.extend_from_slice(&[0; 4]);
+    no_transfers.extend_from_slice(&[0; 5]);
     let alert = |signer_set: u8, level: u8| {
         let mut bytes = valid[..81].to_vec();
-        bytes.extend_from_slice(&[signer_set, 2, level]);
+        bytes.extend_from_slice(&[signer_set, 2, level, 0]);
         bytes
     };
     assert_eq!(
@@ -54,13 +54,21 @@ fn encodings_of_bodies_that_break_a_rule_do_not_decode() {
     }
 }
 
+/// A body with metadata, less its last byte.
+fn with_metadata_cut_short() -> Vec<u8> {
+    let mut bytes = with_metadata([7; 32], one_transfer()).encode().unwrap();
+    bytes.pop();
+    bytes
+}
+
 #[test]
 fn malformed_bytes_do_not_decode() {
     let valid = one_transfer().encode().unwrap();
     let mut trailing = valid.clone();
     trailing.push(0);
     // A change starts at 83 with the key hashes' option byte, then their
-    // count. It ends with the guardian's byte and address.
+    // count. It ends with the guardian's byte and address, then the byte
+    // that says there is no metadata.
     let change = owner(L1Action::ChangeDefinition(change_everything()))
         .encode()
         .unwrap();
@@ -84,9 +92,16 @@ fn malformed_bytes_do_not_decode() {
             "9 watchtowers",
         ),
         (
-            with_byte(&change, change.len() - 33, 3),
+            with_byte(&change, change.len() - 34, 3),
             "guardian change byte 3",
         ),
+        (
+            with_byte(&valid, valid.len() - 1, 2),
+            "byte 2 before the optional metadata",
+        ),
+        // Metadata announced, and none follows.
+        (with_byte(&valid, valid.len() - 1, 1), "end early"),
+        (with_metadata_cut_short(), "end early"),
     ];
     for (bytes, why) in malformed {
         let error = L1ActionBody::decode(&bytes).unwrap_err();

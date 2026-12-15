@@ -17,6 +17,7 @@
 //! body    = version (1 byte, 1) || network (u64) || sender (32)
 //!        || nonce (u64) || price (u128) || priority (u128)
 //!        || signer set (1 byte: 0 owner, 1 both, 2 guardian) || action
+//!        || metadata (0 | 1 || 32 bytes)
 //! action  = 0 || count (u32) || count * (recipient (32) || amount (u128))
 //!         | 1 || definition change
 //!         | 2 || alert level (1 byte, 0 to 3)
@@ -78,7 +79,7 @@ mod tests;
 
 use ::blake2::{Blake2s256, Digest};
 pub use change::{L1DefinitionChange, L1GuardianChange, L1RecoveryDelay};
-use codec::{malformed, Reader};
+use codec::{malformed, write_option, Reader};
 use krusty_kms_common::{KmsError, Result};
 pub use signed::L1Transaction;
 
@@ -177,6 +178,10 @@ pub struct L1ActionBody {
     pub signer_set: L1SignerSet,
     /// What the transaction does.
     pub action: L1Action,
+    /// 32 bytes the sender chooses, or none. The network gives them no
+    /// meaning: they are signed with the body and nothing reads them.
+    /// `Some` of zeros is not `None`.
+    pub metadata: Option<[u8; 32]>,
 }
 
 impl L1ActionBody {
@@ -253,6 +258,9 @@ impl L1ActionBody {
             }
             L1Action::Alert(level) => out.extend_from_slice(&[ACTION_ALERT, *level]),
         }
+        write_option(&mut out, self.metadata.as_ref(), |out, metadata| {
+            out.extend_from_slice(metadata);
+        });
         Ok(out)
     }
 
@@ -286,6 +294,7 @@ impl L1ActionBody {
             priority: reader.u128()?,
             signer_set: L1SignerSet::from_byte(reader.u8()?)?,
             action: read_action(reader)?,
+            metadata: reader.option("metadata", Reader::array)?,
         };
         match body.broken_rule() {
             None => Ok(body),

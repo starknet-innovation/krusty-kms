@@ -20,6 +20,8 @@ fn body(signer_set: L1SignerSet) -> L1ActionBody {
             threshold: Some(1),
             ..Default::default()
         }),
+        // One of the three pinned transactions carries metadata.
+        metadata: (signer_set == L1SignerSet::Both).then_some([0x33; 32]),
     }
 }
 
@@ -45,17 +47,17 @@ fn a_transaction_of_each_signer_set_is_laid_out_and_decodes() {
         (
             L1SignerSet::Owner,
             0,
-            "49ac6bda04d7106d5342b9f82743a020275d7b139441920f61976c3fb2bdf984",
+            "781db3a17319ee2aec0efd9a89775cd1184b27b241fb0f9cafe45f9d0c8f4419",
         ),
         (
             L1SignerSet::Both,
             1,
-            "7db4642ac7db6431076cbb96242bfa886631c1cdc7353a41b3e950a9855347ae",
+            "17258650d87b8e0978b1db73751b77916341f37914e4a6f67fe3c662170a0e94",
         ),
         (
             L1SignerSet::Guardian,
             2,
-            "0e2d9a346b54ec467f0962de41ef1b259d76e49e193a42b5735e08a751670738",
+            "82b9afd12d015549b2b1b474f733a3fc7a0ba392db5f87fa398cafab2904d0ae",
         ),
     ];
     for (signer_set, byte, sha256) in pinned {
@@ -163,7 +165,8 @@ fn malformed_transactions_do_not_decode() {
         (valid[..=body_end].to_vec(), "end early"),
         (trailing, "bytes after the transaction"),
         (with(body_end + 1, 9), "authorization scheme tag 9"),
-        (with(body_end - 1, 4), "guardian change byte 4"),
+        (with(body_end - 2, 4), "guardian change byte 4"),
+        (with(body_end - 1, 2), "byte 2 before the optional metadata"),
     ];
     for (bytes, why) in malformed {
         let error = L1Transaction::decode(&bytes).unwrap_err();
