@@ -1,10 +1,7 @@
 //! Narrow starknet.js compatibility for values the pinned SNIP-12 encoder differs on.
 
-use super::{
-    domain::{decode, domain_type_hash},
-    invalid_typed_data_error, MAX_TYPED_DATA_JSON_BYTES,
-};
-use krusty_kms_common::{KmsError, Result};
+use super::{domain::domain_type_hash, invalid_typed_data_error};
+use krusty_kms_common::Result;
 use starknet_crypto::{pedersen_hash, poseidon_hash, poseidon_hash_many};
 use starknet_rust_core::{
     crypto::compute_hash_on_elements,
@@ -12,87 +9,49 @@ use starknet_rust_core::{
         CommonTypeReference, EnumDefinition, ObjectValue, Revision, StructDefinition,
         TypeDefinition, TypeReference, Value,
     },
+    types::TypedData as StarknetTypedData,
     utils::cairo_short_string_to_felt,
 };
 use starknet_types_core::felt::Felt;
 
 #[path = "typed_data_cache.rs"]
 mod cache;
+#[path = "typed_data_decode.rs"]
+mod decode;
 #[path = "typed_data_guard.rs"]
 mod guard;
+#[path = "typed_data_value.rs"]
+mod value;
+use decode::decode;
 // Not the reference encoder: ask this wrapper for type hashes, which it keeps.
 use cache::CachingEncoder as Encoder;
+pub use value::encode_typed_data_value;
 
 pub(super) fn compute_typed_data_message_hash_impl(
     typed_data_json: &str,
     account_address: &Felt,
 ) -> Result<Felt> {
-    if typed_data_json.len() > MAX_TYPED_DATA_JSON_BYTES {
-        return Err(KmsError::SerializationError(format!(
-            "typed data JSON exceeds the {} byte limit",
-            MAX_TYPED_DATA_JSON_BYTES
-        )));
-    }
+    decode(typed_data_json)?.message_hash(*account_address)
+}
 
-    let (envelope, type_names) =
-        guard::decode_envelope(typed_data_json).ok_or_else(invalid_typed_data_error)?;
-    // As in starknet.js, the domain's revision value selects the revision and
-    // so which domain type applies.
-    let revision = match &envelope.domain.revision {
-        None => Revision::V0,
-        Some(value) => {
-            serde_json::from_value(value.clone()).map_err(|_| invalid_typed_data_error())?
-        }
-    };
-    // starknet.js accepts revision 0 only as an absent value or the string
-    // "0"; the pinned decoder also accepts the number 0.
-    if revision == Revision::V0
-        && envelope
-            .domain
-            .revision
-            .as_ref()
-            .is_some_and(|value| value != "0")
-    {
-        return Err(invalid_typed_data_error());
-    }
+/// The SNIP-12 message hash of a decoded document, with its domain hashed
+/// from the declared domain type as starknet.js does.
+pub(super) fn message_hash(
+    typed_data: &StarknetTypedData,
+    definition: &StructDefinition,
+    domain_value: &Value,
+    address: Felt,
+) -> Result<Felt> {
+    let revision = typed_data.revision();
     let domain_name = match revision {
         Revision::V0 => "StarkNetDomain",
         Revision::V1 => "StarknetDomain",
     };
-    let serde_json::Value::Object(types) = envelope.types else {
-        return Err(invalid_typed_data_error());
-    };
-    if !guard::names_parse_alike(revision, &types, &envelope.primary_type) {
-        return Err(invalid_typed_data_error());
-    }
-    let (typed_data, definition) =
-        decode(revision, types, envelope.primary_type, envelope.message)?;
-    if !guard::member_names_are_unique(typed_data.encoder().types(), &type_names) {
-        return Err(invalid_typed_data_error());
-    }
-
-    let mut domain =
-        serde_json::to_value(&envelope.domain).map_err(|_| invalid_typed_data_error())?;
-    if !definition
-        .fields
-        .iter()
-        .any(|field| field.name == "revision")
-    {
-        // An undeclared revision only selects the revision. Every other
-        // domain value must be declared, or encode_struct rejects it, so the
-        // signature covers everything a wallet would display.
-        domain
-            .as_object_mut()
-            .ok_or_else(invalid_typed_data_error)?
-            .remove("revision");
-    }
-    let domain_value: Value =
-        serde_json::from_value(domain).map_err(|_| invalid_typed_data_error())?;
     let encoder = &Encoder::new(typed_data.encoder());
-    let domain_type_hash = domain_type_hash(revision, domain_name, &definition);
-    let domain_hash = encode_struct(encoder, domain_type_hash, &definition, &domain_value)?;
+    let domain_type_hash = domain_type_hash(revision, domain_name, definition);
+    let domain_hash = encode_struct(encoder, domain_type_hash, definition, domain_value)?;
     let message_hash = if typed_data.primary_type().common().is_domain(domain_name) {
-        encode_struct(encoder, domain_type_hash, &definition, typed_data.message())?
+        encode_struct(encoder, domain_type_hash, definition, typed_data.message())?
     } else {
         encode_value(encoder, typed_data.primary_type(), typed_data.message())?
     };
@@ -100,7 +59,7 @@ pub(super) fn compute_typed_data_message_hash_impl(
         cairo_short_string_to_felt("StarkNet Message").map_err(|_| invalid_typed_data_error())?;
     Ok(hash_elements(
         revision,
-        &[prefix, domain_hash, *account_address, message_hash],
+        &[prefix, domain_hash, address, message_hash],
     ))
 }
 

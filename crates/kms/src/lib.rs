@@ -104,4 +104,4 @@ pub use tx_hash::{
     compute_deploy_account_v3_hash, compute_invoke_v1_hash, compute_invoke_v3_hash,
     compute_invoke_v3_hash_with_proof_facts, DaMode, ResourceBounds,
 };
-pub use typed_data::compute_typed_data_message_hash;
+pub use typed_data::{compat::encode_typed_data_value, compute_typed_data_message_hash};
