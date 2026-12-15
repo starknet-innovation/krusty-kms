@@ -6,6 +6,13 @@ All notable changes to the published Rust crates are documented here.
 
 ### Added
 
+- `encode_typed_data_value` returns the felt the SNIP-12 message hash commits
+  to for one value of a document's message, located by a path such as
+  `["legs", "2", "tree"]`: a `merkletree` root, a revision 1 `string`'s
+  ByteArray hash, or any struct field, array element, merkle leaf or enum
+  tuple member, matching starknet.js `typedData.encodeValue`. It refuses
+  every document `compute_typed_data_message_hash` refuses (#280).
+
 - Native Starknet Falcon multisig account and
   `krusty_kms::pq_account::multisig::FalconPolicy` for policy-bound approvals,
   signature assembly and verification. Supports up to three signatures,
