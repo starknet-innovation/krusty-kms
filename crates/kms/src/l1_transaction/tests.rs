@@ -131,7 +131,7 @@ fn cases() -> Vec<(&'static str, L1ActionBody)> {
         ("alert_none", owner(L1Action::Alert(0))),
         (
             "transfer_metadata",
-            with_metadata(core::array::from_fn(|i| i as u8 + 1), one_transfer()),
+            with_metadata(core::array::from_fn(|i| i as u8), one_transfer()),
         ),
         (
             "transfer_metadata_zeros",
@@ -147,6 +147,13 @@ fn cases() -> Vec<(&'static str, L1ActionBody)> {
         (
             "alert_metadata",
             with_metadata([0x5a; 32], owner(L1Action::Alert(2))),
+        ),
+        (
+            "change_everything_both_metadata",
+            with_metadata(
+                [0x77; 32],
+                body(L1SignerSet::Both, change(change_everything())),
+            ),
         ),
     ]
 }

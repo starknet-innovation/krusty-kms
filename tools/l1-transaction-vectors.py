@@ -66,13 +66,16 @@ cases = {
   'recovery': {**base, 'signer_set': 'guardian', 'action': {'change': {'key_hashes': [A(9)], 'threshold': 1}}},
   'alert_high': {**base, 'action': {'alert': 3}},
   'alert_none': {**base, 'action': {'alert': 0}},
-  'transfer_metadata': {**base, 'metadata': bytes(range(1, 33)).hex(),
+  'transfer_metadata': {**base, 'metadata': bytes(range(32)).hex(),
       'action': {'transfers': [[A(1), 1_000_000_000_000_000_000]]}},
   'transfer_metadata_zeros': {**base, 'metadata': A(0),
       'action': {'transfers': [[A(1), 1_000_000_000_000_000_000]]}},
   'recovery_metadata': {**base, 'signer_set': 'guardian', 'metadata': A(0xff),
       'action': {'change': {'key_hashes': [A(9)], 'threshold': 1}}},
   'alert_metadata': {**base, 'metadata': A(0x5a), 'action': {'alert': 2}},
+  'change_everything_both_metadata': {**base, 'signer_set': 'both', 'metadata': A(0x77), 'action': {'change': {
+      'key_hashes': [A(1), A(2), A(3)], 'threshold': 2, 'transfer_delay_seconds': 180,
+      'owner_delay_seconds': 86400, 'recovery_delay': 604800, 'watchtowers': [A(0x10), A(0x11)], 'guardian': A(0x20)}}},
 }
 vectors = {}
 for name, b in cases.items():

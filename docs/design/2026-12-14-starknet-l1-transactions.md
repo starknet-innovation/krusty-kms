@@ -24,7 +24,8 @@ browser extension, mobile apps, a terminal client) share it.
 
 Source: the `ledger_core` crate of the network's reference implementation,
 modules `encoding`, `transaction_kinds`, `account_definition`,
-`account_delays` and `signer_set`. The node API calls the format `action_v1`.
+`account_delays`, `signer_set` and `metadata`. The node API calls the format
+`action_v1`.
 It is later than commit `3de81e7` of the public `starkware-libs/starknet-l1`
 repository, which the first note reads, and differs from it: the hash tag is
 `SNPQ/TX/ACTION/v0`, a body carries no account declaration, the guardian
@@ -163,9 +164,9 @@ The format is not released, so these types will change with it. The enums
 are `#[non_exhaustive]`: a new action, signer set or delay is not a breaking
 change. The structs have public fields and are built as literals, so a new
 field of a body or of a definition change is one: the metadata was such a
-field, added to the format a day after this module was written. That cost is accepted
-until the network fixes the format; `l1_transaction` should not be in a
-release that promises stability before then.
+field, added to the format a day after this module was written. That cost is
+accepted until the network fixes the format; `l1_transaction` should not be
+in a release that promises stability before then.
 
 ### Not here
 
@@ -178,9 +179,9 @@ belong with the node client, in the wallet logic built on Krusty.
 - `tools/l1-transaction-vectors.py` is a second implementation of the body's
   encoding and hash, written from `ledger_core`'s source and not from this
   module. Its output is `tests/fixtures/l1_transaction_vectors.json`:
-  thirteen bodies that cover each action, each signer set and every field of
+  fourteen bodies that cover each action, each signer set and every field of
   a definition change, with each list at its cap and each integer field at
-  or near its widest value. Four carry metadata, one of them zeros.
+  or near its widest value. Five carry metadata, one of them zeros.
 - The tests hold encoding, hash and decoding to those vectors, write one
   body's layout out byte by byte, and check that the hash moves with every
   field of the body.
@@ -210,7 +211,8 @@ Not done:
 
 1. **The format is not released.** It changed between the public repository
    and the source this note reads, then again while this module was in
-   review, and its caps are marked as placeholders there. Krusty follows it; a consumer must expect this module to change
+   review, and its caps are marked as placeholders there. Krusty follows it;
+   a consumer must expect this module to change
    until the network fixes the format.
 
 ## Not in this note
