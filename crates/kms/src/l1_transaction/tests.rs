@@ -35,6 +35,14 @@ fn body(signer_set: L1SignerSet, action: L1Action) -> L1ActionBody {
         priority: 1_000_000_000,
         signer_set,
         action,
+        metadata: None,
+    }
+}
+
+fn with_metadata(metadata: [u8; 32], body: L1ActionBody) -> L1ActionBody {
+    L1ActionBody {
+        metadata: Some(metadata),
+        ..body
     }
 }
 
@@ -121,6 +129,25 @@ fn cases() -> Vec<(&'static str, L1ActionBody)> {
         ),
         ("alert_high", owner(L1Action::Alert(3))),
         ("alert_none", owner(L1Action::Alert(0))),
+        (
+            "transfer_metadata",
+            with_metadata(core::array::from_fn(|i| i as u8 + 1), one_transfer()),
+        ),
+        (
+            "transfer_metadata_zeros",
+            with_metadata([0; 32], one_transfer()),
+        ),
+        (
+            "recovery_metadata",
+            with_metadata(
+                [0xff; 32],
+                body(L1SignerSet::Guardian, change(recovery_change())),
+            ),
+        ),
+        (
+            "alert_metadata",
+            with_metadata([0x5a; 32], owner(L1Action::Alert(2))),
+        ),
     ]
 }
 
@@ -157,15 +184,23 @@ fn a_transfer_is_laid_out_field_by_field() {
     expected.extend_from_slice(&1u32.to_le_bytes());
     expected.extend_from_slice(&[1; 32]);
     expected.extend_from_slice(&1_000_000_000_000_000_000u128.to_le_bytes());
+    expected.push(0);
     assert_eq!(encoding, expected);
-    assert_eq!(encoding.len(), 135);
+    assert_eq!(encoding.len(), 136);
+
+    // With metadata, the last byte becomes 1 and the 32 bytes follow.
+    let metadata = [0x5a; 32];
+    let with = with_metadata(metadata, one_transfer()).encode().unwrap();
+    *expected.last_mut().unwrap() = 1;
+    expected.extend_from_slice(&metadata);
+    assert_eq!(with, expected);
 }
 
 #[test]
 fn the_hash_commits_to_every_field() {
     let base = one_transfer();
     let hash = base.tx_hash().unwrap();
-    let mut changed = vec![base.clone(); 7];
+    let mut changed = vec![base.clone(); 9];
     changed[0].network = 2;
     changed[1].sender = address(0xab);
     changed[2].nonce = 8;
@@ -173,6 +208,9 @@ fn the_hash_commits_to_every_field() {
     changed[4].priority = 1;
     changed[5].signer_set = L1SignerSet::Both;
     changed[6].action = L1Action::Alert(1);
+    changed[7].metadata = Some([0; 32]);
+    changed[8].metadata = Some([1; 32]);
+    assert_ne!(changed[7].tx_hash().unwrap(), changed[8].tx_hash().unwrap());
     for other in changed {
         assert_ne!(other.tx_hash().unwrap(), hash, "{other:?}");
     }
