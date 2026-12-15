@@ -18,7 +18,7 @@ fn encodings_of_bodies_that_break_a_rule_do_not_decode() {
     // 83 and the amount at 119. The last byte says there is no metadata.
     let valid = one_transfer().encode().unwrap();
     let mut zero_amount = valid.clone();
-    zero_amount[119..].fill(0);
+    zero_amount[119..135].fill(0);
     let mut no_transfers = valid[..83].to_vec();
     no_transfers.extend_from_slice(&[0; 5]);
     let alert = |signer_set: u8, level: u8| {
@@ -37,6 +37,7 @@ fn encodings_of_bodies_that_break_a_rule_do_not_decode() {
         (alert(0, 4), "alert level"),
         (alert(1, 1), "not signed with"),
         (alert(2, 1), "only a recovery"),
+        (zero_amount_with_metadata(), "no amount"),
     ];
     // An owner's change is valid whatever it names: signed by the guardian
     // alone, the same bytes are not.
@@ -52,6 +53,20 @@ fn encodings_of_bodies_that_break_a_rule_do_not_decode() {
         );
         assert!(error.to_string().contains(why), "{error}");
     }
+}
+
+/// A transfer of no amount that carries metadata: the rules hold with it.
+fn zero_amount_with_metadata() -> Vec<u8> {
+    let mut bytes = with_metadata([7; 32], one_transfer()).encode().unwrap();
+    bytes[119..135].fill(0);
+    bytes
+}
+
+/// A body with metadata, then one byte more.
+fn with_metadata_and_a_byte() -> Vec<u8> {
+    let mut bytes = with_metadata([7; 32], one_transfer()).encode().unwrap();
+    bytes.push(0);
+    bytes
 }
 
 /// A body with metadata, less its last byte.
@@ -102,6 +117,7 @@ fn malformed_bytes_do_not_decode() {
         // Metadata announced, and none follows.
         (with_byte(&valid, valid.len() - 1, 1), "end early"),
         (with_metadata_cut_short(), "end early"),
+        (with_metadata_and_a_byte(), "bytes after the body"),
     ];
     for (bytes, why) in malformed {
         let error = L1ActionBody::decode(&bytes).unwrap_err();
