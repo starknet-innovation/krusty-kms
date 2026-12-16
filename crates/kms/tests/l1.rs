@@ -2,3 +2,10 @@
 
 #[path = "acceptance/l1_wallet.rs"]
 mod wallet;
+
+#[path = "acceptance/l1_configuration.rs"]
+mod configuration;
+#[path = "support/l1.rs"]
+mod support;
+#[path = "acceptance/l1_transactions.rs"]
+mod transactions;

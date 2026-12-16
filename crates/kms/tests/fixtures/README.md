@@ -51,8 +51,10 @@ not by hand.
 `l1_account_vectors.json` covers two raw key-generation seeds per scheme.
 `l1_wallet_vectors.json` exercises BIP-39, SLIP-0021, the scheme label, the
 account index and the transaction authorization. The last case includes a
-non-ASCII passphrase and the largest valid index. The digest covers every
-byte of the authorization. These inputs are public and must never hold funds.
+non-ASCII passphrase and the largest valid index. `l1_transaction_vectors.json` pins canonical actions, IDs, declarations,
+addresses and complete signed transaction digests from the public node. Its
+owner and guardian are tag 3, indices zero and one. The digest covers every
+byte of the authorization or signed transaction. These inputs are public and must never hold funds.
 
 For regeneration use a clean checkout of
 [starknet-l1](https://github.com/starkware-libs/starknet-l1/tree/669b40ae36b21ae47023bd763af514fe44862fbe)
@@ -63,6 +65,8 @@ The tool requires both to agree on tag 1, including the full signature.
 ```sh
 mkdir -p "$NODE/crates/ledger_core/examples"
 cp tools/l1-account-vectors.rs "$NODE/crates/ledger_core/examples/l1_vectors.rs"
-(cd "$NODE" && cargo build --locked --release -p ledger_core --example l1_vectors)
-python3 tools/l1-wallet-vectors.py "$NODE/target/release/examples/l1_vectors"
+cp tools/l1-transaction-vectors.rs "$NODE/crates/ledger_core/examples/l1_transactions.rs"
+(cd "$NODE" && cargo build --locked --release -p ledger_core --example l1_vectors --example l1_transactions)
+python3 tools/l1-wallet-vectors.py "$NODE/target/release/examples/l1_vectors" \
+    "$NODE/target/release/examples/l1_transactions"
 ```

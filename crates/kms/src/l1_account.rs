@@ -36,12 +36,11 @@
 //!
 //! # Addresses
 //!
-//! The address is **provisional**, unlike the key derivation. It follows the
-//! reference implementation's `SNPQ/ADDRESS/v0` at commit `3de81e7` of
-//! `starkware-libs/starknet-l1`, for an account controlled by one key. The
-//! reference with the 128f schemes (commit `1a63e2c`) gives the same
-//! addresses for the 128s ones. The
-//! network is not released; if its address changes, so does this function.
+//! The [public devnet](https://github.com/starkware-libs/starknet-l1/tree/669b40ae36b21ae47023bd763af514fe44862fbe)
+//! uses [`l1_address`] as the key hash and the implicit single-key address.
+//! For a declared account use [`L1AccountDeclaration::address`]. Its original
+//! definition and salt determine the address even after a key rotation.
+//! These development network rules may change before launch.
 //!
 //! # Signing
 //!
@@ -59,7 +58,7 @@
 //! every Starknet L1 network and the context is fixed. An authorization is
 //! valid wherever the same transaction hash is, so whether it can be replayed
 //! on another network depends only on what the hash commits to, which the
-//! caller computes.
+//! caller computes. [`crate::L1ActionBody::tx_hash`] commits to the network.
 //!
 //! # Memory
 //!
@@ -82,6 +81,7 @@ mod acvp_tests;
 #[path = "../tests/unit/l1_account/signer.rs"]
 mod tests;
 
+pub use crate::l1_transaction::{L1AccountDeclaration, L1AccountDefinition};
 use crate::mnemonic::mnemonic_to_seed;
 use crate::slh::{N, SEED_LEN};
 use crate::zeroizing_hmac::{hmac, slip21_key};
@@ -206,8 +206,7 @@ pub fn l1_public_key_from_seed(
 /// account definition: `BLAKE2s-256(u32le(15) || "SNPQ/ADDRESS/v0" || tag ||
 /// public_key)`. An address commits to its scheme. Takes no secret.
 ///
-/// Provisional: it tracks the network's reference implementation, and
-/// changes if the network's address does (see the module's Addresses section).
+/// Use [`L1AccountDeclaration::address`] for a declared account.
 pub fn l1_address(
     scheme: L1Scheme,
     public_key: &[u8; L1_PUBLIC_KEY_BYTES],
@@ -281,9 +280,9 @@ pub fn l1_authorize_tx(
 ///
 /// Only `Ok(true)` is acceptance, so read the value: `l1_verify_tx(..)?;`
 /// alone accepts a forgery. `Ok(true)` says the key in the authorization
-/// signed this hash. It says nothing about whose key that is: compare
-/// [`l1_address`] of the key with the sender. `Ok(false)` says the bytes are not a valid
-/// authorization of this hash: empty, of the wrong length for their tag, or
+/// signed this hash. Use [`crate::L1NetworkRules::verify_transaction`] to
+/// check membership against trusted account state. `Ok(false)` means an invalid
+/// authorization of this hash, empty, of the wrong length for its tag, or
 /// carrying a signature that does not verify.
 ///
 /// # Errors

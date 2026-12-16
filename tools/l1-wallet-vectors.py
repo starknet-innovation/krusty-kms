@@ -83,7 +83,7 @@ def vector(oracle, tag, seed, digest):
     )
 
 
-def main(oracle):
+def main(oracle, transactions):
     raw = []
     for seed_start, hash_start in [(3, 7), (0xA5, 0x11)]:
         seed = bytes((seed_start + i * 7) % 256 for i in range(48))
@@ -103,10 +103,12 @@ def main(oracle):
                 **vector(oracle, tag, seed, bytes([0x11]) * 32),
             )
         )
-    for name, rows in [("l1_account", raw), ("l1_wallet", wallets)]:
+    seeds = b"".join(derive(3, index, "") for index in (0, 1))
+    actions = json.loads(subprocess.check_output([transactions], input=seeds, timeout=30))
+    for name, rows in [("l1_account", raw), ("l1_wallet", wallets), ("l1_transaction", actions)]:
         path = FIXTURES / f"{name}_vectors.json"
         path.write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:])
