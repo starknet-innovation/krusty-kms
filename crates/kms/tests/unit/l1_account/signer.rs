@@ -31,8 +31,10 @@ fn bytes<const L: usize>(hex_text: &str) -> [u8; L] {
 
 fn vectors() -> Vec<(L1Scheme, Vector)> {
     let vectors: Vec<Vector> = serde_json::from_str(VECTORS).unwrap();
-    assert_eq!(vectors.len(), 2 * SCHEMES.len());
-    for cases in vectors.chunks_exact(SCHEMES.len()) {
+    let (groups, trailing) = vectors.as_chunks::<{ SCHEMES.len() }>();
+    assert_eq!(groups.len(), 2);
+    assert!(trailing.is_empty());
+    for cases in groups {
         assert!(cases
             .iter()
             .map(|case| case.tag)
