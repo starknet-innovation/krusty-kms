@@ -81,6 +81,38 @@ fn values_read_alike_keep_the_starknet_js_digest() {
             "0x5",
             "0x103bf2e458a0a15b0356d88051100af511cb4377b1ad00ad1e0468e192873bc",
         ),
+        // `0X` followed by text is a short string to both.
+        (
+            1,
+            "felt",
+            "0Xample",
+            "0x32f608e59834f51292ec9acb8296daaf58642ddf9ffc970b7d1c0c85ff0799",
+        ),
+        (
+            1,
+            "domain",
+            "0Xample",
+            "0x577a2670f42da527d8a15cef15357031669073f011895cad1937897fd2fcdf9",
+        ),
+        // starknet.js hashes the default entry point names like any other.
+        (
+            1,
+            "selector",
+            "__default__",
+            "0x467a37a79ccf7c5ad3c8b1fac620f296c6c2c1b3d0ad5951f120a76e470e4ea",
+        ),
+        (
+            1,
+            "selector",
+            "__l1_default__",
+            "0x708fff7b837451ca8a94df8cfb5c9d38ce4166031aab6b8875c7e178b9d562a",
+        ),
+        (
+            1,
+            "selector",
+            "transfer",
+            "0x6a0f81c5be60348504dd64de8279436462b11af55c79835a5d06546b607f323",
+        ),
     ] {
         assert_eq!(
             hash(&document(revision, field_type, value)).unwrap(),
@@ -123,4 +155,29 @@ fn values_read_apart_are_refused() {
             "{value:?}"
         );
     }
+}
+
+#[test]
+fn json_integers_javascript_rounds_are_refused() {
+    let mut document = document(1, "felt", "0x1");
+    document["message"]["a"] = json!(9_007_199_254_740_991_u64);
+    assert_eq!(
+        hash(&document).unwrap(),
+        Felt::from_hex_unchecked(
+            "0x3a755668cf0121d4fcb5f9929f6662caf1be456cde6e25f3e67ad6b9cd75e40"
+        )
+    );
+    for number in [
+        json!(9_007_199_254_740_993_u64),
+        json!(-9_007_199_254_740_993_i64),
+        json!(1.0),
+    ] {
+        document["message"]["a"] = number.clone();
+        assert!(hash(&document).is_err(), "{number}");
+    }
+    // Anywhere in the document, including preset members.
+    let mut preset = document;
+    preset["types"]["Msg"] = json!([{"name": "a", "type": "u256"}]);
+    preset["message"]["a"] = json!({"low": 9_007_199_254_740_993_u64, "high": 0});
+    assert!(hash(&preset).is_err());
 }

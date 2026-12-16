@@ -34,10 +34,26 @@ pub(super) fn decode_envelope(json: &str) -> Option<(CanonicalTypedDataEnvelope,
             .as_array()
             .is_some_and(|members| members.iter().all(Value::is_object))
     });
-    if !(document.get("domain")?.is_object() && members_are_objects) {
+    if !(document.get("domain")?.is_object() && members_are_objects && numbers_are_exact(&document))
+    {
         return None;
     }
     Some((serde_json::from_value(document).ok()?, type_names))
+}
+
+/// Whether every JSON number is an integer JavaScript holds exactly. starknet.js
+/// reads the document through `JSON.parse`, which rounds larger integers.
+fn numbers_are_exact(value: &Value) -> bool {
+    const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
+    match value {
+        Value::Number(number) => number
+            .as_u64()
+            .or_else(|| number.as_i64().map(i64::unsigned_abs))
+            .is_some_and(|magnitude| magnitude <= MAX_SAFE_INTEGER),
+        Value::Array(items) => items.iter().all(numbers_are_exact),
+        Value::Object(fields) => fields.values().all(numbers_are_exact),
+        _ => true,
+    }
 }
 
 /// Whether every declared type names each of its members once.
