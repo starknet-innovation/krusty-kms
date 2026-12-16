@@ -32,18 +32,23 @@ fn split_digest_reads_128s_fields() {
 fn split_digest_reads_128f_fields() {
     // 25 bytes of FORS digest (198 bits kept), 8 of tree (63 bits kept), 1 of
     // leaf (3 bits kept).
+    // Each field's bytes differ from its neighbours', so a field read a byte
+    // early or late gives another value.
     let mut digest = [0u8; 34];
     digest[0] = 0xfc;
-    digest[24] = 0xff;
-    digest[25..].fill(0xff);
+    digest[24] = 0xfc;
+    digest[25] = 0x81;
+    digest[32] = 0xa2;
+    digest[33] = 0xfd;
     let (indices, (tree, leaf)) = split_digest(&Params::F128, &digest);
     assert_eq!(indices.len(), 33);
     assert_eq!(indices[0], 0x3f);
     assert_eq!(indices[1], 0);
     // The last index ends two bits before the FORS digest does.
     assert_eq!(indices[32], 0x3f);
-    assert_eq!(tree, (1 << 63) - 1);
-    assert_eq!(leaf, 7);
+    // The tree drops its top bit, the leaf keeps its low three.
+    assert_eq!(tree, 0x0100_0000_0000_00a2);
+    assert_eq!(leaf, 5);
 }
 
 /// A suite of this module's own, so that the engine's tests need no

@@ -28,7 +28,7 @@ fn pair_to_u128(low: u64, high: u64) -> u128 {
 // ---------------------------------------------------------------------------
 
 /// Create a `TongoAccount` from a mnemonic and return an opaque handle.
-#[no_mangle]
+#[export_name = "kms_account_create_from_mnemonic_v3"]
 pub unsafe extern "C" fn kms_account_create_from_mnemonic(
     mnemonic: *const c_char,
     index: u32,
@@ -72,7 +72,7 @@ pub unsafe extern "C" fn kms_account_create_from_mnemonic(
 }
 
 /// Create a `TongoAccount` from a private key.
-#[no_mangle]
+#[export_name = "kms_account_create_from_private_key_v3"]
 pub unsafe extern "C" fn kms_account_create_from_private_key(
     private_key: *const KmsFelt,
     contract_address: *const KmsFelt,
@@ -107,7 +107,7 @@ pub unsafe extern "C" fn kms_account_create_from_private_key(
 }
 
 /// Read the current state of an account.
-#[no_mangle]
+#[export_name = "kms_account_get_state_v3"]
 pub unsafe extern "C" fn kms_account_get_state(
     h: KmsAccountHandle,
     out_state: *mut KmsAccountState,
@@ -137,7 +137,7 @@ pub unsafe extern "C" fn kms_account_get_state(
 }
 
 /// Update the state of an account.
-#[no_mangle]
+#[export_name = "kms_account_update_state_v3"]
 pub unsafe extern "C" fn kms_account_update_state(
     h: KmsAccountHandle,
     state: *const KmsAccountState,
@@ -166,7 +166,7 @@ pub unsafe extern "C" fn kms_account_update_state(
 }
 
 /// Destroy an account, releasing its resources.
-#[no_mangle]
+#[export_name = "kms_account_destroy_v3"]
 pub unsafe extern "C" fn kms_account_destroy(h: KmsAccountHandle) -> i32 {
     catch_unwind(|| match handle::remove(h) {
         Ok(()) => KMS_OK,
@@ -192,7 +192,7 @@ mod tests {
     fn test_account_lifecycle() {
         let mnemonic = CString::new(TEST_MNEMONIC).unwrap();
         let contract_addr = felt_to_kms(&Felt::from(123456u64));
-        let mut h: KmsAccountHandle = 0;
+        let mut h = KmsAccountHandle::default();
 
         // Create
         let rc = unsafe {
@@ -206,7 +206,7 @@ mod tests {
             )
         };
         assert_eq!(rc, KMS_OK);
-        assert_ne!(h, 0);
+        assert!(h.is_valid());
 
         // Get state (default zeros)
         let mut state = KmsAccountState {
@@ -252,11 +252,11 @@ mod tests {
     fn test_account_from_private_key() {
         let private_key = felt_to_kms(&Felt::from(42u64));
         let addr = felt_to_kms(&Felt::from(456u64));
-        let mut h: KmsAccountHandle = 0;
+        let mut h = KmsAccountHandle::default();
 
         let rc = unsafe { kms_account_create_from_private_key(&private_key, &addr, &mut h) };
         assert_eq!(rc, KMS_OK);
-        assert_ne!(h, 0);
+        assert!(h.is_valid());
 
         let rc = unsafe { kms_account_destroy(h) };
         assert_eq!(rc, KMS_OK);
@@ -266,10 +266,10 @@ mod tests {
     fn test_account_from_private_key_rejects_noncanonical() {
         let private_key = KmsFelt { bytes: [0xff; 32] };
         let addr = felt_to_kms(&Felt::from(456u64));
-        let mut h: KmsAccountHandle = 0;
+        let mut h = KmsAccountHandle::default();
 
         let rc = unsafe { kms_account_create_from_private_key(&private_key, &addr, &mut h) };
         assert_eq!(rc, KMS_ERR_INVALID_INPUT);
-        assert_eq!(h, 0);
+        assert_eq!(h, KmsAccountHandle::default());
     }
 }

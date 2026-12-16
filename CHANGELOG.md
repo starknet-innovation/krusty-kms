@@ -6,6 +6,11 @@ All notable changes to the published Rust crates are documented here.
 
 ### Added
 
+- Native Starknet Falcon multisig account and
+  `krusty_kms::pq_account::multisig::FalconPolicy` for policy-bound approvals,
+  signature assembly and verification. Supports up to three signatures,
+  eight owners, quorum-authorized policy changes and SRC9 v2.
+
 - `krusty-kms` feature `pq-falcon-keys`: Falcon-512 key generation alone
   (`pq_public_key` and `pq_public_key_from_seed` for scheme 2), on the
   published `fn-dsa-comm` and `fn-dsa-kgen` 0.4.0. Unlike `pq-falcon`, it
@@ -18,7 +23,7 @@ All notable changes to the published Rust crates are documented here.
   network whose transactions carry an SLH-DSA signature. `L1Scheme` names a
   scheme of the network: SLH-DSA-SHA2-128s and SLH-DSA-SHA2-128f, or
   SLH-BLAKE2s-128s and SLH-BLAKE2s-128f, the network's own BLAKE2s
-  instantiation of SLH-DSA. `l1_public_key` and
+  instantiation of SLH-DSA at the same two parameter sets. `l1_public_key` and
   `l1_public_key_from_seed` derive the key of a scheme and account index, and
   `l1_address` gives the address of a key. The derivation mapping is a
   compatibility contract from this release on. The address is provisional:
@@ -43,6 +48,10 @@ All notable changes to the published Rust crates are documented here.
   the network's does.
 
 ### Changed
+
+- The native KMS account ABI moves to version 3. Rebuild consumers with the
+  matching headers and library, use the `_v3` account and proof symbols, and
+  obtain opaque account handles through the wrapper factories.
 
 - Without the Falcon features, `pq_public_key` for Falcon-512 now fails with
   "Falcon-512 key generation needs the `pq-falcon-keys` feature", and

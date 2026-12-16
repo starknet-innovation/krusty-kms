@@ -28,6 +28,10 @@ void main() {
       expect(sizeOf<c.KmsNostrKeyPair>(), equals(64));
     });
 
+    test('KmsAccountHandle is 16 bytes', () {
+      expect(sizeOf<c.KmsAccountHandle>(), equals(16));
+    });
+
     test('KmsAccountState is 40 bytes', () {
       expect(sizeOf<c.KmsAccountState>(), equals(40));
     });
@@ -134,17 +138,6 @@ void main() {
     });
   });
 
-  group('AccountHandle', () {
-    test('equality', () {
-      expect(AccountHandle(42), equals(AccountHandle(42)));
-      expect(AccountHandle(1), isNot(equals(AccountHandle(2))));
-    });
-
-    test('toString', () {
-      expect(AccountHandle(42).toString(), equals('AccountHandle(42)'));
-    });
-  });
-
   group('AccountState', () {
     test('equality', () {
       final a = AccountState(
@@ -184,9 +177,9 @@ void main() {
       kms = Kms.instance;
     });
 
-    test('getAbiVersion returns (2, 0)', () {
+    test('getAbiVersion returns (3, 0)', () {
       final (major, minor) = kms.getAbiVersion();
-      expect(major, equals(2));
+      expect(major, equals(3));
       expect(minor, equals(0));
     });
 
@@ -199,7 +192,7 @@ void main() {
       const hex = '0x49d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7';
       final felt = kms.feltFromHex(hex);
       final result = kms.feltToHex(felt);
-      expect(result, equals(hex));
+      expect(result, equals('0x${hex.substring(2).padLeft(64, '0')}'));
     });
 
     test('felt bytes roundtrip via C', () {
@@ -306,6 +299,63 @@ void main() {
       final back = kms.projectiveFromAffine(affine);
       final affine2 = kms.projectiveToAffine(back);
       expect(affine, equals(affine2));
+    });
+
+    test('account lifecycle through an opaque handle', () {
+      final privateKey = kms.feltFromHex('0x2a');
+      final contractAddress = kms.feltFromHex('0x1c8');
+      void destroyAtTearDown(AccountHandle h) => addTearDown(() {
+            try {
+              kms.accountDestroy(h);
+            } on KmsException catch (e) {
+              // Already destroyed by the test body; anything else is real.
+              if (e.code != KmsException.errInvalidHandle) rethrow;
+            }
+          });
+      final handle = kms.accountCreateFromPrivateKey(privateKey, contractAddress);
+      destroyAtTearDown(handle);
+      final other = kms.accountCreateFromMnemonic(
+        kms.generateMnemonic(12),
+        index: 0,
+        accountIndex: 0,
+        contractAddress: contractAddress,
+      );
+      destroyAtTearDown(other);
+
+      expect(handle, isNot(equals(other)));
+      expect(handle.toString(), equals('AccountHandle(<opaque>)'));
+
+      const zero = AccountState(
+        balanceLow: 0,
+        balanceHigh: 0,
+        pendingBalanceLow: 0,
+        pendingBalanceHigh: 0,
+        nonce: 0,
+      );
+      expect(kms.accountGetState(handle), equals(zero));
+
+      const updated = AccountState(
+        balanceLow: 1000,
+        balanceHigh: 1,
+        pendingBalanceLow: 50,
+        pendingBalanceHigh: 2,
+        nonce: 5,
+      );
+      kms.accountUpdateState(handle, updated);
+      expect(kms.accountGetState(handle), equals(updated));
+      // Each handle addresses its own account.
+      expect(kms.accountGetState(other), equals(zero));
+
+      kms.accountDestroy(handle);
+      final invalidHandle = throwsA(isA<KmsException>()
+          .having((e) => e.code, 'code', KmsException.errInvalidHandle));
+      expect(() => kms.accountGetState(handle), invalidHandle);
+      expect(() => kms.accountUpdateState(handle, updated), invalidHandle);
+      expect(() => kms.accountDestroy(handle), invalidHandle);
+
+      // Destroying one handle leaves the other usable.
+      expect(kms.accountGetState(other), equals(zero));
+      kms.accountDestroy(other);
     });
   });
 }

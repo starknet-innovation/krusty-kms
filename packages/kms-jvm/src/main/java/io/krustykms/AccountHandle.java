@@ -1,30 +1,37 @@
 package io.krustykms;
 
 public final class AccountHandle {
-    private final long rawValue;
+    private final long low;
+    private final long high;
 
-    public AccountHandle(long rawValue) {
-        this.rawValue = rawValue;
+    AccountHandle(long low, long high) {
+        this.low = low;
+        this.high = high;
     }
 
-    public long rawValue() {
-        return rawValue;
+    long low() {
+        return low;
+    }
+
+    long high() {
+        return high;
     }
 
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof AccountHandle)) return false;
-        return rawValue == ((AccountHandle) o).rawValue;
+        AccountHandle other = (AccountHandle) o;
+        return low == other.low && high == other.high;
     }
 
     @Override
     public int hashCode() {
-        return Long.hashCode(rawValue);
+        return 31 * Long.hashCode(low) + Long.hashCode(high);
     }
 
     @Override
     public String toString() {
-        return "AccountHandle(" + rawValue + ")";
+        return "AccountHandle(<opaque>)";
     }
 }

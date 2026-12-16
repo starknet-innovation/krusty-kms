@@ -2,8 +2,9 @@
 //! vectors, a source that shares nothing with the network's reference crate.
 //! The fixtures are `tests/fixtures/slh_dsa_sha2_128{s,f}_acvp_vectors.json`,
 //! which `tools/l1-acvp-vectors.py` extracts from NIST's files; each `_source`
-//! names their commit. The cases use FIPS 205's internal interface, which is what
-//! the engine implements: the message is signed as given, with no context.
+//! names their commit. The cases use FIPS 205's internal interface, which is
+//! what the engine implements: the message is signed as given, with no
+//! context.
 
 use super::*;
 use serde::Deserialize;

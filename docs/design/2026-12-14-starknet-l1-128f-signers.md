@@ -1,8 +1,7 @@
 # Starknet L1 signers: the 128f schemes
 
-Status: draft for discussion. This note describes the design once both steps
-below have landed. It arrives with the first, so at that commit tag 4 is not
-built yet:
+Status: draft for discussion. This note describes the design of two steps,
+both of which have landed:
 
 1. The engine's second parameter set, and `l1_account`'s SLH-BLAKE2s-128f
    scheme (tag 3).
@@ -103,15 +102,15 @@ four unrelated accounts per index, one per scheme.
   signing case of the internal interface, and one verification case per
   outcome. OpenSSL 4.1.1 reproduces a key and an authorization.
 - Tag 3 has no official vectors. Each hash function is tested against its
-  preimage written out, `H_msg` at both lengths. Keys, addresses and
-  authorizations for the reference tool's two cases are pinned, and two Python
-  implementations reproduce them byte for byte. One was written by this
-  change's reviewer from `ledger_core`'s source alone; at 128s it also
-  reproduces the tag 2 entries the reference itself produced.
-- **Not done: tag 3 against `ledger_core` itself.** `tools/l1-account-vectors.rs`
-  run in the reference at a commit with four schemes gives the cases to
-  compare. Until that is done, agreement with the network rests on separate
-  readings of the same source.
+  preimage written out, `H_msg` at both lengths.
+- Both tags against `ledger_core` itself. `tools/l1-account-vectors.rs`, run
+  in the reference at `1a63e2c`, the first commit with four schemes, gives
+  the fixture: two cases under every scheme, each a key, an address and an
+  authorization. Krusty reproduces the rows of all four tags. The reference
+  at its tip two days later (`a43c1c8`) gives the same rows. Before the
+  fixture was regenerated, two Python implementations had reproduced the tag
+  3 rows, one written by the first step's reviewer from `ledger_core`'s source
+  alone.
 - Derivation: fixed vectors from the BIP-39 test mnemonic for both schemes,
   reproduced outside Krusty as in the first note.
 - The engine on its own hash suite signs and verifies at both sets.
