@@ -20,6 +20,8 @@ use starknet_types_core::felt::Felt;
 mod cache;
 #[path = "typed_data_guard.rs"]
 mod guard;
+#[path = "typed_data_strings.rs"]
+mod strings;
 // Not the reference encoder: ask this wrapper for type hashes, which it keeps.
 use cache::CachingEncoder as Encoder;
 
@@ -254,6 +256,8 @@ fn encode_primitive<R: TypeReference>(
     type_ref: &R,
     value: &Value,
 ) -> Result<Felt> {
+    let read = strings::as_starknet_js_reads(encoder.revision(), &type_ref.common(), value);
+    let value: &Value = &*read.ok_or_else(invalid_typed_data_error)?;
     match type_ref.common() {
         CommonTypeReference::I128 => {
             let integer = match value {
@@ -268,20 +272,6 @@ fn encode_primitive<R: TypeReference>(
             };
             encoder
                 .encode_value(type_ref, &Value::SignedInteger(integer))
-                .map_err(|_| invalid_typed_data_error())
-        }
-        CommonTypeReference::Felt | CommonTypeReference::ShortString => {
-            if let Value::String(raw) = value {
-                if let Some(hex) = raw.strip_prefix("0X") {
-                    if !hex.is_empty() && hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-                        return encoder
-                            .encode_value(type_ref, &Value::String(format!("0x{hex}")))
-                            .map_err(|_| invalid_typed_data_error());
-                    }
-                }
-            }
-            encoder
-                .encode_value(type_ref, value)
                 .map_err(|_| invalid_typed_data_error())
         }
         CommonTypeReference::Selector => {

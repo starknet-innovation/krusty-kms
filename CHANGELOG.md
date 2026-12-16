@@ -108,6 +108,11 @@ All notable changes to the published Rust crates are documented here.
   numeric revision `0`, and an explicit `null` domain `name`, `version` or
   `chainId` (#276).
 
+- Typed-data hashing hardening: `compute_typed_data_message_hash` and the WASM
+  `computeTypedDataMessageHash` refuse some string values that starknet.js
+  10.8.0 encodes differently, instead of hashing them. Digests of documents
+  that are still accepted are unchanged.
+
 ## [4.2.0] - 2026-12-09
 
 ### Added
