@@ -132,3 +132,14 @@ UTF-16 units and again in UTF-8 bytes, rejects unpaired surrogates, and
 never pins JVM arrays during signing. Only length-delimited L1 calls accept
 embedded NULs. Run the Kotlin suite with `-Xcheck:jni` and require executed
 tests, zero skips and no JNI warnings.
+
+## Release evidence
+
+The WASM check builds with the publishing scope and packs the generated
+directory. A fresh offline npm install with scripts disabled must resolve
+`@starknetfoundation/krusty-kms-wasm`, expose the expected TypeScript types,
+load the WebAssembly file and match the public vectors. Rust acceptance tests
+use the crate's public API. Rehearse both package builds before a release and
+follow the [release playbook](../crates-release.md). Keep #325 open until the
+same version is available on crates.io and npm. Verify both registries before
+telling wallets to update their pins.

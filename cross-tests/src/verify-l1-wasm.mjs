@@ -5,13 +5,18 @@ import { readFileSync } from 'node:fs';
 import {
   initSync, l1PublicKey, l1Address, l1DeclaredAddress, l1EncodeBody, l1TransactionHash,
   authorizeL1Transaction, verifyL1Authorization, l1EncodeTransaction,
-} from '../../crates/wasm/pkg/krusty_kms_wasm.js';
+} from '@starknetfoundation/krusty-kms-wasm';
 
-const read = (path) => readFileSync(new URL(path, import.meta.url));
-const { memory } = initSync({ module: read('../../crates/wasm/pkg/krusty_kms_wasm_bg.wasm') });
-const fixture = (key) => JSON.parse(read('../../crates/kms/tests/fixtures/l1_' + key + '_vectors.json'));
+const entry = import.meta.resolve('@starknetfoundation/krusty-kms-wasm');
+const wasm = new URL('krusty_kms_wasm_bg.wasm', entry);
+const { memory } = initSync({ module: readFileSync(wasm) });
+const fixture = (key) => JSON.parse(readFileSync(new URL('l1_' + key + '_vectors.json', import.meta.url)));
 const wallets = fixture('wallet');
 const requests = fixture('request');
+const transactions = fixture('transaction');
+assert.deepEqual(wallets.map((row) => row.tag), [1, 2, 3, 4]);
+assert.equal(transactions.length, 11);
+assert.deepEqual(transactions.map((row) => row.name).sort(), Object.keys(requests).sort());
 const bytes = (hex) => Buffer.from(hex.slice(2), 'hex');
 const digest = (hex) => createHash('sha256').update(bytes(hex)).digest('hex');
 const change = (hex) => hex.slice(0, -1) + (hex.endsWith('1') ? '0' : '1');
@@ -34,7 +39,7 @@ for (const wallet of wallets) {
   assert.equal(verifyL1Authorization(auth.slice(0, -2), message), false);
 }
 
-for (const vector of fixture('transaction')) {
+for (const vector of transactions) {
   const request = requests[vector.name];
   if (request.declaration) {
     assert.equal(l1DeclaredAddress(JSON.stringify(request.declaration)), '0x' + vector.address);

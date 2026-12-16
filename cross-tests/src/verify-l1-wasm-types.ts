@@ -2,7 +2,7 @@
 import {
   l1PublicKey, l1Address, l1DeclaredAddress, l1EncodeBody, l1TransactionHash,
   authorizeL1Transaction, verifyL1Authorization, l1EncodeTransaction,
-} from '../../crates/wasm/pkg/krusty_kms_wasm.js';
+} from '@starknetfoundation/krusty-kms-wasm';
 
 export function sign(mnemonic: string, passphrase: string | null | undefined,
                      tag: number, index: number, request: string, declaration: string) {

@@ -165,7 +165,7 @@ check_wasm() {
   fi
   if [[ -n "$installed" && "$installed" == "$wanted" ]]; then
     run wasm-pack test --node --mode no-install crates/wasm
-    run wasm-pack build crates/wasm --target web --out-dir pkg --mode no-install
+    run wasm-pack build crates/wasm --target web --scope starknetfoundation --out-dir pkg --mode no-install
   elif [[ -n "${CI:-}" ]]; then
     echo "wasm-bindgen ${wanted} is not on PATH (found '${installed:-none}');" >&2
     echo "run bash .github/scripts/install-wasm-bindgen-cli.sh first" >&2
@@ -175,13 +175,28 @@ check_wasm() {
     echo "      wasm-pack will download a prebuilt one; run" >&2
     echo "      bash .github/scripts/install-wasm-bindgen-cli.sh to build it from crates.io" >&2
     run wasm-pack test --node crates/wasm
-    run wasm-pack build crates/wasm --target web --out-dir pkg
+    run wasm-pack build crates/wasm --target web --scope starknetfoundation --out-dir pkg
   fi
   run npm ci --prefix cross-tests
-  run npm run check:wasm-types --prefix cross-tests
+  check_wasm_package
   run npm run verify:pqb-wasm --prefix cross-tests
-  run npm run verify:l1-wasm --prefix cross-tests
 }
+
+# Resolve the same scoped package as a browser wallet. A relative import of
+# pkg/*.js could pass even if npm omitted the types or WebAssembly binary.
+check_wasm_package() (
+  local consumer
+  consumer="$(mktemp -d)"
+  trap 'rm -rf "$consumer"' EXIT
+  run npm pack ./crates/wasm/pkg --ignore-scripts --pack-destination "$consumer"
+  printf '%s\n' '{"private":true,"type":"module"}' > "$consumer/package.json"
+  run npm install --prefix "$consumer" --offline --ignore-scripts --no-audit --no-fund \
+    --no-save --package-lock=false "$consumer"/*.tgz
+  cp cross-tests/src/verify-l1-wasm{.mjs,-types.ts} "$consumer/"
+  cp crates/kms/tests/fixtures/l1_{wallet,request,transaction}_vectors.json "$consumer/"
+  run npm run check:wasm-types --prefix cross-tests -- "$consumer/verify-l1-wasm-types.ts"
+  run node "$consumer/verify-l1-wasm.mjs"
+)
 
 check_wrapper_lib() {
   run cargo build --locked --release -p krusty-kms-cabi
