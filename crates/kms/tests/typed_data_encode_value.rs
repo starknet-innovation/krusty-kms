@@ -130,3 +130,43 @@ fn refuses_paths_into_the_domain_type() {
     assert!(encode(&document, &[]).is_err());
     assert!(encode(&document, &["name"]).is_err());
 }
+
+#[test]
+fn follows_the_declared_domain_type() {
+    let document = fixture().documents.remove("1").unwrap();
+    let mut reordered = document.clone();
+    reordered["types"]["StarknetDomain"]
+        .as_array_mut()
+        .unwrap()
+        .reverse();
+    // The declared order changes the domain hash but not any message value.
+    assert_ne!(
+        compute_typed_data_message_hash(&document.to_string(), &Felt::ZERO).unwrap(),
+        compute_typed_data_message_hash(&reordered.to_string(), &Felt::ZERO).unwrap()
+    );
+    for path in [&[][..], &["root"], &["legs", "0"]] {
+        assert_eq!(
+            encode(&reordered, path).unwrap(),
+            encode(&document, path).unwrap()
+        );
+    }
+
+    // A domain type the message hash refuses is refused here too.
+    let mut repeated = document;
+    repeated["types"]["StarknetDomain"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"name": "name", "type": "shortstring"}));
+    assert!(compute_typed_data_message_hash(&repeated.to_string(), &Felt::ZERO).is_err());
+    assert!(encode(&repeated, &["root"]).is_err());
+
+    // So is a domain value the declared type leaves out, which only hashing
+    // the domain catches.
+    let mut undeclared = fixture().documents.remove("1").unwrap();
+    undeclared["types"]["StarknetDomain"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|field| field["name"] != "version");
+    assert!(compute_typed_data_message_hash(&undeclared.to_string(), &Felt::ZERO).is_err());
+    assert!(encode(&undeclared, &["root"]).is_err());
+}
