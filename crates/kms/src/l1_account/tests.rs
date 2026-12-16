@@ -10,7 +10,7 @@ use sha2::{Digest as _, Sha256};
 const VECTORS: &str = include_str!("../../tests/fixtures/l1_account_vectors.json");
 const MNEMONIC: &str =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
-const SCHEMES: [L1Scheme; 3] = L1Scheme::ALL;
+const SCHEMES: [L1Scheme; 4] = L1Scheme::ALL;
 /// The scheme of the checks that do not depend on one: its hash is the faster.
 const SCHEME: L1Scheme = L1Scheme::SlhDsaSha2_128s;
 
@@ -31,17 +31,12 @@ fn bytes<const L: usize>(hex_text: &str) -> [u8; L] {
         .expect("fixture length")
 }
 
-/// The reference's tag 4, SLH-DSA-SHA2-128f, which is not built here yet.
-const TAG_NOT_BUILT: u8 = 4;
-
-/// The fixture's cases for the schemes built here. The reference has one
-/// scheme more, and its rows wait in the fixture for it.
+/// The fixture's cases: two under each scheme.
 fn vectors() -> Vec<(L1Scheme, Vector)> {
     let vectors: Vec<Vector> = serde_json::from_str(VECTORS).unwrap();
     assert_eq!(vectors.len(), 8);
     let vectors: Vec<_> = vectors
         .into_iter()
-        .filter(|vector| vector.tag != TAG_NOT_BUILT)
         .map(|vector| (L1Scheme::from_tag(vector.tag).unwrap(), vector))
         .collect();
     // Two cases under each scheme, so none is left unchecked.
@@ -58,13 +53,14 @@ fn tags_round_trip_and_unknown_tags_fail() {
         (1, L1Scheme::SlhDsaSha2_128s),
         (2, L1Scheme::SlhBlake2s128s),
         (3, L1Scheme::SlhBlake2s128f),
+        (4, L1Scheme::SlhDsaSha2_128f),
     ];
     assert_eq!(tags.map(|(_, scheme)| scheme), SCHEMES);
     for (tag, scheme) in tags {
         assert_eq!(L1Scheme::from_tag(tag).unwrap(), scheme);
         assert_eq!(scheme.tag(), tag);
     }
-    for tag in [0, 4, 0xff] {
+    for tag in [0, 5, 0xff] {
         assert!(matches!(
             L1Scheme::from_tag(tag),
             Err(KmsError::InvalidDerivationPath(_))
@@ -82,13 +78,18 @@ fn scheme_names_are_pinned() {
     let names = SCHEMES.map(L1Scheme::name);
     assert_eq!(
         names,
-        ["SLH-DSA-SHA2-128s", "SLH-BLAKE2s-128s", "SLH-BLAKE2s-128f"]
+        [
+            "SLH-DSA-SHA2-128s",
+            "SLH-BLAKE2s-128s",
+            "SLH-BLAKE2s-128f",
+            "SLH-DSA-SHA2-128f"
+        ]
     );
 }
 
 #[test]
 fn authorization_lengths_are_pinned() {
-    for (scheme, signature_bytes) in SCHEMES.into_iter().zip([7_856, 7_856, 17_088]) {
+    for (scheme, signature_bytes) in SCHEMES.into_iter().zip([7_856, 7_856, 17_088, 17_088]) {
         assert_eq!(scheme.signature_bytes(), signature_bytes);
         assert_eq!(scheme.authorization_bytes(), 33 + signature_bytes);
     }
@@ -250,7 +251,7 @@ fn an_address_commits_to_its_scheme() {
 /// The derivation mapping is a compatibility contract: these keys must not
 /// move. Recorded from this implementation for the BIP-39 test mnemonic, and
 /// reproduced in full outside it: Python's `hashlib` and `hmac` for the
-/// derivation, then OpenSSL 4.1.1 for the SHA-2 key generation and
+/// derivation, then OpenSSL 4.1.1 for the SHA-2 key generations and
 /// independent Python implementations for the BLAKE2s ones.
 #[test]
 fn derivation_from_the_test_mnemonic_is_pinned() {
@@ -279,6 +280,14 @@ fn derivation_from_the_test_mnemonic_is_pinned() {
                 "1856500df39312eb4854627784f2c8a514a08248f6c2703dfe89eeb95f4147cf",
                 "3d6866a40c80bc0f1a8f7177cadcdc6bb01e10403ede4bfd7c6f392342e37f9c",
                 "3c184b7b42c287b17c27758148dfdb9b2721456561ca35c944a5d19607ef563e",
+            ],
+        ),
+        (
+            L1Scheme::SlhDsaSha2_128f,
+            [
+                "608c016f894809e3af18d58413b7293c0f04c48a687e1bc1046fc5e6485a0e38",
+                "1e709eb89ffdc549c33acee53add1e6fa837ce85503c56634f71f5d205c9a548",
+                "eb7f57f6a060da9a7814fa5ca9d4b163f01ce389c8cc565a8590fe9593a62e40",
             ],
         ),
     ];

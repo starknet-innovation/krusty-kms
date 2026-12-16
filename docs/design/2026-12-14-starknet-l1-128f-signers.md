@@ -1,8 +1,7 @@
 # Starknet L1 signers: the 128f schemes
 
-Status: draft for discussion. This note describes the design once both steps
-below have landed. It arrives with the first, so at that commit tag 4 is not
-built yet:
+Status: draft for discussion. This note describes the design of two steps,
+both of which have landed:
 
 1. The engine's second parameter set, and `l1_account`'s SLH-BLAKE2s-128f
    scheme (tag 3).

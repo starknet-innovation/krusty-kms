@@ -20,14 +20,17 @@ pub enum L1Scheme {
     SlhBlake2s128s,
     /// SLH-BLAKE2s-128f, tag 3.
     SlhBlake2s128f,
+    /// SLH-DSA-SHA2-128f, tag 4.
+    SlhDsaSha2_128f,
 }
 
 impl L1Scheme {
     /// Every scheme, in tag order.
-    pub(super) const ALL: [Self; 3] = [
+    pub(super) const ALL: [Self; 4] = [
         Self::SlhDsaSha2_128s,
         Self::SlhBlake2s128s,
         Self::SlhBlake2s128f,
+        Self::SlhDsaSha2_128f,
     ];
 
     /// The scheme a wire tag names.
@@ -40,6 +43,7 @@ impl L1Scheme {
             1 => Ok(Self::SlhDsaSha2_128s),
             2 => Ok(Self::SlhBlake2s128s),
             3 => Ok(Self::SlhBlake2s128f),
+            4 => Ok(Self::SlhDsaSha2_128f),
             _ => Err(KmsError::InvalidDerivationPath(format!(
                 "unknown Starknet L1 scheme tag {tag}"
             ))),
@@ -52,6 +56,7 @@ impl L1Scheme {
             Self::SlhDsaSha2_128s => 1,
             Self::SlhBlake2s128s => 2,
             Self::SlhBlake2s128f => 3,
+            Self::SlhDsaSha2_128f => 4,
         }
     }
 
@@ -62,6 +67,7 @@ impl L1Scheme {
             Self::SlhDsaSha2_128s => "SLH-DSA-SHA2-128s",
             Self::SlhBlake2s128s => "SLH-BLAKE2s-128s",
             Self::SlhBlake2s128f => "SLH-BLAKE2s-128f",
+            Self::SlhDsaSha2_128f => "SLH-DSA-SHA2-128f",
         }
     }
 
@@ -78,7 +84,7 @@ impl L1Scheme {
     pub(super) const fn params(self) -> &'static Params {
         match self {
             Self::SlhDsaSha2_128s | Self::SlhBlake2s128s => &Params::S128,
-            Self::SlhBlake2s128f => &Params::F128,
+            Self::SlhBlake2s128f | Self::SlhDsaSha2_128f => &Params::F128,
         }
     }
 
@@ -87,7 +93,7 @@ impl L1Scheme {
     /// carries both from here on.
     pub(super) fn keygen(self, seed: &[u8; SEED_LEN]) -> Result<L1Key> {
         let key = match self {
-            Self::SlhDsaSha2_128s => {
+            Self::SlhDsaSha2_128s | Self::SlhDsaSha2_128f => {
                 SuiteKey::Sha2(slh::SecretKey::from_seed(self.params(), seed)?)
             }
             Self::SlhBlake2s128s | Self::SlhBlake2s128f => {
@@ -110,7 +116,7 @@ impl L1Scheme {
         let pk_root: &Node = pk_root.try_into().expect("half of a public key");
         let params = self.params();
         match self {
-            Self::SlhDsaSha2_128s => {
+            Self::SlhDsaSha2_128s | Self::SlhDsaSha2_128f => {
                 slh::verify_internal::<Sha2Suite>(params, pk_seed, pk_root, message, sig)
             }
             Self::SlhBlake2s128s | Self::SlhBlake2s128f => {
