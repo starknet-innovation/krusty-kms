@@ -12,7 +12,7 @@ use starknet_rust_core::{
         CommonTypeReference, EnumDefinition, ObjectValue, Revision, StructDefinition,
         TypeDefinition, TypeReference, Value,
     },
-    utils::cairo_short_string_to_felt,
+    utils::{cairo_short_string_to_felt, starknet_keccak},
 };
 use starknet_types_core::felt::Felt;
 
@@ -284,6 +284,11 @@ fn encode_primitive<R: TypeReference>(
                         return Felt::from_hex(&format!("0x{hex}"))
                             .map_err(|_| invalid_typed_data_error());
                     }
+                }
+                // The pinned encoder maps the default entry point names to
+                // zero; starknet.js hashes every name.
+                if raw.is_ascii() {
+                    return Ok(starknet_keccak(raw.as_bytes()));
                 }
             }
             encoder

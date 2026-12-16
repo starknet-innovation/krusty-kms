@@ -1,8 +1,10 @@
 //! String values that starknet.js 10.8.0 and the pinned encoder read apart.
+//! JSON numbers are checked in `typed_data_guard.rs`, selectors in
+//! `encode_primitive`.
 //!
 //! starknet.js reads a felt-like string with JavaScript's `BigInt` and falls
 //! back to a short string only if that throws. Its short-string encoder writes
-//! each character as unpadded hex and skips line terminators. The pinned
+//! each character as unpadded hex and leaves line terminators unencoded. The pinned
 //! encoder reads only plain decimal and `0x` hex as numbers, and encodes text
 //! byte for byte. Where the two would differ, the value is refused.
 
@@ -42,7 +44,7 @@ pub(super) fn as_starknet_js_reads<'a>(
     // The pinned encoder reads only the lowercase `0x` prefix as hex.
     match (type_ref, text.strip_prefix("0X")) {
         (CommonTypeReference::Felt | CommonTypeReference::ShortString, Some(hex))
-            if !hex.is_empty() =>
+            if is_plain_number(text) =>
         {
             Some(Cow::Owned(Value::String(format!("0x{hex}"))))
         }
@@ -50,7 +52,8 @@ pub(super) fn as_starknet_js_reads<'a>(
     }
 }
 
-/// Decimal digits, or `0x`/`0X` and hex digits: the numbers both read alike.
+/// Decimal digits, or `0x`/`0X` and hex digits: numbers both read alike, once
+/// `0X` is written as `0x`.
 fn is_plain_number(text: &str) -> bool {
     let (digits, radix) = match text.get(..2) {
         Some("0x" | "0X") => (&text[2..], 16),
@@ -74,8 +77,8 @@ fn bigint_parses(text: &str) -> bool {
     !digits.is_empty() && digits.chars().all(|c| c.is_digit(radix))
 }
 
-/// starknet.js encodes a character below U+0010 as one hex digit, and drops
-/// `\n` and `\r`, so text holding one is hashed differently.
+/// starknet.js encodes a character below U+0010 as one hex digit, and leaves
+/// `\n` and `\r` unencoded, so text holding one is hashed differently.
 fn has_unpadded_char(text: &str) -> bool {
     text.chars().any(|c| c < '\u{10}')
 }

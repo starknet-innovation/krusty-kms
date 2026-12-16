@@ -110,8 +110,11 @@ All notable changes to the published Rust crates are documented here.
 
 - Typed-data hashing hardening: `compute_typed_data_message_hash` and the WASM
   `computeTypedDataMessageHash` refuse some string values that starknet.js
-  10.8.0 encodes differently, instead of hashing them. Digests of documents
-  that are still accepted are unchanged.
+  10.8.0 encodes differently, and JSON numbers that are not integers of at
+  most 2^53 - 1 in magnitude, instead of hashing them. A `selector` value of
+  `__default__` or `__l1_default__` is now hashed from its name, as
+  starknet.js does, instead of as zero. Digests of other documents that are
+  still accepted are unchanged.
 
 ## [4.2.0] - 2026-12-09
 
