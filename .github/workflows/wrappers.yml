@@ -178,9 +178,20 @@ jobs:
         run: |
           test -f "$KMS_LIB_PATH"
           dart test
+
+  # setup-dart uses one archive path per runner. Install each SDK on a
+  # fresh runner so the minimum version cannot share the stable download.
+  dart-min:
+    needs: changes
+    if: needs.changes.outputs.dart == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
           sdk: "3.0.0"
       - name: Consume the library with its oldest supported SDK and ffi
-        working-directory: .
         run: bash tools/check.sh dart-min
