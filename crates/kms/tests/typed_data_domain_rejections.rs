@@ -52,6 +52,11 @@ fn unused_legacy_domain_type_is_ignored_but_a_reference_to_it_is_rejected() {
     document["types"]["StarkNetDomain"] = v0_domain_type(false);
     assert_eq!(hash(&document).unwrap(), control);
 
+    // Unused, but still checked: a member name may not repeat.
+    let mut repeated = document.clone();
+    repeated["types"]["StarkNetDomain"][1]["name"] = json!("name");
+    assert!(hash(&repeated).is_err());
+
     document["types"]["Msg"] = json!([{"name": "d", "type": "StarkNetDomain"}]);
     document["message"] = json!({"d": {"name": "Example", "version": "1", "chainId": "SN_MAIN"}});
     assert!(hash(&document).is_err());

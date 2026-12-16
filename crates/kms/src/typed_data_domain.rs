@@ -118,7 +118,15 @@ pub(super) fn decode(
     {
         return Err(invalid_typed_data_error());
     }
-    types.remove(other_domain_name);
+    // The other revision's domain type goes unused, but it must still be a
+    // valid domain type of that revision, so no member name repeats.
+    if let Some(other) = types.remove(other_domain_name) {
+        let other_revision = match revision {
+            Revision::V0 => Revision::V1,
+            Revision::V1 => Revision::V0,
+        };
+        domain_definition(other_revision, other)?;
+    }
     types.retain(|_, type_def| type_def.as_array().is_none_or(|fields| !fields.is_empty()));
     types.insert(domain_name.to_owned(), decoder_domain_type);
     let typed_data: StarknetTypedData = serde_json::from_value(json!({
