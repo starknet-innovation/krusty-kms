@@ -88,8 +88,8 @@ All notable changes to the published Rust crates are documented here.
 - `compute_typed_data_message_hash` now hashes the SNIP-12 domain from its
   declared type, as starknet.js does: domain fields in any order, a subset of
   `name`, `version`, `chainId` and `revision`, and `felt` fields in revision 1.
-  Unused empty structs and an unused domain type of the other revision are
-  ignored. A message field typed as the domain type is still
+  Unused empty structs are ignored, and so is an unused domain type of the
+  other revision if it is a valid domain type of that revision. A message field typed as the domain type is still
   rejected. Undeclared domain values other than `revision` are still rejected,
   and digests of documents that are still accepted are unchanged (#276).
 
