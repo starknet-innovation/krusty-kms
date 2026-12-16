@@ -177,6 +177,7 @@ check_wasm() {
   run npm ci --prefix cross-tests
   run npm run check:wasm-types --prefix cross-tests
   run npm run verify:pqb-wasm --prefix cross-tests
+  run npm run verify:l1-wasm --prefix cross-tests
 }
 
 check_l1_devnet() {

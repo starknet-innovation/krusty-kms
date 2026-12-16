@@ -92,6 +92,9 @@ pub use scheme::L1Scheme;
 use sha2::Sha512;
 use zeroize::Zeroizing;
 
+/// Per-string UTF-8 byte limit for mnemonic and passphrase in the portable
+/// browser and C bindings. The native Rust API retains its existing limits.
+pub const L1_MAX_TEXT_BYTES: usize = 4096;
 /// Bytes of a public key, `PK.seed || PK.root`, in every scheme.
 pub const L1_PUBLIC_KEY_BYTES: usize = 2 * N;
 /// Bytes of an address.

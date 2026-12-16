@@ -87,3 +87,14 @@ present, absent and null cases protect partial changes. One schema in the
 KMS crate feeds the typed API and never interprets secrets. The
 [wallet guide](../l1-wallets.md) describes the schema and checks that still
 need trusted chain state. This introduces no new dependencies.
+
+## Browser inputs
+
+Use JS string handles to check type and UTF-16 length before allocating.
+Decode secrets directly into one preallocated `Zeroizing<String>` per value,
+enforcing the same 4,096 UTF-8 byte limit as the C bindings. Refuse unpaired
+surrogates. A replacement character changes the derived key. The original
+JS strings, engine temporaries and compiler copies are outside this guarantee.
+Check JS number types before exact integer conversion. Tests import the
+built web package, check its generated TypeScript declarations, exercise
+reference inputs, and verify that oversized strings do not grow linear memory.

@@ -97,3 +97,34 @@ upgrading does not move their funds or change their owner.
 ## License
 
 MIT OR Apache-2.0
+
+## Starknet L1 development network
+
+Use the [wallet guide](https://github.com/starknet-innovation/krusty-kms/blob/main/docs/l1-wallets.md)
+for the pinned public revision, JSON schema and account policy checks. These
+functions take `0x`-prefixed lowercase hex for byte strings. The mnemonic and
+passphrase each accept at most 4,096 UTF-8 bytes. Keep signing off the UI
+thread. JavaScript strings and runtime copies may remain in memory.
+
+```ts
+import {
+  l1PublicKey, l1Address, l1DeclaredAddress, l1EncodeBody, l1TransactionHash,
+  authorizeL1Transaction, verifyL1Authorization, l1EncodeTransaction,
+} from "@starknetfoundation/krusty-kms-wasm";
+
+// After init(), for an owner-only action approved by the user.
+const key = l1PublicKey(mnemonic, passphrase, tag, index);
+const sender = declaration ? l1DeclaredAddress(JSON.stringify(declaration))
+                           : l1Address(tag, key);
+const body = l1EncodeBody(JSON.stringify({ ...approvedAction, sender }));
+const hash = l1TransactionHash(body);
+const auth = authorizeL1Transaction(mnemonic, passphrase, tag, index, hash);
+if (!verifyL1Authorization(auth, hash)) throw new Error("Invalid signature");
+const transaction = l1EncodeTransaction(body, auth, null);
+```
+
+The declaration must also be in the approved action on first use. Always
+compare the sender, network and signer keys against trusted state. An account
+retains its address across key rotations. Verification proves only that the
+key inside the authorization signed the hash. Treat any thrown error as a
+failure. See the guide for co-signing and recovery.
