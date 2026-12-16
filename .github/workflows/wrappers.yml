@@ -178,3 +178,9 @@ jobs:
         run: |
           test -f "$KMS_LIB_PATH"
           dart test
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          sdk: "3.0.0"
+      - name: Consume the library with its oldest supported SDK and ffi
+        working-directory: .
+        run: bash tools/check.sh dart-min

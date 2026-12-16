@@ -46,7 +46,8 @@ extension L1Wallet on Kms {
   _Bytes _text(Arena arena, String text, int max) {
     if (text.length > max) throw ArgumentError('Oversized L1 text');
     _checkUnicode(text);
-    final encoded = utf8.encode(text);
+    // Dart 3.0's codec returns List<int>. Use its byte encoder directly.
+    final encoded = utf8.encoder.convert(text);
     try {
       final (ptr, len) = _copy(arena, encoded, max);
       arena.onReleaseAll(() => _secureZero(ptr, len));

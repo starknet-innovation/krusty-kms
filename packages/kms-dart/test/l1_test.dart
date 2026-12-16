@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:krusty_kms/krusty_kms.dart';
 import 'package:test/test.dart';
 
@@ -17,43 +18,56 @@ void main() {
       skip: Platform.environment.containsKey('KMS_LIB_PATH')
           ? null
           : 'KMS_LIB_PATH not set', () {
-    final wallet = fixture('wallet')[3];
-    final String words = wallet['mnemonic'];
-    final String password = wallet['passphrase'];
+    final wallets = fixture('wallet') as List;
+    final String words = wallets.first['mnemonic'];
     final hash = Uint8List(32)..fillRange(0, 32, 17);
 
-    test('derives the public Unicode fixture and verifies signatures', () {
+    test('all schemes match public wallets and signatures', () {
       final kms = Kms.instance;
-      final key = kms.l1PublicKey(words, password, 4, 0x7fffffff);
-      expect(hex(key), wallet['public_key']);
-      expect(hex(kms.l1Address(4, key)), wallet['address']);
-      final auth =
-          kms.authorizeL1Transaction(words, password, 4, 0x7fffffff, hash);
-      expect(auth.length, 17121);
-      expect(kms.verifyL1Authorization(auth, hash), isTrue);
-      auth.last ^= 1;
-      expect(kms.verifyL1Authorization(auth, hash), isFalse);
+      expect(wallets, hasLength(4));
+      for (final wallet in wallets) {
+        final int tag = wallet['tag'];
+        final int index = wallet['account_index'];
+        final String pass = wallet['passphrase'];
+        final key = kms.l1PublicKey(words, pass, tag, index);
+        expect(hex(key), wallet['public_key']);
+        expect(hex(kms.l1Address(tag, key)), wallet['address']);
+        expect(hex(hash), wallet['tx_hash']);
+        final auth = kms.authorizeL1Transaction(words, pass, tag, index, hash);
+        expect(sha256.convert(auth).toString(), wallet['authorization_sha256']);
+        expect(kms.verifyL1Authorization(auth, hash), isTrue);
+        auth.last ^= 1;
+        expect(kms.verifyL1Authorization(auth, hash), isFalse);
+      }
       expect(kms.verifyL1Authorization(Uint8List(0), hash), isFalse);
       expect(kms.l1PublicKey(words, 'a\u0000b', 3, 0),
           isNot(kms.l1PublicKey(words, 'a', 3, 0)));
     });
 
-    test('builds a declared transaction against the public node fixture', () {
+    test('all actions and signature roles match the public node', () {
       final kms = Kms.instance;
-      final request = fixture('request')['minimal'];
-      final vector = (fixture('transaction') as List)
-          .firstWhere((v) => v['name'] == 'minimal');
-      expect(hex(kms.l1DeclaredAddress(jsonEncode(request['declaration']))),
-          vector['address']);
-      final body = kms.l1EncodeBody(jsonEncode(request));
-      expect(hex(body), vector['body']);
-      final digest = kms.l1TransactionHash(body);
-      expect(hex(digest), vector['hash']);
-      final auth = kms.authorizeL1Transaction(words, null, 3, 0, digest);
-      final signed = kms.l1EncodeTransaction(body, auth, null);
-      expect(signed, orderedEquals([0, ...body, 0, ...auth]));
-      expect(() => kms.l1EncodeTransaction(body, null, auth),
-          throwsA(isA<KmsException>()));
+      final requests = fixture('request');
+      final vectors = fixture('transaction') as List;
+      expect(vectors, hasLength(11));
+      for (final vector in vectors) {
+        final input = requests[vector['name']];
+        if (vector['address'] != null) {
+          final json = jsonEncode(input['declaration']);
+          expect(hex(kms.l1DeclaredAddress(json)), vector['address']);
+        }
+        final body = kms.l1EncodeBody(jsonEncode(input));
+        expect(hex(body), vector['body']);
+        final digest = kms.l1TransactionHash(body);
+        expect(hex(digest), vector['hash']);
+        Uint8List sign(int i) =>
+            kms.authorizeL1Transaction(words, null, 3, i, digest);
+        final owner = input['signer_set'] == 'guardian' ? null : sign(0);
+        final guardian = input['signer_set'] == 'owner' ? null : sign(1);
+        final signed = kms.l1EncodeTransaction(body, owner, guardian);
+        expect(sha256.convert(signed).toString(), vector['signed_sha256']);
+        expect(() => kms.l1EncodeTransaction(body, null, null),
+            throwsA(isA<KmsException>()));
+      }
     });
 
     test('rejects invalid inputs before narrowing or truncation', () {

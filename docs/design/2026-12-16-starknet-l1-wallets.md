@@ -93,7 +93,7 @@ a JS number cannot round the amount. Exact object fields and separate
 present, absent and null cases protect partial changes. One schema in the
 KMS crate feeds the typed API and never interprets secrets. The
 [wallet guide](../l1-wallets.md) describes the schema and checks that still
-need trusted chain state. This introduces no new dependencies.
+need trusted chain state. The codec adds no new dependencies.
 
 ## Browser inputs
 
@@ -123,7 +123,10 @@ disjoint from outputs. Native wrappers bound and wipe their temporary copies
 on success and failure. Managed strings, compiler copies and runtime storage
 remain outside that guarantee. The bindings require the native library built
 from the same source or a compatible ABI. New Dart entry points resolve on
-first L1 use to keep ABI 3.0 usable for the existing methods.
+first L1 use to keep ABI 3.0 usable for the existing methods. An external
+consumer runs on Dart 3.0 with ffi 2.1.0. The Dart tests declare the
+existing transitive `crypto` package as a development dependency to check
+SHA-256 against the public fixtures. Runtime dependencies stay unchanged.
 
 SwiftPM and Kotlin runtime tests link an optimized library from the same
 checkout. Each binding compares all keys, bodies, transaction hashes and

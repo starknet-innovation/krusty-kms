@@ -26,6 +26,7 @@ Modes:
   wrapper-lib Build the optimized C ABI for wrapper checks
   jvm         Test Kotlin against the optimized C ABI with JNI diagnostics
   swift       Test Swift against the optimized C ABI on macOS
+  dart-min    Test a consumer with Dart 3.0 and the minimum supported ffi
   l1-devnet   Submit signed L1 transactions to a local SPQ_DEVNET binary
   memory      Inspect native + WASM mnemonic memory with a no-scrub control
   memory-native
@@ -246,6 +247,35 @@ if int(suite.attrib["tests"]) < 1 or any(
 PYTHON
 )
 
+# Dart's development tools need a newer SDK than the library. Resolve the
+# runtime dependencies in a separate consumer so the declared minimum is real.
+check_dart_min() (
+  check_wrapper_lib
+  local libdir consumer
+  libdir="$(cd "${CARGO_TARGET_DIR:-$root/target}/release" && pwd)"
+  case "$(uname -s)" in
+    Darwin) export KMS_LIB_PATH="$libdir/libkms.dylib" ;;
+    Linux) export KMS_LIB_PATH="$libdir/libkms.so" ;;
+    *) echo "The Dart runtime test needs macOS or Linux" >&2; return 1 ;;
+  esac
+  consumer="$(mktemp -d)"
+  trap 'rm -rf "$consumer"' EXIT
+  cd "$consumer"
+  ln -s "$root/packages/kms-dart" kms
+  cat > pubspec.yaml <<'YAML'
+name: wallet_consumer
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+dependencies:
+  ffi: 2.1.0
+  krusty_kms:
+    path: kms
+YAML
+  cp kms/test/support/l1_consumer.dart .
+  run dart pub get
+  run dart l1_consumer.dart "$root/crates/kms/tests/fixtures/l1_wallet_vectors.json"
+)
+
 check_l1_devnet() {
   local devnet="${SPQ_DEVNET:-spq-devnet}"
   if ! command -v "$devnet" >/dev/null; then
@@ -324,6 +354,9 @@ case "$mode" in
     ;;
   swift)
     check_swift
+    ;;
+  dart-min)
+    check_dart_min
     ;;
   l1-devnet)
     check_l1_devnet
