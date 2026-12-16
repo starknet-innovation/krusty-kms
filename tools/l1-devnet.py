@@ -257,8 +257,25 @@ def scenario(devnet, wallet, cookie):
             Scenario(node, wallet, (producer, miner)).exercise()
 
 
+def built_signer(messages):
+    """Use Cargo's actual executable even with a custom target or build directory."""
+    matches = []
+    success = False
+    for line in messages:
+        message = json.loads(line)
+        if message["reason"] == "build-finished":
+            success = message["success"]
+        elif message["reason"] == "compiler-artifact":
+            target = message["target"]
+            if target["name"] == "l1_devnet" and "example" in target["kind"]:
+                matches.append(message["executable"])
+    require(success and len(matches) == 1 and matches[0], "expected one successful l1_devnet build")
+    return matches[0]
+
+
 def main():
-    devnet, signer, setup = sys.argv[1:]
+    devnet, setup = sys.argv[1:]
+    signer = built_signer(sys.stdin)
     schemes = ["SLH-DSA-SHA2-128s", "SLH-BLAKE2s-128s", "SLH-BLAKE2s-128f"]
     for tag, scheme in enumerate(schemes, start=1):
         wallet = Wallet(signer, tag, setup)
