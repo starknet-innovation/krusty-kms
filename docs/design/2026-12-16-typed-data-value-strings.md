@@ -1,7 +1,8 @@
 # Typed-data value strings
 
 `compute_typed_data_message_hash` refuses a typed-data value that starknet.js
-10.8.0 would read differently from the pinned encoder, instead of hashing it.
+10.8.0 would read differently from the pinned encoder, instead of hashing it
+(a `0X` hex value is normalised to `0x` rather than refused).
 starknet.js reads a value string with `BigInt` first and falls back to a short
 string; the pinned encoder applies narrower rules. A string the two read
 differently would produce a digest that does not match starknet.js, so the
@@ -10,7 +11,8 @@ document is now refused (fail closed, as for other typed-data mismatches).
 The checks live in a new private module, `crates/kms/src/typed_data_strings.rs`,
 called from `encode_primitive` in `typed_data_compat.rs`. JSON integers that
 JavaScript would round are refused in `typed_data_guard.rs`, and selector names
-are hashed as starknet.js hashes them.
+are hashed as starknet.js hashes them, which changes the digest of documents
+using `__default__` or `__l1_default__`.
 
 ## Baseline
 
