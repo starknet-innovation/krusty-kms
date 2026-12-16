@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ffi';
 import 'dart:typed_data';
 
@@ -5,9 +6,12 @@ import 'package:ffi/ffi.dart';
 
 import 'exceptions.dart';
 import 'ffi/bindings.dart';
+import 'ffi/l1_bindings.dart';
 import 'ffi/library.dart';
 import 'ffi/types.dart' as c;
 import 'types.dart';
+
+part 'l1.dart';
 
 typedef _ElgamalEncryptFn = int Function(
     Pointer<c.KmsFelt> message,
@@ -43,9 +47,11 @@ class Kms {
   static Kms? _instance;
   late final KmsBindings _bindings;
 
+  final _lib = loadKmsLibrary();
+  late final _l1 = L1Bindings(_lib, getAbiVersion());
+
   Kms._() {
-    final lib = loadKmsLibrary();
-    _bindings = KmsBindings(lib);
+    _bindings = KmsBindings(_lib);
   }
 
   static Kms get instance => _instance ??= Kms._();

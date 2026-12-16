@@ -2607,9 +2607,13 @@ def compare_ffi_dart_to_header(root: Path | None = None) -> list[str]:
         )
         for name, fp in extract_c_header_functions(header_text).items()
     }
+    l1_path = dart_path.with_name("l1_bindings.dart")
+    if not l1_path.is_file():
+        return [f"missing {l1_path}"]
+    bindings = dart_path.read_text() + "\n" + l1_path.read_text()
     dart = {
         name: _dart_abi_fingerprint(_apply_ffi_type_aliases(fp, aliases))
-        for name, fp in extract_dart_ffi_functions(dart_path.read_text()).items()
+        for name, fp in extract_dart_ffi_functions(bindings).items()
     }
     errors: list[str] = []
     for name in sorted(set(header) - set(dart)):

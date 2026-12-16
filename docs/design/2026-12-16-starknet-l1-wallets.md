@@ -98,3 +98,22 @@ JS strings, engine temporaries and compiler copies are outside this guarantee.
 Check JS number types before exact integer conversion. Tests import the
 built web package, check its generated TypeScript declarations, exercise
 reference inputs, and verify that oversized strings do not grow linear memory.
+
+## C ABI 3.1 and mobile memory
+
+ABI 3.1 adds functions without changing any existing symbol or layout. Keep
+the C header and both wrapper copies in lockstep. The ABI guard also reads
+the separate Dart L1 declarations. A C unit test checks each allocation cap
+against its Rust source. Byte buffers have explicit lengths, including the
+two UTF-8 inputs, so an embedded NUL never discards a passphrase suffix.
+Validate tag and index before narrowing them. A size query for a key or
+signature returns its public length without deriving a key. Capacity failures
+leave the caller's buffer untouched. Verification clears the success flag
+before parsing. A status code alone cannot be treated as verification.
+
+Secrets stay borrowed for the duration of the C call. Caller buffers must be
+disjoint from outputs. Native wrappers bound and wipe their temporary copies
+on success and failure. Managed strings, compiler copies and runtime storage
+remain outside that guarantee. The bindings require the native library built
+from the same source or a compatible ABI. New Dart entry points resolve on
+first L1 use to keep ABI 3.0 usable for the existing methods.
