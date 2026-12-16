@@ -1,0 +1,14 @@
+# SNIP-12 documents refused where starknet.js hashes differently
+
+`compute_typed_data_message_hash` refuses SNIP-12 documents that the pinned
+`starknet-rust-core` parser would read differently from starknet.js (#275):
+type and field names whose parsing, escaping or sort order differ between the
+two, padded enum variant types, and revision 1-only types or enum definitions
+in a revision 0 document. Refusal keeps the exact-or-fail-closed rule from
+#108 without forking the upstream type-hash logic.
+
+Declared types named after a built-in or preset, the issue's headline case,
+are already refused by the declared-domain decode (#276). The remaining checks
+are `names_parse_alike` in `crates/kms/src/typed_data_guard.rs`, beside the
+other structural checks. They run once the domain's `revision` value has
+selected the revision, so revision 0 here means the same thing as in hashing.

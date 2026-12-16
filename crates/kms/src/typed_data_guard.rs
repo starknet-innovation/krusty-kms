@@ -2,8 +2,8 @@
 
 use super::super::{CanonicalTypedDataEnvelope, RejectDuplicateKeys};
 use serde::de::DeserializeSeed;
-use serde_json::Value;
-use starknet_rust_core::types::typed_data::{TypeDefinition, Types};
+use serde_json::{Map, Value};
+use starknet_rust_core::types::typed_data::{Revision, TypeDefinition, Types};
 use std::collections::HashSet;
 
 fn reject_duplicate_json_keys(json: &str) -> serde_json::Result<()> {
@@ -69,4 +69,75 @@ pub(super) fn member_names_are_unique(types: &Types, type_names: &[String]) -> b
 fn all_distinct<'a>(mut names: impl Iterator<Item = &'a str>) -> bool {
     let mut seen = HashSet::new();
     names.all(|name| seen.insert(name))
+}
+
+const PRESET_TYPE_NAMES: [&str; 3] = ["u256", "TokenAmount", "NftId"];
+
+/// Whether the pinned parser reads every type name and reference as
+/// starknet.js does (#275). Built-in and preset names are refused when the
+/// domain is decoded; these are the remaining shapes the two read apart.
+pub(super) fn names_parse_alike(
+    revision: Revision,
+    types: &Map<String, Value>,
+    primary_type: &Value,
+) -> bool {
+    let fields = || types.values().filter_map(Value::as_array).flatten();
+    if !types.keys().all(|name| is_plain_custom_type_name(name))
+        || fields().any(|field| {
+            str_of(field, "name").is_some_and(|name| !is_portable_name(name))
+                || str_of(field, "type").is_some_and(has_padded_variant_type)
+        })
+    {
+        return false;
+    }
+    if revision == Revision::V1 {
+        return true;
+    }
+    // starknet.js revision 0 hashes an undeclared preset as a felt and an enum
+    // definition (variant types start with `(`) as a struct; the pinned
+    // encoder applies the revision 1 meaning to both.
+    let is_preset = |name: Option<&str>| {
+        name.is_some_and(|name| PRESET_TYPE_NAMES.contains(&name.trim_end_matches('*')))
+    };
+    !(is_preset(primary_type.as_str())
+        || fields().any(|field| {
+            let field_type = str_of(field, "type");
+            field_type == Some("enum")
+                || field_type.is_some_and(|t| t.trim_start().starts_with('('))
+                || is_preset(field_type)
+                || is_preset(str_of(field, "contains"))
+        }))
+}
+
+fn str_of<'a>(field: &'a Value, key: &str) -> Option<&'a str> {
+    field.get(key).and_then(Value::as_str)
+}
+
+/// starknet.js resolves a type string against the declared names verbatim, so
+/// it agrees with the pinned parser only on names that parser reads back as
+/// the same custom type: not an array (`*`) or enum tuple, and without
+/// surrounding whitespace, which the parser trims in enum variants.
+fn is_plain_custom_type_name(name: &str) -> bool {
+    !name.ends_with('*')
+        && !name.contains(['(', ')', ','])
+        && name.trim() == name
+        && is_portable_name(name)
+}
+
+/// Revision 1 escapes `"`, `\` and control characters in type signatures
+/// where starknet.js does not, and the two sort dependency names differently
+/// (UTF-8 bytes versus UTF-16 units) only for characters above U+FFFF.
+fn is_portable_name(name: &str) -> bool {
+    !name
+        .chars()
+        .any(|c| c == '"' || c == '\\' || !(' '..='\u{FFFF}').contains(&c))
+}
+
+/// The pinned parser trims each type in an enum variant tuple such as
+/// `(felt, felt)`; starknet.js keeps the spaces in the type signature.
+fn has_padded_variant_type(field_type: &str) -> bool {
+    field_type
+        .strip_prefix('(')
+        .and_then(|rest| rest.strip_suffix(')'))
+        .is_some_and(|inner| inner.split(',').any(|part| part.trim() != part))
 }
