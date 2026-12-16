@@ -2,7 +2,7 @@
 //! instantiates its six functions.
 //!
 //! Follows FIPS 205 Algorithms 1–20 with n = 16 and lg w = 4. [`Params`] holds
-//! the numbers of a parameter set (128s is the only one); a [`HashSuite`]
+//! the numbers of a parameter set (128s or 128f); a [`HashSuite`]
 //! holds what differs between instantiations (which hash, how the address is
 //! encoded, what frames each input). A [`SecretKey`] is tied to the suite and
 //! the set it was made with, so it cannot sign under another. The callers are
@@ -32,7 +32,7 @@ pub(crate) type Node = [u8; N];
 pub(crate) const SEED_LEN: usize = 3 * N;
 
 /// The longest `H_msg` output of the supported parameter sets.
-pub(crate) const MAX_DIGEST_LEN: usize = 30;
+pub(crate) const MAX_DIGEST_LEN: usize = 34;
 
 /// An `H_msg` output. A parameter set reads its first `m` bytes.
 pub(crate) type MsgDigest = [u8; MAX_DIGEST_LEN];
@@ -40,7 +40,7 @@ pub(crate) type MsgDigest = [u8; MAX_DIGEST_LEN];
 // The limits the engine's integer arithmetic relies on, for every supported
 // set: a set that breaks one does not compile.
 const _: () = {
-    let sets = [Params::S128];
+    let sets = [Params::S128, Params::F128];
     let mut i = 0;
     while i < sets.len() {
         let set = &sets[i];
@@ -82,6 +82,14 @@ impl Params {
         a: 12,
     };
 
+    /// SLH-DSA-128f: h = 66, d = 22, h' = 3, a = 6, k = 33, m = 34.
+    pub(crate) const F128: Self = Self {
+        d: 22,
+        hp: 3,
+        k: 33,
+        a: 6,
+    };
+
     /// Bytes of `H_msg` output that select the FORS indices.
     const fn md_len(&self) -> usize {
         (self.k * self.a as usize).div_ceil(8)
@@ -113,7 +121,7 @@ impl Params {
         wots::LEN + self.hp as usize
     }
 
-    /// `R || SIG_FORS || SIG_HT` in nodes: 491 for 128s.
+    /// `R || SIG_FORS || SIG_HT` in nodes: 491 for 128s, 1,068 for 128f.
     pub(crate) const fn signature_nodes(&self) -> usize {
         1 + self.fors_sig_nodes() + self.d as usize * self.xmss_sig_nodes()
     }
@@ -129,9 +137,11 @@ impl Params {
 ///   `prf_msg` takes no `PK.seed` of its own. The engine passes `PK.seed` as
 ///   its `opt_rand`, which makes signing deterministic, and a suite must hash
 ///   `opt_rand` as given.
-/// - `h_msg` fills every byte of what it returns. A suite that left some at
-///   a constant would sign and verify consistently, which no round-trip test
-///   sees: a suite's tests pin its digest to an independent computation.
+/// - `h_msg` fills the first `m` bytes of what it returns, for every `m` up
+///   to [`MAX_DIGEST_LEN`]. A suite that left some at a constant would sign
+///   and verify consistently, which no round-trip test sees: a suite's tests
+///   pin its digest to an independent computation, at each `m` it is used
+///   with.
 /// - `prf` and `prf_msg` take secrets, and `prf` returns one. They run on
 ///   hash state that wipes on drop. `prf` builds its output in the wiping
 ///   buffer it returns, not in a plain value it then wraps.
@@ -149,8 +159,8 @@ pub(crate) trait HashSuite: Sized {
     /// `PRF_msg`, the randomizer `R`.
     fn prf_msg(&self, sk_prf: &Node, opt_rand: &Node, message: &[u8]) -> Result<Node>;
     /// `H_msg`, the digest that selects the FORS indices and the hypertree
-    /// leaf.
-    fn h_msg(&self, r: &Node, pk_root: &Node, message: &[u8]) -> MsgDigest;
+    /// leaf: the parameter set's `m` bytes, at the start of the buffer.
+    fn h_msg(&self, r: &Node, pk_root: &Node, message: &[u8], m: usize) -> MsgDigest;
 }
 
 /// A key pair under the hash suite `S` and one parameter set. The secret
@@ -244,8 +254,9 @@ fn select<S: HashSuite>(
     pk_root: &Node,
     message: &[u8],
 ) -> (Vec<u32>, (u64, u32)) {
-    let digest = suite.h_msg(r, pk_root, message);
-    split_digest(params, &digest[..params.digest_len()])
+    let m = params.digest_len();
+    let digest = suite.h_msg(r, pk_root, message, m);
+    split_digest(params, &digest[..m])
 }
 
 /// `slh_verify_internal` (Algorithm 20).

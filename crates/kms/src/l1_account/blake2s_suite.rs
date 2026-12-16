@@ -9,13 +9,20 @@
 //! F, H, T_l     = Trunc_n(H(tag, PK.seed || ADRS || M))       ADRS is 20 bytes
 //! PRF           = Trunc_n(H("SLH-P/v0", PK.seed || ADRS || SK.seed))
 //! PRF_msg       = Trunc_n(H("SLH-R/v0", SK.prf || opt_rand || M))
-//! H_msg         = Trunc_m(H("SLH-D/v0", R || PK.seed || PK.root || M))
+//! D             = H("SLH-D/v0", R || PK.seed || PK.root || M)
+//! H_msg         = Trunc_m(D)                                  m <= 32 (128s)
+//!               = Trunc_m(B(0) || B(1) || ...)                m > 32  (128f)
+//! B(i)          = H("SLH-M/v0", R || PK.seed || D || u32be(i))
 //! ```
 //!
 //! The 12 bytes of framing keep every input on a 32-bit word, and `F` and
 //! `PRF` hash exactly one 64-byte block.
 //!
-//! `H_msg` is one digest cut to the m = 30 bytes the 128s parameters read.
+//! `H_msg` for the 128s parameters (m = 30) is one digest, cut. The 128f
+//! parameters read m = 34 bytes, more than a digest holds, so there the
+//! digest seeds MGF1 in the shape of FIPS 205's SHA-2 `H_msg` (§11.2.1), under
+//! a tag of its own. The two are different bytes, not one a prefix of the
+//! other.
 //!
 //! This is not the BLAKE2s suite of `pq_account`: the framing, the address
 //! and `PRF_msg` all differ, and neither verifies the other's signatures.
@@ -42,6 +49,7 @@ const T_TAG: Tag = b"SLH-T/v0";
 const PRF_TAG: Tag = b"SLH-P/v0";
 const PRF_MSG_TAG: Tag = b"SLH-R/v0";
 const H_MSG_TAG: Tag = b"SLH-D/v0";
+const H_MSG_MGF1_TAG: Tag = b"SLH-M/v0";
 
 /// The length of a tag as the network's hash frames it.
 const TAG_LEN: [u8; 4] = 8u32.to_le_bytes();
@@ -104,10 +112,21 @@ impl HashSuite for L1Blake2s {
         ))
     }
 
-    fn h_msg(&self, r: &Node, pk_root: &Node, message: &[u8]) -> MsgDigest {
+    fn h_msg(&self, r: &Node, pk_root: &Node, message: &[u8], m: usize) -> MsgDigest {
         let hash = self.hash(H_MSG_TAG, &[r, &self.pk_seed, pk_root, message]);
         let mut digest = [0u8; MAX_DIGEST_LEN];
-        digest.copy_from_slice(&hash[..MAX_DIGEST_LEN]);
+        if m <= DIGEST_LEN {
+            digest[..m].copy_from_slice(&hash[..m]);
+            return digest;
+        }
+        for (counter, chunk) in (0u32..).zip(digest[..m].chunks_mut(DIGEST_LEN)) {
+            let counter = counter.to_be_bytes();
+            let block = self.hash(
+                H_MSG_MGF1_TAG,
+                &[r, &self.pk_seed, hash.as_slice(), &counter],
+            );
+            chunk.copy_from_slice(&block[..chunk.len()]);
+        }
         digest
     }
 }
@@ -171,7 +190,19 @@ mod tests {
         assert_eq!(suite.prf_msg(&a, &b, b"message").unwrap(), r[..N]);
 
         let d = one_shot(&[&frame(b"SLH-D/v0"), &a, &PK_SEED, &b, b"message"]);
-        let digest = suite.h_msg(&a, &b, b"message");
-        assert_eq!(digest, d[..MAX_DIGEST_LEN]);
+        let digest = suite.h_msg(&a, &b, b"message", 30);
+        assert_eq!(digest[..30], d[..30]);
+        assert_eq!(digest[30..], [0; 4]);
+
+        // Past one digest, MGF1 over `R || PK.seed || D`: all of block 0,
+        // then the start of block 1.
+        let block = |counter: u32| {
+            let counter = counter.to_be_bytes();
+            one_shot(&[&frame(b"SLH-M/v0"), &a, &PK_SEED, &d, &counter])
+        };
+        let digest = suite.h_msg(&a, &b, b"message", 34);
+        assert_eq!(digest[..32], block(0));
+        assert_eq!(digest[32..], block(1)[..2]);
+        assert_ne!(digest[..30], d[..30]);
     }
 }

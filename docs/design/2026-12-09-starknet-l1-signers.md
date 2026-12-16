@@ -15,6 +15,10 @@ commit before the last, part of it is not built yet:
 
 The WASM exports follow and are not built yet.
 
+Later: [2026-12-14](2026-12-14-starknet-l1-128f-signers.md) adds the 128f
+schemes. Where this note says two schemes, 128s alone or 7,889 bytes, read
+that note.
+
 ## Context
 
 Starknet L1 is a new network whose transactions carry a hash-based signature

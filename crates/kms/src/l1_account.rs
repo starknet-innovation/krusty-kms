@@ -1,13 +1,16 @@
 //! Transaction signers for Starknet L1, the network whose transactions carry
 //! a hash-based signature that the network itself checks.
 //!
-//! A scheme is named on the wire by a one-byte tag. Both are SLH-DSA's
-//! construction (FIPS 205) with the 128s parameters, pure mode, deterministic:
+//! A scheme is named on the wire by a one-byte tag. All are SLH-DSA's
+//! construction (FIPS 205), pure mode, deterministic, with the 128s
+//! parameters (small signatures, slow signing) or the 128f ones (larger
+//! signatures, fast signing):
 //!
 //! | Tag | Scheme | Signature |
 //! |---|---|---|
 //! | 1 | SLH-DSA-SHA2-128s (FIPS 205) | 7,856 bytes |
 //! | 2 | SLH-BLAKE2s-128s (the network's BLAKE2s instantiation) | 7,856 bytes |
+//! | 3 | SLH-BLAKE2s-128f (the same instantiation) | 17,088 bytes |
 //!
 //! These are not the post-quantum account signers of `pq_account`. The scheme
 //! numbers differ, the BLAKE2s constructions differ, and no key is shared.
@@ -22,7 +25,7 @@
 //! ```
 //!
 //! The scheme name is in the path, so no secret is ever used under two hash
-//! functions. No network is in the path: one mnemonic
+//! functions or two parameter sets. No network is in the path: one mnemonic
 //! gives the same keys on every Starknet L1 network. This mapping is a
 //! compatibility contract: it must not change for valid inputs.
 //!
@@ -35,6 +38,8 @@
 //! The address is **provisional**, unlike the key derivation. It follows the
 //! reference implementation's `SNPQ/ADDRESS/v0` at commit `3de81e7` of
 //! `starkware-libs/starknet-l1`, for an account controlled by one key. The
+//! reference with the 128f schemes (commit `1a63e2c`) gives the same
+//! addresses for the 128s ones. The
 //! network is not released; if its address changes, so does this function.
 //!
 //! # Signing
@@ -86,8 +91,7 @@ pub const L1_PUBLIC_KEY_BYTES: usize = 2 * N;
 pub const L1_ADDRESS_BYTES: usize = 32;
 /// Bytes of a transaction hash.
 pub const L1_TX_HASH_BYTES: usize = 32;
-/// Bytes of the longest authorization of any scheme. Every scheme's is this
-/// long today.
+/// Bytes of the longest authorization of any scheme: a 128f one.
 pub const L1_MAX_AUTHORIZATION_BYTES: usize = {
     let mut longest = 0;
     let mut i = 0;

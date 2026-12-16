@@ -1,6 +1,7 @@
 //! Starknet L1 signer checks. `tests/fixtures/l1_account_vectors.json` is the
 //! output of `tools/l1-account-vectors.rs`, run in the network's `ledger_core`
-//! crate. An authorization is compared through its SHA-256.
+//! crate: two cases, each under every scheme of the reference. An
+//! authorization is compared through its SHA-256.
 
 use super::*;
 use serde::Deserialize;
@@ -9,7 +10,7 @@ use sha2::{Digest as _, Sha256};
 const VECTORS: &str = include_str!("../../tests/fixtures/l1_account_vectors.json");
 const MNEMONIC: &str =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
-const SCHEMES: [L1Scheme; 2] = L1Scheme::ALL;
+const SCHEMES: [L1Scheme; 3] = L1Scheme::ALL;
 /// The scheme of the checks that do not depend on one: its hash is the faster.
 const SCHEME: L1Scheme = L1Scheme::SlhDsaSha2_128s;
 
@@ -30,22 +31,40 @@ fn bytes<const L: usize>(hex_text: &str) -> [u8; L] {
         .expect("fixture length")
 }
 
+/// The reference's tag 4, SLH-DSA-SHA2-128f, which is not built here yet.
+const TAG_NOT_BUILT: u8 = 4;
+
+/// The fixture's cases for the schemes built here. The reference has one
+/// scheme more, and its rows wait in the fixture for it.
 fn vectors() -> Vec<(L1Scheme, Vector)> {
     let vectors: Vec<Vector> = serde_json::from_str(VECTORS).unwrap();
-    assert_eq!(vectors.len(), 4);
-    vectors
+    assert_eq!(vectors.len(), 8);
+    let vectors: Vec<_> = vectors
         .into_iter()
+        .filter(|vector| vector.tag != TAG_NOT_BUILT)
         .map(|vector| (L1Scheme::from_tag(vector.tag).unwrap(), vector))
-        .collect()
+        .collect();
+    // Two cases under each scheme, so none is left unchecked.
+    for scheme in SCHEMES {
+        let cases = vectors.iter().filter(|(of, _)| *of == scheme).count();
+        assert_eq!(cases, 2, "{scheme:?}");
+    }
+    vectors
 }
 
 #[test]
 fn tags_round_trip_and_unknown_tags_fail() {
-    for (tag, scheme) in (1..).zip(SCHEMES) {
+    let tags = [
+        (1, L1Scheme::SlhDsaSha2_128s),
+        (2, L1Scheme::SlhBlake2s128s),
+        (3, L1Scheme::SlhBlake2s128f),
+    ];
+    assert_eq!(tags.map(|(_, scheme)| scheme), SCHEMES);
+    for (tag, scheme) in tags {
         assert_eq!(L1Scheme::from_tag(tag).unwrap(), scheme);
         assert_eq!(scheme.tag(), tag);
     }
-    for tag in [0, 3, 0xff] {
+    for tag in [0, 4, 0xff] {
         assert!(matches!(
             L1Scheme::from_tag(tag),
             Err(KmsError::InvalidDerivationPath(_))
@@ -61,16 +80,19 @@ fn tags_round_trip_and_unknown_tags_fail() {
 #[test]
 fn scheme_names_are_pinned() {
     let names = SCHEMES.map(L1Scheme::name);
-    assert_eq!(names, ["SLH-DSA-SHA2-128s", "SLH-BLAKE2s-128s"]);
+    assert_eq!(
+        names,
+        ["SLH-DSA-SHA2-128s", "SLH-BLAKE2s-128s", "SLH-BLAKE2s-128f"]
+    );
 }
 
 #[test]
 fn authorization_lengths_are_pinned() {
-    for scheme in SCHEMES {
-        assert_eq!(scheme.signature_bytes(), 7_856);
-        assert_eq!(scheme.authorization_bytes(), 7_889);
+    for (scheme, signature_bytes) in SCHEMES.into_iter().zip([7_856, 7_856, 17_088]) {
+        assert_eq!(scheme.signature_bytes(), signature_bytes);
+        assert_eq!(scheme.authorization_bytes(), 33 + signature_bytes);
     }
-    assert_eq!(L1_MAX_AUTHORIZATION_BYTES, 7_889);
+    assert_eq!(L1_MAX_AUTHORIZATION_BYTES, 17_121);
 }
 
 #[test]
@@ -128,7 +150,7 @@ fn authorizations_verify_and_anything_else_is_refused() {
         assert!(refused(&[], &tx_hash));
         assert!(refused(&[scheme.tag()], &tx_hash));
 
-        // Another tag names the other scheme, whose check fails, or no scheme:
+        // Another tag names another scheme, whose check fails, or no scheme:
         // never `Ok(true)`.
         for tag in (0..=u8::MAX).filter(|&tag| tag != scheme.tag()) {
             let mut retagged = authorization.clone();
@@ -143,7 +165,7 @@ fn authorizations_verify_and_anything_else_is_refused() {
 #[test]
 fn an_unknown_tag_is_an_error_not_a_refusal() {
     let tx_hash = [0; L1_TX_HASH_BYTES];
-    for length in [1, 40, 7_889] {
+    for length in [1, 40, 7_889, 17_121] {
         assert!(matches!(
             l1_verify_tx(&vec![9; length], &tx_hash),
             Err(KmsError::InvalidDerivationPath(_))
@@ -205,66 +227,67 @@ fn keys_differ_by_scheme_and_index() {
     // PK.seed comes from the keygen seed, so it differs too, not only PK.root.
     assert_ne!(first[..N], key(SCHEME, 1)[..N]);
     assert_ne!(first[..N], key(L1Scheme::SlhBlake2s128s, 0)[..N]);
+    // No two schemes share either half of a key: the two parameter sets of
+    // one hash are as apart as two hashes are.
+    for (i, one) in SCHEMES.into_iter().enumerate() {
+        for other in &SCHEMES[i + 1..] {
+            let (one_key, other_key) = (key(one, 0), key(*other, 0));
+            assert_ne!(one_key[..N], other_key[..N], "{one:?} {other:?}");
+            assert_ne!(one_key[N..], other_key[N..], "{one:?} {other:?}");
+        }
+    }
 }
 
 #[test]
 fn an_address_commits_to_its_scheme() {
     let public_key = [3u8; L1_PUBLIC_KEY_BYTES];
-    assert_ne!(
-        l1_address(L1Scheme::SlhDsaSha2_128s, &public_key),
-        l1_address(L1Scheme::SlhBlake2s128s, &public_key)
-    );
+    let addresses = SCHEMES.map(|scheme| l1_address(scheme, &public_key));
+    for (i, address) in addresses.iter().enumerate() {
+        assert!(!addresses[i + 1..].contains(address), "{:?}", SCHEMES[i]);
+    }
 }
 
 /// The derivation mapping is a compatibility contract: these keys must not
 /// move. Recorded from this implementation for the BIP-39 test mnemonic, and
 /// reproduced in full outside it: Python's `hashlib` and `hmac` for the
-/// derivation, then OpenSSL 4.1.1 for the SHA-2 key generation and an
-/// independent Python implementation for the BLAKE2s one.
+/// derivation, then OpenSSL 4.1.1 for the SHA-2 key generation and
+/// independent Python implementations for the BLAKE2s ones.
 #[test]
 fn derivation_from_the_test_mnemonic_is_pinned() {
-    let (sha2, blake2s) = (L1Scheme::SlhDsaSha2_128s, L1Scheme::SlhBlake2s128s);
+    // Per scheme: account 0, account 1, and account 0 under a passphrase.
+    let accounts = [(None, 0), (None, 1), (Some("TREZOR"), 0)];
     let expected = [
         (
-            sha2,
-            None,
-            0,
-            "137f7e299bdc487b973a52dffab0bcfdc72a14198f5a951faa70e3c8ef340562",
+            L1Scheme::SlhDsaSha2_128s,
+            [
+                "137f7e299bdc487b973a52dffab0bcfdc72a14198f5a951faa70e3c8ef340562",
+                "d773286dc233a4f81ed4231c63bafa41b1e570c55daed58c9fa96243164a03bb",
+                "c8c9e4a980527979f4a0198a4d8f6f83a13334117fc0eabcf0a65a9894c3f973",
+            ],
         ),
         (
-            sha2,
-            None,
-            1,
-            "d773286dc233a4f81ed4231c63bafa41b1e570c55daed58c9fa96243164a03bb",
+            L1Scheme::SlhBlake2s128s,
+            [
+                "b05433ca6a6702ea357011391901d39b561febc7ee49f3bda648d5f4187409ea",
+                "5804c4a9e02d02e2223752c734a56ebed4578a8ed2991e7f0bc6b4afadcfd4fe",
+                "af5a59f4b7a729d26539187dd84d9127e9c1dac0d86a860b3c9f4481f8610f10",
+            ],
         ),
         (
-            sha2,
-            Some("TREZOR"),
-            0,
-            "c8c9e4a980527979f4a0198a4d8f6f83a13334117fc0eabcf0a65a9894c3f973",
-        ),
-        (
-            blake2s,
-            None,
-            0,
-            "b05433ca6a6702ea357011391901d39b561febc7ee49f3bda648d5f4187409ea",
-        ),
-        (
-            blake2s,
-            None,
-            1,
-            "5804c4a9e02d02e2223752c734a56ebed4578a8ed2991e7f0bc6b4afadcfd4fe",
-        ),
-        (
-            blake2s,
-            Some("TREZOR"),
-            0,
-            "af5a59f4b7a729d26539187dd84d9127e9c1dac0d86a860b3c9f4481f8610f10",
+            L1Scheme::SlhBlake2s128f,
+            [
+                "1856500df39312eb4854627784f2c8a514a08248f6c2703dfe89eeb95f4147cf",
+                "3d6866a40c80bc0f1a8f7177cadcdc6bb01e10403ede4bfd7c6f392342e37f9c",
+                "3c184b7b42c287b17c27758148dfdb9b2721456561ca35c944a5d19607ef563e",
+            ],
         ),
     ];
-    for (scheme, passphrase, index, public_key) in expected {
-        let derived = l1_public_key(MNEMONIC, passphrase, scheme, index).unwrap();
-        assert_eq!(hex::encode(derived), public_key, "{scheme:?} index {index}");
+    assert_eq!(expected.len(), SCHEMES.len());
+    for (scheme, public_keys) in expected {
+        for ((passphrase, index), public_key) in accounts.into_iter().zip(public_keys) {
+            let derived = l1_public_key(MNEMONIC, passphrase, scheme, index).unwrap();
+            assert_eq!(hex::encode(derived), public_key, "{scheme:?} index {index}");
+        }
     }
     assert!(l1_public_key("not a mnemonic", None, SCHEME, 0).is_err());
 }

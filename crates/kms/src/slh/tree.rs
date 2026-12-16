@@ -191,4 +191,16 @@ mod tests {
         assert_eq!(path[1], (5, 3));
         assert_eq!(path[2], (0, 5));
     }
+
+    #[test]
+    fn hypertree_path_reaches_the_top_layer_of_128f() {
+        // A 63-bit tree index of all ones: every layer above the first reads
+        // its leaf from three of those bits, and the top tree is tree 0.
+        let params = &Params::F128;
+        let path = hypertree_path(params, (1 << 63) - 1, 5);
+        assert_eq!(path.len(), 22);
+        assert_eq!(path[0], ((1 << 63) - 1, 5));
+        assert_eq!(path[1], ((1 << 60) - 1, 7));
+        assert_eq!(path[21], (0, 7));
+    }
 }

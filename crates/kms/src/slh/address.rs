@@ -65,7 +65,7 @@ impl Address {
     /// `layer | type << 16`, the tree's low then high 32 bits,
     /// `key pair | (chain or height) << 16`, and the hash address or tree
     /// index. The four fields that share a word must each fit 16 bits; every
-    /// value the 128s parameters produce does.
+    /// value the supported parameter sets produce does.
     pub(crate) fn l1_bytes(&self) -> [u8; 20] {
         debug_assert!(
             [self.layer, self.kind, self.key_pair, self.chain_or_height]
