@@ -13,11 +13,11 @@ commit before the last, part of it is not built yet:
 7. `l1_account`: signing and verifying.
 8. `l1_account`: the SLH-BLAKE2s-128s scheme.
 
-The WASM exports follow and are not built yet.
-
-Later: [2026-12-14](2026-12-14-starknet-l1-128f-signers.md) adds the 128f
-schemes. Where this note says two schemes, 128s alone or 7,889 bytes, read
-that note.
+The [128f note](2026-12-14-starknet-l1-128f-signers.md) adds two schemes.
+The [wallet design](2026-12-16-starknet-l1-wallets.md) covers the newer
+public format, declared addresses, native and WASM interfaces and memory
+bounds. In that format the action hash commits to the network ID. The
+open questions below describe the original revision.
 
 ## Context
 

@@ -40,6 +40,47 @@ enabled guardian and can name only keys and threshold. A guarded transfer
 needs both signatures. Alerts require an approved watchtower and a configured
 step. Level zero is encodable but raises no valid alert.
 
+## Wallet APIs
+
+Rust owns the protocol. The bindings use the same eight operations. See
+[WASM](../crates/wasm/README.md), [Swift](../packages/kms-swift/README.md),
+[Kotlin and Java](../packages/kms-jvm/README.md), [Dart](../packages/kms-dart/README.md)
+and the [C header](../packages/kms-c/include/kms.h). The table uses the
+binding names. Swift and Dart expose them on `Kms`. Java uses `L1`.
+
+| Operation | WASM, Swift, Kotlin, Java and Dart | C ABI 3.1 |
+| --- | --- | --- |
+| Derive the public key | `l1PublicKey` | `kms_l1_public_key` |
+| Hash a public key | `l1Address` | `kms_l1_address` |
+| Address a declaration | `l1DeclaredAddress` | `kms_l1_declared_address` |
+| Encode wallet JSON | `l1EncodeBody` | `kms_l1_encode_body` |
+| Validate the body and calculate the ID | `l1TransactionHash` | `kms_l1_transaction_hash` |
+| Sign the reviewed ID | `authorizeL1Transaction` | `kms_authorize_l1_transaction` |
+| Verify the embedded key and signature | `verifyL1Authorization` | `kms_verify_l1_authorization` |
+| Check signatures and assemble | `l1EncodeTransaction` | `kms_l1_encode_transaction` |
+
+Tags 1 through 4 name SHA2-128s, BLAKE2s-128s, BLAKE2s-128f and SHA2-128f,
+respectively. Never infer a tag from the length. The two roles must sign
+under the same scheme. See the [measurements](l1-benchmarks.md) for sizes
+and latency. Run key derivation and signing on a worker thread.
+
+- Pass raw bytes to native bindings. WASM uses `0x` and lowercase hex.
+  Keys, addresses and transaction IDs are 32 bytes. The body occupies up to
+  1,467 bytes and the complete transaction up to 35,711 bytes.
+- The mnemonic and passphrase each accept at most 4,096 UTF-8 bytes.
+  A missing passphrase means the empty string. A NUL inside a passphrase
+  is significant. Wipe caller-owned buffers. Managed strings and compiler
+  copies can outlive the call.
+- Pass the body, then the owner authorization, then the guardian
+  authorization for assembly. Supply `null` (`nil` in Swift, `NULL, 0` in C)
+  for an absent role. A declared owner must be one of the declared keys.
+  Verify all other signer identities and account rules against trusted
+  state. The bindings do not fetch or authenticate state.
+- Only `true` verifies. In C require `KMS_OK` and `*out_valid == 1`.
+  Unknown tags, malformed wire inputs and unsupported operations can return
+  errors. Never fall back to a different scheme, format or hash on failure.
+  A C output-size query does not validate the mnemonic.
+
 ## Reproduce the live compatibility check
 
 The [CI workflow](../.github/workflows/l1-devnet.yml) compares the fixtures

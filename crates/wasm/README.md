@@ -112,18 +112,25 @@ import {
   authorizeL1Transaction, verifyL1Authorization, l1EncodeTransaction,
 } from "@starknetfoundation/krusty-kms-wasm";
 
-// After init(), for an owner-only action approved by the user.
+// After init(), for an approved owner-only action and a trusted wallet profile.
 const key = l1PublicKey(mnemonic, passphrase, tag, index);
-const sender = declaration ? l1DeclaredAddress(JSON.stringify(declaration))
-                           : l1Address(tag, key);
-const body = l1EncodeBody(JSON.stringify({ ...approvedAction, sender }));
+const keyHash = l1Address(tag, key);
+if (profile.network !== approvedAction.network || profile.sender !== approvedAction.sender ||
+    profile.tag !== tag || profile.threshold !== 1 || !profile.keyHashes.includes(keyHash) ||
+    approvedAction.signer_set !== "owner") throw new Error("Check account policy");
+if (approvedAction.declaration &&
+    l1DeclaredAddress(JSON.stringify(approvedAction.declaration)) !== profile.sender) {
+  throw new Error("Wrong declaration");
+}
+const body = l1EncodeBody(JSON.stringify(approvedAction));
 const hash = l1TransactionHash(body);
 const auth = authorizeL1Transaction(mnemonic, passphrase, tag, index, hash);
 if (!verifyL1Authorization(auth, hash)) throw new Error("Invalid signature");
 const transaction = l1EncodeTransaction(body, auth, null);
 ```
 
-The declaration must also be in the approved action on first use. Always
+Use plain JSON data for the reviewed action. Include a declaration only
+on first use of a declared account. Always
 compare the sender, network and signer keys against trusted state. An account
 retains its address across key rotations. Verification proves only that the
 key inside the authorization signed the hash. Treat any thrown error as a
