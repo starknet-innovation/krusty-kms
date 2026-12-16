@@ -124,6 +124,11 @@ All notable changes to the published Rust crates are documented here.
   - on revision 0, a reference to `u256`, `TokenAmount`, `NftId` or `enum`, or
     an enum definition, all of which exist only in revision 1.
 
+- Typed-data hashing hardening: `compute_typed_data_message_hash` and the WASM
+  `computeTypedDataMessageHash` refuse some string values that starknet.js
+  10.8.0 encodes differently, instead of hashing them. Digests of documents
+  that are still accepted are unchanged.
+
 ## [4.2.0] - 2026-12-09
 
 ### Added
