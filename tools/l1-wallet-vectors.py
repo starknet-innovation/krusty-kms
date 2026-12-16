@@ -1,11 +1,11 @@
 """Regenerate the public SLH account and wallet fixtures without importing Krusty."""
 
+import argparse
 import hashlib
 import hmac
 import json
 from pathlib import Path
 import subprocess
-import sys
 import tempfile
 import unicodedata
 
@@ -60,11 +60,11 @@ def openssl_authorization(tag, seed, digest):
         return bytes([tag]) + public + signature
 
 
-def vector(oracle, tag, seed, digest):
+def vector(oracle, tag, seed, digest, *, check_node=False):
     if tag != 4:
         data = subprocess.check_output([oracle], input=bytes([tag]) + seed + digest, timeout=30)
         authorization = data[32:]
-    if tag in (1, 4):
+    if tag == 4 or (tag == 1 and not check_node):
         standard = openssl_authorization(tag, seed, digest)
         if tag == 1 and standard != authorization:
             raise ValueError("OpenSSL and the public devnet disagree")
@@ -87,7 +87,10 @@ def wallet_requests(owner, guardian, actions):
     """Lossless wallet inputs for the public ledger_core example, in the same order."""
     base = dict(network=str(0x0807060504030201), sender=owner, nonce="0",
                 price=str((1 << 64) + 1), priority="2", signer_set="owner")
-    hashes = lambda start, stop: ["0x" + bytes([v] * 32).hex() for v in range(start, stop)]
+
+    def hashes(start, stop):
+        return ["0x" + bytes([v] * 32).hex() for v in range(start, stop)]
+
     transfers = [dict(recipient=addr, amount=str((1 << 100) + i))
                  for i, addr in enumerate(hashes(1, 17), start=1)]
     change = dict(key_hashes=hashes(1, 9), threshold=2, transfer_delay_seconds=180,
@@ -119,15 +122,17 @@ def wallet_requests(owner, guardian, actions):
     return rows
 
 
-def main(oracle, transactions):
+def cases(oracle, transactions, check_node):
+    tags = range(1, 4 if check_node else 5)
     raw = []
     for seed_start, hash_start in [(3, 7), (0xA5, 0x11)]:
         seed = bytes((seed_start + i * 7) % 256 for i in range(48))
         digest = bytes((hash_start + i * 13) % 256 for i in range(32))
-        for tag in range(1, 5):
-            raw.append(dict(seed=seed.hex(), **vector(oracle, tag, seed, digest)))
+        for tag in tags:
+            row = vector(oracle, tag, seed, digest, check_node=check_node)
+            raw.append(dict(seed=seed.hex(), **row))
     wallets = []
-    for tag in range(1, 5):
+    for tag in tags:
         # Exercise normalization and UTF-16 surrogate pairs in every managed client.
         index, password = (0x7FFFFFFF, "café🔐") if tag == 4 else (0, "")
         seed = derive(tag, index, password)
@@ -136,18 +141,35 @@ def main(oracle, transactions):
                 mnemonic=MNEMONIC,
                 passphrase=password,
                 account_index=index,
-                **vector(oracle, tag, seed, bytes([0x11]) * 32),
+                **vector(oracle, tag, seed, bytes([0x11]) * 32, check_node=check_node),
             )
         )
     seeds = b"".join(derive(3, index, "") for index in (0, 1))
     actions = json.loads(subprocess.check_output([transactions], input=seeds, timeout=30))
     guardian = vector(oracle, 3, seeds[48:], bytes(32))["address"]
     requests = wallet_requests("0x" + wallets[2]["address"], "0x" + guardian, actions)
-    for name, rows in [("l1_account", raw), ("l1_wallet", wallets),
-                       ("l1_transaction", actions), ("l1_request", requests)]:
-        path = FIXTURES / f"{name}_vectors.json"
-        path.write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return dict(account=raw, wallet=wallets, transaction=actions, request=requests)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("oracle", help="path to the ledger_core l1_vectors example")
+    parser.add_argument("transactions", help="path to the ledger_core l1_transactions example")
+    parser.add_argument("--check-node", action="store_true",
+                        help="compare only the public node cases, without writing or using OpenSSL")
+    args = parser.parse_args()
+    for name, rows in cases(args.oracle, args.transactions, args.check_node).items():
+        path = FIXTURES / f"l1_{name}_vectors.json"
+        if args.check_node:
+            expected = json.loads(path.read_text(encoding="utf-8"))
+            if name in ("account", "wallet"):
+                expected = [row for row in expected if row["tag"] != 4]
+            if expected != rows:
+                raise ValueError(f"{path.name} disagrees with public ledger_core")
+            print(f"{path.name} matched {len(rows)} public node cases")
+        else:
+            path.write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    main()

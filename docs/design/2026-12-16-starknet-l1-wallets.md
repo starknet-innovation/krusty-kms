@@ -143,3 +143,18 @@ use the crate's public API. Rehearse both package builds before a release and
 follow the [release playbook](../crates-release.md). Keep #325 open until the
 same version is available on crates.io and npm. Verify both registries before
 telling wallets to update their pins.
+
+## Devnet isolation
+
+The live test builds a pinned public checkout with locked dependencies.
+Only test executables depend on the node. They use the published genesis
+accounts, a temporary mining cookie, loopback RPC and public BIP-39 inputs.
+One genesis watchtower installs a test key using the public reference
+implementation. Krusty verifies the change and signs all subsequent alerts.
+Each run checks inclusion, balances, nonces, current and pending keys and
+specific refusal codes. Timeouts and process cleanup bound each scenario.
+
+The fixture check rebuilds independent outputs from the same revision.
+Report changes on the upstream default branch without executing that branch.
+A pin update requires comparing formats, reviewing any new address or replay
+semantics and rerunning the [compatibility test](../l1-wallets.md).

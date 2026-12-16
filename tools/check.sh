@@ -252,7 +252,8 @@ check_l1_devnet() {
     echo 'Set SPQ_DEVNET to the public node binary (see docs/l1-wallets.md).' >&2
     return 1
   fi
-  cargo run --locked --release -p krusty-kms --example l1_devnet |
+  : "${SPQ_WATCHTOWER:?Build the public watchtower example (see docs/l1-wallets.md)}"
+  cargo run --locked --release -p krusty-kms --example l1_devnet -- "$SPQ_WATCHTOWER" |
     python3 tools/l1-devnet.py "$devnet"
 }
 

@@ -19,16 +19,25 @@ def require(condition, message):
 
 @contextlib.contextmanager
 def process(*args):
-    with subprocess.Popen([*args, "--run-secs", "120"], stdout=subprocess.DEVNULL) as child:
-        try:
-            yield child
-        finally:
-            child.terminate()
+    # The miner logs every proof. Keep CI output focused on inclusion and
+    # retain a bounded tail for diagnosing startup and admission failures.
+    with tempfile.TemporaryFile() as log:
+        command = [*args, "--run-secs", "120"]
+        with subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=log) as child:
             try:
-                child.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                child.kill()
-                child.wait(timeout=5)
+                yield child
+            except Exception:
+                start = max(0, os.fstat(log.fileno()).st_size - 4096)
+                tail = os.pread(log.fileno(), 4096, start)
+                print(tail.decode(errors="replace"), file=sys.stderr)
+                raise
+            finally:
+                child.terminate()
+                try:
+                    child.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+                    child.wait(timeout=5)
 
 
 def ports():
@@ -121,7 +130,51 @@ def exercise(node, case, children):
     require(node.account(recipient)["balance"] == "246", "second transfer was not paid")
     node.rpc("spq_submitTransaction", transaction=case["alert"]["transaction"],
              rejection="WATCHTOWER_NOT_ON_WHITELIST")
-    require(node.account(sender)["nonce"] == 3, "wrong final nonce")
+    require(node.account(sender)["nonce"] == 3, "rejected alert consumed a nonce")
+    exercise_guardian(node, case, children)
+    exercise_alerts(node, case["watchtower"], children)
+
+
+def exercise_guardian(node, case, children):
+    sender, guardian = case["sender"], case["guardian"]
+    require(node.account(guardian)["balance"] == "250000", "implicit account was not funded")
+    node.submit(case["implicit"], children)
+    require(node.account(guardian)["nonce"] == 1, "wrong implicit account nonce")
+    node.submit(case["protect"], children)
+    active = node.account(sender)["config"]["in_force"]
+    require(active["guardian"] == guardian and active["recovery_delay_seconds"] == 180,
+            "guardian policy did not take effect")
+    node.rpc("spq_submitTransaction", transaction=case["alone"]["transaction"],
+             rejection="SIGNER_SET_NOT_ALLOWED")
+    node.submit(case["both"], children)
+    require(node.account(case["recipient"])["balance"] == "263",
+            "implicit payment missing or guarded payment released early")
+    node.submit(case["recover"], children)
+    account = node.account(sender)
+    config = account["config"]
+    pending = config["pending_change"]
+    require(account["nonce"] == 6 and config["transfers_blocked"] and not pending["due"],
+            "recovery was not held for its delay")
+    require(pending["signer_set"] == "guardian"
+            and pending["change"]["key_hashes"] == [case["original"]]
+            and config["in_force"]["key_hashes"] == [case["rotated"]],
+            "unexpected pending or active keys")
+
+
+def exercise_alerts(node, tower, children):
+    address = tower["address"]
+    node.submit(tower["setup"], children)
+    node.submit(tower["low"], children)
+    first = node.account(address)["alert"]
+    require(first["level"] == 1 and first["expires_at"] > first["raised_at"], "wrong first alert")
+    node.rpc("spq_submitTransaction", transaction=tower["repeat"]["transaction"],
+             rejection="ALERT_NOT_ABOVE_ACTIVE")
+    node.submit(tower["high"], children)
+    record = node.account(address)
+    last = record["alert"]
+    require(record["nonce"] == 3 and last["level"] == 3
+            and last["raised_at"] == first["raised_at"]
+            and last["expires_at"] > first["expires_at"], "alert did not escalate")
 
 
 def scenario(devnet, case, cookie):
@@ -130,7 +183,7 @@ def scenario(devnet, case, cookie):
     api, mining = ports()
     node = Node(api)
     with process(devnet, "run", "--producer", "1", "--network", "42",
-                 "--scheme", scheme, "--funded-accounts", "2", "--api-listen", f"127.0.0.1:{api}",
+                 "--scheme", scheme, "--funded-accounts", "5", "--api-listen", f"127.0.0.1:{api}",
                  "--mining-listen", f"127.0.0.1:{mining}", "--mining-cookie-file", cookie,
                  "--difficulty", "1000000", "--fixed-difficulty", "--block-interval-secs", "1") as producer:
         wait_for("devnet startup", lambda: node.ready(scheme, cookie), producer)
@@ -148,6 +201,7 @@ def main():
     for case in cases:
         with tempfile.TemporaryDirectory() as tmp:
             scenario(sys.argv[1], case, Path(tmp) / "cookie")
+    print("All three schemes passed inclusion, account, guardian and alert checks.")
 
 
 if __name__ == "__main__":

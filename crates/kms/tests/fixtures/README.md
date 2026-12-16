@@ -74,3 +74,7 @@ cp tools/l1-transaction-vectors.rs "$NODE/crates/ledger_core/examples/l1_transac
 python3 tools/l1-wallet-vectors.py "$NODE/target/release/examples/l1_vectors" \
     "$NODE/target/release/examples/l1_transactions"
 ```
+
+Pass `--check-node` to the Python command for a read-only comparison of
+every public node case (tags 1–3 and all transaction fixtures). This is the
+CI path and needs no OpenSSL. Full regeneration also covers tag 4.

@@ -9,7 +9,8 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "tools/check.sh"
-      - "tools/l1-devnet.py"
+      - "tools/l1-*.py"
+      - "tools/l1-*.rs"
       - ".github/workflows/l1-devnet.yml"
   push:
     branches: [main]
@@ -42,10 +43,30 @@ jobs:
         working-directory: node
         run: |
           test "$(git rev-parse HEAD)" = "$SPQ_NODE_COMMIT"
-          cargo +stable build --release --locked -p starknet-pq-devnet --bin spq-devnet
+          mkdir -p crates/{ledger_core,starknet-pq-devnet}/examples
+          cp ../krusty/tools/l1-watchtower.rs crates/starknet-pq-devnet/examples/l1_watchtower.rs
+          cp ../krusty/tools/l1-account-vectors.rs crates/ledger_core/examples/l1_vectors.rs
+          cp ../krusty/tools/l1-transaction-vectors.rs crates/ledger_core/examples/l1_transactions.rs
+          cargo +stable build --release --locked -p starknet-pq-devnet -p ledger_core \
+            --bin spq-devnet --example l1_watchtower --example l1_vectors --example l1_transactions
+      - name: Compare fixtures with the pinned ledger_core
+        run: |
+          python3 krusty/tools/l1-wallet-vectors.py --check-node \
+            node/target/release/examples/l1_vectors node/target/release/examples/l1_transactions
       - name: Check real signatures, inclusion, balances and key rotation
         working-directory: krusty
         env:
           SPQ_DEVNET: ${{ github.workspace }}/node/target/release/spq-devnet
-          RUST_LOG: warn
+          SPQ_WATCHTOWER: ${{ github.workspace }}/node/target/release/examples/l1_watchtower
         run: bash tools/check.sh l1-devnet
+      # Report upstream protocol changes without executing an unreviewed revision.
+      - name: Check the public protocol for drift since the pin
+        working-directory: node
+        run: |
+          git fetch --no-tags --depth=1 https://github.com/starkware-libs/starknet-l1.git refs/heads/main
+          changes="$(git diff --name-only "$SPQ_NODE_COMMIT" FETCH_HEAD -- \
+            crates/ledger_core/src crates/starknet-pq-p2p/src/tx_execution.rs crates/starknet-pq-api/src)"
+          if [[ -n "$changes" ]]; then
+            echo "::warning::L1 protocol sources changed since the tested revision. Review the pin and regenerate the public fixtures."
+            echo "Review https://github.com/starkware-libs/starknet-l1/compare/$SPQ_NODE_COMMIT...$(git rev-parse FETCH_HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          fi

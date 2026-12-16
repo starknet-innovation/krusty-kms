@@ -42,26 +42,41 @@ step. Level zero is encodable but raises no valid alert.
 
 ## Reproduce the live compatibility check
 
-The [CI workflow](../.github/workflows/l1-devnet.yml) uses a clean public
-checkout, locked dependencies, real signatures and a local producer and
-miner. To reproduce it from the Krusty root with Rust stable installed,
-choose a new temporary directory for the node.
+The [CI workflow](../.github/workflows/l1-devnet.yml) compares the fixtures
+with the public `ledger_core` implementation. It runs a real producer and
+miner on loopback with a temporary mining cookie. It reports upstream
+changes to the ledger, execution rules or API without building unreviewed
+code. To repeat the live test from the Krusty root with Rust stable installed,
+build the pinned node and the public watchtower setup example.
 
 ```sh
 node_dir="$(mktemp -d)"
 git clone https://github.com/starkware-libs/starknet-l1.git "$node_dir"
 export SPQ_NODE_COMMIT=669b40ae36b21ae47023bd763af514fe44862fbe
 git -C "$node_dir" checkout --detach "$SPQ_NODE_COMMIT"
-(cd "$node_dir" && cargo +stable build --locked --release -p starknet-pq-devnet --bin spq-devnet)
-SPQ_DEVNET="$node_dir/target/release/spq-devnet" bash tools/check.sh l1-devnet
+mkdir -p "$node_dir/crates/starknet-pq-devnet/examples"
+cp tools/l1-watchtower.rs "$node_dir/crates/starknet-pq-devnet/examples/l1_watchtower.rs"
+(cd "$node_dir" && cargo +stable build --locked --release -p starknet-pq-devnet \
+    --bin spq-devnet --example l1_watchtower)
+export SPQ_DEVNET="$node_dir/target/release/spq-devnet"
+export SPQ_WATCHTOWER="$node_dir/target/release/examples/l1_watchtower"
+bash tools/check.sh l1-devnet
 ```
 
-For each supported scheme, the miner funds a public test account on loopback.
-Krusty declares the account, pays a recipient, rotates its key and pays again.
-The test checks all three IDs, inclusion, active keys, nonce and recipient
-balance. It also requires rejection of a damaged signature, the old key and
-an alert from an unlisted address. No network wallet credentials are needed.
-Tag 4 has independent SHA2-128f vectors but this node accepts only tags 1–3.
+For each of tags 1–3 the test checks all ten IDs and waits for inclusion.
+
+- Mining funds a declared account. It pays a recipient and an implicit
+  account, rotates its key and pays again. The implicit account also spends.
+- The owner adds a guardian. They co-sign a delayed transfer. The guardian
+  requests recovery. Check that the transfer has yet to pay and the proposed
+  key is still pending. The test ends before the three-minute delay elapses.
+- The node's public genesis fixture signs one setup change to install a
+  Krusty key on the local watchtower. Krusty verifies that transaction and
+  signs the alerts. Check the level, escalation and expiry.
+
+The test also requires rejection of a damaged signature, a revoked key, an
+unlisted watchtower, a missing guardian and a repeated alert level. Tag 4
+has independent SHA2-128f vectors but this node accepts only tags 1–3.
 See [fixture provenance](../crates/kms/tests/fixtures/README.md) and the
 [design record](design/2026-12-16-starknet-l1-wallets.md) before updating the pin.
 
