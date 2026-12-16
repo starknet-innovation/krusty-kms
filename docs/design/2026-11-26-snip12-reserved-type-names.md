@@ -14,5 +14,7 @@ other structural checks. They run once the domain's `revision` value has
 selected the revision, so revision 0 here means the same thing as in hashing.
 
 The name checks are conservative: they refuse such a name wherever it is
-declared, even in a type the message never reaches or, for characters above
-U+FFFF, in a field name, where the two would happen to agree.
+declared, even in a type the message never reaches; for characters above
+U+FFFF, in a field name; and, in revision 0, for `"`, `\` and control
+characters, which neither side escapes there. In those cases the two would
+happen to agree.
