@@ -58,10 +58,12 @@ fn rejects_revision_0_preset_type_names() {
         )
     );
     for (name, field_type, message) in [
+        // Declaring a preset name is refused by the domain decode (#276).
         ("u256", "u256", amount.clone()),
-        ("u256", "u256*", serde_json::json!([amount])),
         ("TokenAmount", "TokenAmount", amount.clone()),
         ("NftId", "NftId", amount.clone()),
+        // Referring to an undeclared preset is refused here.
+        ("Pair", "u256*", serde_json::json!([amount])),
         ("Pair", "u256", amount.clone()),
         ("Pair", "u256", serde_json::json!("0x64")),
     ] {
@@ -121,6 +123,8 @@ fn rejects_type_names_the_parser_reads_differently() {
             "{document}"
         );
     }
+    // Refused conservatively: these names are unused here, so both would
+    // hash alike, but a reference to one would not.
     let mut vector = vector("revision_1_struct");
     for name in ["Pair(", "a,b", "Foo "] {
         vector.typed_data["types"][name] = serde_json::json!([{"name": "x", "type": "felt"}]);
@@ -153,6 +157,7 @@ fn rejects_names_and_enums_hashed_differently() {
             "{document}"
         );
     }
+    // Field names are never sorted, so the last is refused conservatively.
     for name in ["a\\b", "tab\there", "V\u{1F600}"] {
         let mut vector = vector("revision_1_struct");
         vector.typed_data["types"]["Example Message"][0]["name"] = serde_json::json!(name);
