@@ -1,0 +1,51 @@
+name: Starknet L1 devnet
+
+on:
+  pull_request:
+    paths:
+      - "crates/kms/**"
+      - "crates/common/**"
+      - "crates/crypto/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "tools/check.sh"
+      - "tools/l1-devnet.py"
+      - ".github/workflows/l1-devnet.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SPQ_NODE_COMMIT: 669b40ae36b21ae47023bd763af514fe44862fbe
+
+jobs:
+  inclusion:
+    name: Declare, transfer and rotate on the public L1 implementation
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: krusty
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: starkware-libs/starknet-l1
+          ref: ${{ env.SPQ_NODE_COMMIT }}
+          path: node
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: Build the pinned public producer and miner
+        working-directory: node
+        run: |
+          test "$(git rev-parse HEAD)" = "$SPQ_NODE_COMMIT"
+          cargo +stable build --release --locked -p starknet-pq-devnet --bin spq-devnet
+      - name: Check real signatures, inclusion, balances and key rotation
+        working-directory: krusty
+        env:
+          SPQ_DEVNET: ${{ github.workspace }}/node/target/release/spq-devnet
+          RUST_LOG: warn
+        run: bash tools/check.sh l1-devnet

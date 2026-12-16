@@ -166,6 +166,14 @@ impl L1ActionBody {
         match (&self.action, self.signer_set) {
             (L1Action::ChangeDefinition(change), set) => {
                 change.check()?;
+                if change.guardian == L1GuardianChange::Set(self.sender)
+                    || change
+                        .watchtowers
+                        .as_ref()
+                        .is_some_and(|w| w.contains(&self.sender))
+                {
+                    return Err(invalid("account names itself as guardian or watchtower"));
+                }
                 if set == L1SignerSet::Guardian && !change.names_owner_keys_alone() {
                     return Err(invalid("a recovery changes only keys and threshold"));
                 }

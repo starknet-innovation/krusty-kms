@@ -32,6 +32,8 @@ pub struct L1NetworkRules {
     pub max_config_change_tip: u128,
     /// Highest priority per gas for an alert.
     pub max_alert_tip: u128,
+    /// Number of entries in the network's alert delay table, 0 to 3.
+    pub alert_steps: u8,
     /// At most 64 distinct addresses in strictly increasing order.
     pub watchtowers: Vec<[u8; 32]>,
 }
@@ -55,6 +57,9 @@ impl L1NetworkRules {
             || self.max_recovery_seconds > MAX_DELAY_SECONDS
         {
             return Err(invalid("invalid network delay bounds"));
+        }
+        if self.alert_steps > super::L1_MAX_ALERT_LEVEL {
+            return Err(invalid("invalid network alert table size"));
         }
         if self.watchtowers.len() > MAX_ALLOWED_WATCHTOWERS
             || !self.watchtowers.is_sorted_by(|a, b| a < b)
@@ -120,7 +125,10 @@ impl L1NetworkRules {
                 }
                 self.check_definition(sender, &definition.with_change(change)?)?;
             }
-            L1Action::Alert(_) => {
+            L1Action::Alert(level) => {
+                if !(1..=self.alert_steps).contains(level) {
+                    return Err(invalid("alert level has no network delay"));
+                }
                 if body.priority > self.max_alert_tip
                     || self.watchtowers.binary_search(&sender).is_err()
                 {

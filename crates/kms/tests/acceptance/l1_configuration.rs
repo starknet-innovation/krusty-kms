@@ -16,6 +16,7 @@ fn rules() -> L1NetworkRules {
         max_recovery_seconds: 3600,
         max_config_change_tip: 2,
         max_alert_tip: 2,
+        alert_steps: 3,
         watchtowers: (10..=17).map(|v| [v; 32]).collect(),
     }
 }
@@ -225,6 +226,14 @@ fn account_and_network_checks_precede_signing() {
     let mut self_reference = change("set");
     self_reference.guardian = Set(sender);
     let bad = initial.with_change(&self_reference).unwrap();
+    let mut tx = body.clone();
+    tx.action = L1Action::ChangeDefinition(self_reference.clone());
+    assert!(tx.encode().is_err());
+    self_reference.guardian = Clear;
+    self_reference.recovery_delay = Some(Never);
+    self_reference.watchtowers = Some(vec![sender]);
+    tx.action = L1Action::ChangeDefinition(self_reference);
+    assert!(tx.encode().is_err());
     assert!(rules().check_definition(sender, &bad).is_err());
     assert!(rules().check_definition([10; 32], &guarded()).is_err());
 }
@@ -293,6 +302,14 @@ fn enforce_recovery_and_alert_policies() {
         ..rules()
     };
     allowed.check_body(&alert, sender, Some(&initial)).unwrap();
+    assert!(allowed
+        .check_body(&body("alert_0"), sender, Some(&initial))
+        .is_err());
+    let shorter = L1NetworkRules {
+        alert_steps: 2,
+        ..allowed.clone()
+    };
+    assert!(shorter.check_body(&alert, sender, Some(&initial)).is_err());
     alert.priority += 1;
     assert!(allowed.check_body(&alert, sender, Some(&initial)).is_err());
 }

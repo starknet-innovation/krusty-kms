@@ -23,6 +23,7 @@ Modes:
   test        Run native workspace and NATS-feature tests
   guardrails  Run fast local maintainability fitness checks
   audit       Check dependency advisories and the temporary audit exceptions
+  l1-devnet   Submit signed L1 transactions to a local SPQ_DEVNET binary
   memory      Inspect native + WASM mnemonic memory with a no-scrub control
   memory-native
               Inspect optimized native mnemonic memory
@@ -178,6 +179,16 @@ check_wasm() {
   run npm run verify:pqb-wasm --prefix cross-tests
 }
 
+check_l1_devnet() {
+  local devnet="${SPQ_DEVNET:-spq-devnet}"
+  if ! command -v "$devnet" >/dev/null; then
+    echo 'Set SPQ_DEVNET to the public node binary (see docs/l1-wallets.md).' >&2
+    return 1
+  fi
+  cargo run --locked --release -p krusty-kms --example l1_devnet |
+    python3 tools/l1-devnet.py "$devnet"
+}
+
 check_rust() {
   check_fmt
   check_lint
@@ -236,6 +247,9 @@ case "$mode" in
     ;;
   audit)
     check_audit
+    ;;
+  l1-devnet)
+    check_l1_devnet
     ;;
   memory)
     check_memory all
