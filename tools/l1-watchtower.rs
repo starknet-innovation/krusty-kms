@@ -17,6 +17,7 @@ fn main() {
         .find(|s| s.name() == name)
         .unwrap();
     let owner: [u8; 32] = serde_json::from_str(&args.next().unwrap()).unwrap();
+    let sequence: u64 = args.next().unwrap().parse().unwrap();
     assert!(args.next().is_none());
     let params = ChainParams {
         network: NetworkId(42),
@@ -33,7 +34,7 @@ fn main() {
         version: Default::default(),
         network: params.network,
         sender: key.address(),
-        nonce: Nonce(0),
+        nonce: Nonce(sequence),
         price: Amount(2),
         priority: Amount(1),
         signer_set: SignerSet::Owner,

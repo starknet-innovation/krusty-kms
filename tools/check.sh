@@ -283,8 +283,9 @@ check_l1_devnet() {
     return 1
   fi
   : "${SPQ_WATCHTOWER:?Build the public watchtower example (see docs/l1-wallets.md)}"
-  cargo run --locked --release -p krusty-kms --example l1_devnet -- "$SPQ_WATCHTOWER" |
-    python3 tools/l1-devnet.py "$devnet"
+  run cargo build --locked --release -p krusty-kms --example l1_devnet
+  local signer="${CARGO_TARGET_DIR:-$root/target}/release/examples/l1_devnet"
+  run python3 tools/l1-devnet.py "$devnet" "$signer" "$SPQ_WATCHTOWER"
 }
 
 check_rust() {

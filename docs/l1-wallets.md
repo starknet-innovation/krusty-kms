@@ -107,6 +107,8 @@ bash tools/check.sh l1-devnet
 ```
 
 For each of tags 1–3 the test checks all eleven IDs and waits for inclusion.
+It reads the sender's nonce before signing each wallet JSON request. The
+nonce must advance by one on inclusion and stay unchanged on rejection.
 
 - Mining funds a declared account. It pays a recipient and an implicit
   account, rotates its key and pays again. The implicit account also spends.
@@ -115,8 +117,9 @@ For each of tags 1–3 the test checks all eleven IDs and waits for inclusion.
   key. The owner then submits an empty change that supersedes the recovery.
   The test ends before the three-minute delay elapses.
 - The node's public genesis fixture signs one setup change to install a
-  Krusty key on the local watchtower. Krusty verifies that transaction and
-  signs the alerts. Check the level, escalation and expiry.
+  Krusty key on the local watchtower. Krusty checks the owner's address,
+  signature and requested change against the watchtower listed by the node.
+  Krusty signs the alerts. The test checks the level, escalation and expiry.
 
 The test also requires rejection of a damaged signature, a revoked key, an
 unlisted watchtower, a missing guardian and a repeated alert level. Tag 4

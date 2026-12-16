@@ -92,7 +92,10 @@ class Node:
         return True
 
     def account(self, address):
-        return self.rpc("spq_getAccount", address=address)
+        account = self.rpc("spq_getAccount", address=address)
+        sequence = account["nonce"]
+        require(type(sequence) is int and 0 <= sequence < 2**64, "invalid account nonce")
+        return account
 
     def submit(self, tx, children):
         digest = tx["hash"]
@@ -108,90 +111,138 @@ class Node:
         print(f"  included {digest}", flush=True)
 
 
-def exercise(node, case, children):
-    sender = case["sender"]
-    recipient = case["recipient"]
-    wait_for("mining reward", lambda: int(node.account(sender)["balance"]) >= 1_000_000, *children)
-    require(not node.account(recipient)["exists"], "unexpected recipient in genesis")
-    damaged = bytearray.fromhex(case["first"]["transaction"][2:])
-    damaged[-1] ^= 1
-    node.rpc("spq_submitTransaction", transaction="0x" + damaged.hex(), rejection="INVALID_SIGNATURE")
-    node.submit(case["first"], children)
-    account = node.account(sender)
-    require(account["nonce"] == 1 and account["config"]["in_force"]["key_hashes"] == [case["original"]],
-            "declaration did not take effect")
-    require(node.account(recipient)["balance"] == "123", "first transfer was not paid")
-    node.submit(case["rotate"], children)
-    account = node.account(sender)
-    require(account["nonce"] == 2 and account["config"]["in_force"]["key_hashes"] == [case["rotated"]],
-            "key rotation did not take effect")
-    node.rpc("spq_submitTransaction", transaction=case["stale"]["transaction"], rejection="RULE_NOT_MET")
-    node.submit(case["second"], children)
-    require(node.account(recipient)["balance"] == "246", "second transfer was not paid")
-    node.rpc("spq_submitTransaction", transaction=case["alert"]["transaction"],
-             rejection="WATCHTOWER_NOT_ON_WHITELIST")
-    require(node.account(sender)["nonce"] == 3, "rejected alert consumed a nonce")
-    exercise_guardian(node, case, children)
-    exercise_alerts(node, case["watchtower"], children)
+def run_tool(*args, data=b""):
+    return subprocess.run(args, check=True, input=data, stdout=subprocess.PIPE, timeout=30).stdout
 
 
-def exercise_guardian(node, case, children):
-    sender, guardian = case["sender"], case["guardian"]
-    require(node.account(guardian)["balance"] == "250000", "implicit account was not funded")
-    node.submit(case["implicit"], children)
-    require(node.account(guardian)["nonce"] == 1, "wrong implicit account nonce")
-    node.submit(case["protect"], children)
-    active = node.account(sender)["config"]["in_force"]
-    require(active["guardian"] == guardian and active["recovery_delay_seconds"] == 180,
-            "guardian policy did not take effect")
-    node.rpc("spq_submitTransaction", transaction=case["alone"]["transaction"],
-             rejection="SIGNER_SET_NOT_ALLOWED")
-    node.submit(case["both"], children)
-    require(node.account(case["recipient"])["balance"] == "263",
-            "implicit payment missing or guarded payment released early")
-    before = node.account(sender)["config"]["cancel_count"]
-    node.submit(case["recover"], children)
-    account = node.account(sender)
-    config = account["config"]
-    pending = config["pending_change"]
-    require(account["nonce"] == 6 and config["transfers_blocked"] and not pending["due"],
-            "recovery was not held for its delay")
-    require(pending["signer_set"] == "guardian"
-            and pending["change"]["key_hashes"] == [case["original"]]
-            and config["in_force"]["key_hashes"] == [case["rotated"]],
-            "unexpected pending or active keys")
-    require(config["cancel_count"] == before + 1,
-            "recovery did not immediately cancel waiting transfers")
+class Wallet:
+    """Drive the same JSON construction API as the mobile and browser bindings."""
 
-    # An owner can replace a pending guardian recovery with an empty change.
-    node.submit(case["cancel"], children)
-    account = node.account(sender)
-    config = account["config"]
-    pending = config["pending_change"]
-    require(account["nonce"] == 7 and config["cancel_count"] == before + 2
-            and pending["signer_set"] == "owner" and pending["change"] == {}
-            and config["in_force"]["key_hashes"] == [case["rotated"]],
-            "empty owner change did not supersede recovery")
+    def __init__(self, signer, tag, setup):
+        self.command = [signer, str(tag)]
+        self.setup = setup
+        self.case = json.loads(run_tool(*self.command, "wallet"))
+
+    def sign(self, sender, sequence, action, signer, declaration):
+        request = {
+            "network": "42", "sender": sender, "nonce": str(sequence),
+            "price": "2", "priority": "1", "action": action,
+            "signer_set": signer if signer in ("both", "guardian") else "owner",
+        }
+        if declaration is not None:
+            request["declaration"] = declaration
+        wire = b""
+        if signer == "genesis":
+            key = list(bytes.fromhex(self.case["original"][2:]))
+            wire = run_tool(self.setup, self.case["scheme"], json.dumps(key), str(sequence))
+        return json.loads(run_tool(*self.command, signer, json.dumps(request), data=wire))
 
 
-def exercise_alerts(node, tower, children):
-    address = tower["address"]
-    node.submit(tower["setup"], children)
-    node.submit(tower["low"], children)
-    first = node.account(address)["alert"]
-    require(first["level"] == 1 and first["expires_at"] > first["raised_at"], "wrong first alert")
-    node.rpc("spq_submitTransaction", transaction=tower["repeat"]["transaction"],
-             rejection="ALERT_NOT_ABOVE_ACTIVE")
-    node.submit(tower["high"], children)
-    record = node.account(address)
-    last = record["alert"]
-    require(record["nonce"] == 3 and last["level"] == 3
-            and last["raised_at"] == first["raised_at"]
-            and last["expires_at"] > first["expires_at"], "alert did not escalate")
+class Scenario:
+    def __init__(self, node, wallet, children):
+        self.node = node
+        self.wallet = wallet
+        self.children = children
+        self.included = {}
+
+    def send(self, sender, action, signer, *, declaration=None, rejection=None, damage=False):
+        sequence = self.node.account(sender)["nonce"]
+        require(sequence == self.included.get(sender, 0), "account nonce changed between actions")
+        tx = self.wallet.sign(sender, sequence, action, signer, declaration)
+        if damage:
+            damaged = bytearray.fromhex(tx["transaction"][2:])
+            damaged[-1] ^= 1
+            self.node.rpc("spq_submitTransaction", transaction="0x" + damaged.hex(),
+                          rejection="INVALID_SIGNATURE")
+            require(self.node.account(sender)["nonce"] == sequence, "bad signature consumed a nonce")
+        if rejection:
+            self.node.rpc("spq_submitTransaction", transaction=tx["transaction"], rejection=rejection)
+            require(self.node.account(sender)["nonce"] == sequence, f"{rejection} consumed a nonce")
+            return None
+        self.node.submit(tx, self.children)
+        account = self.node.account(sender)
+        require(account["nonce"] == sequence + 1, "inclusion did not advance nonce by one")
+        self.included[sender] = sequence + 1
+        return account
+
+    def exercise(self):
+        case = self.wallet.case
+        sender, recipient = case["sender"], case["recipient"]
+        wait_for("mining reward", lambda: int(self.node.account(sender)["balance"]) >= 1_000_000,
+                 *self.children)
+        require(not self.node.account(recipient)["exists"], "unexpected recipient in genesis")
+        payment = {"recipient": recipient, "amount": "123"}
+        fund = {"recipient": case["guardian"], "amount": "250000"}
+        account = self.send(sender, {"transfers": [payment, fund]}, "original",
+                            declaration=case["declaration"], damage=True)
+        require(account["config"]["in_force"]["key_hashes"] == [case["original"]],
+                "declaration did not take effect")
+        require(self.node.account(recipient)["balance"] == "123", "first transfer was not paid")
+        rotate = {"change_definition": {"key_hashes": [case["rotated"]]}}
+        account = self.send(sender, rotate, "original")
+        require(account["config"]["in_force"]["key_hashes"] == [case["rotated"]],
+                "key rotation did not take effect")
+        self.send(sender, {"transfers": [payment]}, "original", rejection="RULE_NOT_MET")
+        self.send(sender, {"transfers": [payment]}, "rotated")
+        require(self.node.account(recipient)["balance"] == "246", "second transfer was not paid")
+        self.send(sender, {"alert": 1}, "rotated", rejection="WATCHTOWER_NOT_ON_WHITELIST")
+        self.exercise_guardian(payment)
+        self.exercise_alerts()
+        require(sum(self.included.values()) == 11, "missing included transaction")
+
+    def exercise_guardian(self, payment):
+        case = self.wallet.case
+        sender, guardian = case["sender"], case["guardian"]
+        require(self.node.account(guardian)["balance"] == "250000", "implicit account was not funded")
+        self.send(guardian, {"transfers": [{"recipient": case["recipient"], "amount": "17"}]},
+                  "implicit")
+        protect = {"change_definition": {
+            "guardian": guardian, "transfer_delay_seconds": 180,
+            "owner_delay_seconds": 180, "recovery_delay_seconds": 180,
+        }}
+        active = self.send(sender, protect, "rotated")["config"]["in_force"]
+        require(active["guardian"] == guardian and active["recovery_delay_seconds"] == 180,
+                "guardian policy did not take effect")
+        self.send(sender, {"transfers": [payment]}, "rotated", rejection="SIGNER_SET_NOT_ALLOWED")
+        before = self.send(sender, {"transfers": [payment]}, "both")["config"]["cancel_count"]
+        require(self.node.account(case["recipient"])["balance"] == "263",
+                "implicit payment missing or guarded payment released early")
+        recover = {"change_definition": {"key_hashes": [case["original"]]}}
+        config = self.send(sender, recover, "guardian")["config"]
+        pending = config["pending_change"]
+        require(config["transfers_blocked"] and not pending["due"],
+                "recovery was not held for its delay")
+        require(pending["signer_set"] == "guardian"
+                and pending["change"]["key_hashes"] == [case["original"]]
+                and config["in_force"]["key_hashes"] == [case["rotated"]],
+                "unexpected pending or active keys")
+        require(config["cancel_count"] == before + 1,
+                "recovery did not immediately cancel waiting transfers")
+
+        # An owner can replace a pending guardian recovery with an empty change.
+        config = self.send(sender, {"change_definition": {}}, "rotated")["config"]
+        pending = config["pending_change"]
+        require(config["cancel_count"] == before + 2
+                and pending["signer_set"] == "owner" and pending["change"] == {}
+                and config["in_force"]["key_hashes"] == [case["rotated"]],
+                "empty owner change did not supersede recovery")
+
+    def exercise_alerts(self):
+        towers = self.node.rpc("spq_getNetwork")["delay_params"]["watchtowers"]
+        require(len(towers) == 1, "expected one public genesis watchtower")
+        address = towers[0]
+        rotate = {"change_definition": {"key_hashes": [self.wallet.case["original"]]}}
+        self.send(address, rotate, "genesis")
+        first = self.send(address, {"alert": 1}, "original")["alert"]
+        require(first["level"] == 1 and first["expires_at"] > first["raised_at"], "wrong first alert")
+        self.send(address, {"alert": 1}, "original", rejection="ALERT_NOT_ABOVE_ACTIVE")
+        last = self.send(address, {"alert": 3}, "original")["alert"]
+        require(last["level"] == 3 and last["raised_at"] == first["raised_at"]
+                and last["expires_at"] > first["expires_at"], "alert did not escalate")
 
 
-def scenario(devnet, case, cookie):
-    scheme = case["scheme"]
+def scenario(devnet, wallet, cookie):
+    scheme = wallet.case["scheme"]
     print(f"Testing {scheme}", flush=True)
     api, mining = ports()
     node = Node(api)
@@ -202,18 +253,18 @@ def scenario(devnet, case, cookie):
         wait_for("devnet startup", lambda: node.ready(scheme, cookie), producer)
         with process(devnet, "miner", "--mining-rpc", f"http://127.0.0.1:{mining}",
                      "--mining-cookie-file", cookie, "--threads", "1",
-                     "--reward-address", case["sender"]) as miner:
-            exercise(node, case, (producer, miner))
+                     "--reward-address", wallet.case["sender"]) as miner:
+            Scenario(node, wallet, (producer, miner)).exercise()
 
 
 def main():
-    cases = [json.loads(line) for line in sys.stdin]
-    require([c["scheme"] for c in cases] == [
-        "SLH-DSA-SHA2-128s", "SLH-BLAKE2s-128s", "SLH-BLAKE2s-128f"
-    ], "missing public devnet scenario")
-    for case in cases:
+    devnet, signer, setup = sys.argv[1:]
+    schemes = ["SLH-DSA-SHA2-128s", "SLH-BLAKE2s-128s", "SLH-BLAKE2s-128f"]
+    for tag, scheme in enumerate(schemes, start=1):
+        wallet = Wallet(signer, tag, setup)
+        require(wallet.case["scheme"] == scheme, "unexpected public devnet scheme")
         with tempfile.TemporaryDirectory() as tmp:
-            scenario(sys.argv[1], case, Path(tmp) / "cookie")
+            scenario(devnet, wallet, Path(tmp) / "cookie")
     print("All three schemes passed inclusion, account, guardian and alert checks.")
 
 
