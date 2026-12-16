@@ -149,6 +149,7 @@ def exercise_guardian(node, case, children):
     node.submit(case["both"], children)
     require(node.account(case["recipient"])["balance"] == "263",
             "implicit payment missing or guarded payment released early")
+    before = node.account(sender)["config"]["cancel_count"]
     node.submit(case["recover"], children)
     account = node.account(sender)
     config = account["config"]
@@ -159,6 +160,18 @@ def exercise_guardian(node, case, children):
             and pending["change"]["key_hashes"] == [case["original"]]
             and config["in_force"]["key_hashes"] == [case["rotated"]],
             "unexpected pending or active keys")
+    require(config["cancel_count"] == before + 1,
+            "recovery did not immediately cancel waiting transfers")
+
+    # An owner can replace a pending guardian recovery with an empty change.
+    node.submit(case["cancel"], children)
+    account = node.account(sender)
+    config = account["config"]
+    pending = config["pending_change"]
+    require(account["nonce"] == 7 and config["cancel_count"] == before + 2
+            and pending["signer_set"] == "owner" and pending["change"] == {}
+            and config["in_force"]["key_hashes"] == [case["rotated"]],
+            "empty owner change did not supersede recovery")
 
 
 def exercise_alerts(node, tower, children):

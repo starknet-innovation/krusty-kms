@@ -226,7 +226,9 @@ BLAKE2s scheme.
   case of the internal interface, and one verification case per outcome (the
   two with a signature one byte short or long are refused on length).
   OpenSSL 4.1.1 reproduces the key, and an authorization from the test
-  mnemonic (commands in `tools/l1-account-vectors.rs`).
+  mnemonic. For current commands see `openssl_authorization` in
+  [the generator](../../tools/l1-wallet-vectors.py) and the
+  [fixture guide](../../crates/kms/tests/fixtures/README.md#starknet-l1).
 - Derivation: fixed vectors from the BIP-39 test mnemonic, reproduced in full
   outside Krusty: Python for the derivation, then OpenSSL 4.1.1 for the SHA-2 key
   generation and an independent Python implementation for the BLAKE2s

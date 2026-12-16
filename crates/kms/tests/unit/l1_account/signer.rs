@@ -182,7 +182,8 @@ fn signing_is_deterministic() {
 }
 
 /// The entry point a wallet calls, pinned end to end. OpenSSL gives the same
-/// key and authorization from the derived keygen seed (see the tool's header).
+/// key and authorization from the derived keygen seed. See
+/// `openssl_authorization` in `tools/l1-wallet-vectors.py` and the fixture guide.
 #[test]
 fn an_authorization_from_the_test_mnemonic_is_pinned() {
     let tx_hash = [0x11; L1_TX_HASH_BYTES];

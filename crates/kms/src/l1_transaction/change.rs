@@ -39,9 +39,10 @@ pub enum L1GuardianChange {
 }
 
 /// A change to some fields of an account's definition. A field that is `None`
-/// does not change, and a list that changes is given whole. The default
-/// changes nothing, which the network takes as a request to cancel the
-/// account's waiting transfers.
+/// does not change, and a list that changes is given whole. On inclusion
+/// every change immediately cancels all waiting transfers and replaces
+/// any change still pending, even if the new definition takes effect later.
+/// The default requests this cancellation without changing any fields.
 ///
 /// Encoding checks constraints on the fields supplied here. Call
 /// [`L1AccountDefinition::with_change`](super::L1AccountDefinition::with_change)

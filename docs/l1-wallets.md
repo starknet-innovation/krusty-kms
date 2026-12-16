@@ -22,8 +22,10 @@ one does not identify a unique development format.
    declaration uses `None` and nonce zero.
 4. Show the network, sender, nonce, maximum price and priority, recipients
    and amounts, roles and all configuration effects before signing. For a
-   change, show the result of `with_change`. An empty change requests
-   cancellation of waiting transfers. Never sign a hash supplied by a peer.
+   change, show the result of `with_change`. **Every included change immediately
+   cancels all waiting transfers and replaces any change still pending.**
+   This includes rotations, guardian recovery and empty changes, even when
+   the new definition takes effect later. Never sign a hash supplied by a peer.
 5. Sign the reviewed body's `tx_hash()`. It covers the network and signer set.
    Verify the assembled `L1Transaction` with `L1NetworkRules::verify_transaction`.
    Signature verification by itself authenticates only the embedded key.
@@ -104,13 +106,14 @@ export SPQ_WATCHTOWER="$node_dir/target/release/examples/l1_watchtower"
 bash tools/check.sh l1-devnet
 ```
 
-For each of tags 1–3 the test checks all ten IDs and waits for inclusion.
+For each of tags 1–3 the test checks all eleven IDs and waits for inclusion.
 
 - Mining funds a declared account. It pays a recipient and an implicit
   account, rotates its key and pays again. The implicit account also spends.
 - The owner adds a guardian. They co-sign a delayed transfer. The guardian
-  requests recovery. Check that the transfer has yet to pay and the proposed
-  key is still pending. The test ends before the three-minute delay elapses.
+  requests recovery. Check the immediate cancellation count and pending
+  key. The owner then submits an empty change that supersedes the recovery.
+  The test ends before the three-minute delay elapses.
 - The node's public genesis fixture signs one setup change to install a
   Krusty key on the local watchtower. Krusty verifies that transaction and
   signs the alerts. Check the level, escalation and expiry.

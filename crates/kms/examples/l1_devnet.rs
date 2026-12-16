@@ -141,6 +141,7 @@ fn scenario(scheme: L1Scheme, setup: &OsStr) -> Result<Value, Box<dyn std::error
         "alone": owner(pay(4), 1)?,
         "both": transaction(both, scheme, Some(1), Some(2))?,
         "recover": transaction(recovery, scheme, None, Some(2))?,
+        "cancel": owner(body(sender, 6, L1Action::ChangeDefinition(Default::default())), 1)?,
     }))
 }
 
