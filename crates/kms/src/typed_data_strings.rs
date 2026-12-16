@@ -4,9 +4,9 @@
 //!
 //! starknet.js reads a felt-like string with JavaScript's `BigInt` and falls
 //! back to a short string only if that throws. Its short-string encoder writes
-//! each character as unpadded hex and leaves line terminators unencoded. The pinned
-//! encoder reads only plain decimal and `0x` hex as numbers, and encodes text
-//! byte for byte. Where the two would differ, the value is refused.
+//! each character as unpadded hex and leaves line terminators unencoded. The
+//! pinned encoder reads only plain decimal and `0x` hex as numbers, and encodes
+//! text byte for byte. Where the two would differ, the value is refused.
 
 use starknet_rust_core::types::typed_data::{CommonTypeReference, Revision, Value};
 use std::borrow::Cow;
