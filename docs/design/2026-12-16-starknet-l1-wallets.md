@@ -117,3 +117,11 @@ on success and failure. Managed strings, compiler copies and runtime storage
 remain outside that guarantee. The bindings require the native library built
 from the same source or a compatible ABI. New Dart entry points resolve on
 first L1 use to keep ABI 3.0 usable for the existing methods.
+
+SwiftPM and Kotlin runtime tests link an optimized library from the same
+checkout. Each binding compares all keys, bodies, transaction hashes and
+signed transaction digests with the public fixtures. JNI bounds strings in
+UTF-16 units and again in UTF-8 bytes, rejects unpaired surrogates, and
+never pins JVM arrays during signing. Only length-delimited L1 calls accept
+embedded NULs. Run the Kotlin suite with `-Xcheck:jni` and require executed
+tests, zero skips and no JNI warnings.

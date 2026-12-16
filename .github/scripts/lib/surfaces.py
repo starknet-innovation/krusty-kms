@@ -2753,7 +2753,13 @@ def compare_ffi_jvm_natives(root: Path | None = None) -> list[str]:
     if not jni_path.is_file():
         return [f"missing {jni_path}"]
     java = extract_java_native_methods(java_path.read_text())
-    jni = extract_jni_native_methods(jni_path.read_text())
+    l1_path = jni_path.with_name("kms_jni_l1.h")
+    if not l1_path.is_file():
+        return [f"missing {l1_path}"]
+    bridge = jni_path.read_text()
+    if '#include "kms_jni_l1.h"' not in bridge.splitlines():
+        return ["kms_jni.c must include the L1 JNI bridge"]
+    jni = extract_jni_native_methods(bridge + "\n" + l1_path.read_text())
     errors: list[str] = []
     for name in sorted(set(java) - set(jni)):
         errors.append(

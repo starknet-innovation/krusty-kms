@@ -59,6 +59,17 @@ static void expect_rejects(const uint16_t *utf16, size_t len16, KmsUtf16Status e
 }
 
 int main(void) {
+    /* L1 carries explicit byte lengths. Other APIs retain C string semantics. */
+    {
+        const uint16_t s[] = {'a', 0, 'b'};
+        size_t len = 0;
+        char bytes[3] = {0};
+        check(kms_utf16_to_utf8_length(s, 3, &len, 1) == KMS_UTF16_OK && len == 3,
+              "length-delimited string preserves NUL");
+        kms_utf16_to_utf8_write(s, 3, bytes);
+        check(memcmp(bytes, "a\0b", 3) == 0, "suffix after NUL survives");
+        expect_rejects(s, 3, KMS_UTF16_ERR_EMBEDDED_NUL, "C strings still refuse NUL");
+    }
     /* ASCII. */
     {
         const uint16_t s[] = {'a', 'b', 'c'};

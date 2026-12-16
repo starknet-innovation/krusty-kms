@@ -24,6 +24,7 @@ Modes:
   guardrails  Run fast local maintainability fitness checks
   audit       Check dependency advisories and the temporary audit exceptions
   wrapper-lib Build the optimized C ABI for wrapper checks
+  jvm         Test Kotlin against the optimized C ABI with JNI diagnostics
   swift       Test Swift against the optimized C ABI on macOS
   l1-devnet   Submit signed L1 transactions to a local SPQ_DEVNET binary
   memory      Inspect native + WASM mnemonic memory with a no-scrub control
@@ -194,6 +195,42 @@ check_swift() {
     -Xlinker -rpath -Xlinker "$libdir"
 }
 
+check_jvm() (
+  : "${JAVA_HOME:?JAVA_HOME must point at a JDK}"
+  check_wrapper_lib
+  local libdir platform extension mode
+  libdir="$(cd "${CARGO_TARGET_DIR:-$root/target}/release" && pwd)"
+  case "$(uname -s)" in
+    Darwin) platform=darwin; extension=dylib; mode=-dynamiclib ;;
+    Linux) platform=linux; extension=so; mode=-shared ;;
+    *) echo "The JNI runtime test needs macOS or Linux" >&2; return 1 ;;
+  esac
+  KMS_JNI_DIR="$(mktemp -d)"
+  export KMS_JNI_DIR
+  trap 'rm -rf "$KMS_JNI_DIR"' EXIT
+  run cc "$mode" -fPIC -Wall -Wextra -Werror \
+    -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/$platform" \
+    packages/kms-jvm/src/main/c/kms_jni.c -L"$libdir" -Wl,-rpath,"$libdir" -lkms \
+    -o "$KMS_JNI_DIR/libkms_jni.$extension"
+  run gradle --no-daemon --project-dir packages/kms-jvm test --tests io.krustykms.L1Test \
+    --rerun-tasks 2>&1 | tee "$KMS_JNI_DIR/test.log"
+  local report=packages/kms-jvm/build/test-results/test/TEST-io.krustykms.L1Test.xml
+  if grep -q 'WARNING in native method' "$KMS_JNI_DIR/test.log" "$report"; then
+    echo "JNI diagnostics reported a warning" >&2
+    return 1
+  fi
+  python3 - "$report" <<'PYTHON'
+import sys
+from xml.etree import ElementTree
+
+suite = ElementTree.parse(sys.argv[1]).getroot()
+if int(suite.attrib["tests"]) < 1 or any(
+    int(suite.attrib[field]) for field in ("skipped", "failures", "errors")
+):
+    sys.exit("The Kotlin L1 tests must all run and pass")
+PYTHON
+)
+
 check_l1_devnet() {
   local devnet="${SPQ_DEVNET:-spq-devnet}"
   if ! command -v "$devnet" >/dev/null; then
@@ -265,6 +302,9 @@ case "$mode" in
     ;;
   wrapper-lib)
     check_wrapper_lib
+    ;;
+  jvm)
+    check_jvm
     ;;
   swift)
     check_swift

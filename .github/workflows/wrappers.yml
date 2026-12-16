@@ -7,6 +7,7 @@ on:
       - "crates/ffi/**"
       - "crates/kms/src/l1_*"
       - "crates/kms/src/l1_*/**"
+      - "crates/kms/src/slh.rs"
       - "crates/kms/src/slh/**"
       - "crates/kms/tests/fixtures/l1_*"
       - "tools/check.sh"
@@ -18,6 +19,7 @@ on:
       - "crates/ffi/**"
       - "crates/kms/src/l1_*"
       - "crates/kms/src/l1_*/**"
+      - "crates/kms/src/slh.rs"
       - "crates/kms/src/slh/**"
       - "crates/kms/tests/fixtures/l1_*"
       - "tools/check.sh"
@@ -46,6 +48,7 @@ jobs:
               - 'packages/kms-c/**'
               - 'crates/kms/src/l1_*'
               - 'crates/kms/src/l1_*/**'
+              - 'crates/kms/src/slh.rs'
               - 'crates/kms/src/slh/**'
               - 'crates/kms/tests/fixtures/l1_*'
               - 'tools/check.sh'
@@ -56,6 +59,7 @@ jobs:
               - 'packages/kms-c/**'
               - 'crates/kms/src/l1_*'
               - 'crates/kms/src/l1_*/**'
+              - 'crates/kms/src/slh.rs'
               - 'crates/kms/src/slh/**'
               - 'crates/kms/tests/fixtures/l1_*'
               - 'tools/check.sh'
@@ -67,6 +71,7 @@ jobs:
               - 'packages/kms-c/**'
               - 'crates/kms/src/l1_*'
               - 'crates/kms/src/l1_*/**'
+              - 'crates/kms/src/slh.rs'
               - 'crates/kms/src/slh/**'
               - 'crates/kms/tests/fixtures/l1_*'
               - 'tools/check.sh'
@@ -86,9 +91,6 @@ jobs:
     needs: changes
     if: needs.changes.outputs.jvm == 'true'
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: packages/kms-jvm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -97,10 +99,11 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
-          gradle-version: "8.10"
-      - run: gradle classes
+          gradle-version: "8.14.4"
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - run: bash tools/check.sh jvm
 
-  # The Gradle build only compiles Java; kms_jni.c is built out-of-band.
+  # The JNI bridge is built outside the Gradle Java and Kotlin compilation.
   # Syntax-check it on both platforms so the __APPLE__ (memset_s) and
   # __linux__ (explicit_bzero) branches both stay compilable.
   jni-c-syntax:

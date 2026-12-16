@@ -1277,3 +1277,5 @@ JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_encodeRagequitCalls(
     secure_free(json, json_cap);
     return result;
 }
+
+#include "kms_jni_l1.h"
