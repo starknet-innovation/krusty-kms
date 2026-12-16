@@ -39,7 +39,9 @@ pub(crate) type MsgDigest = [u8; MAX_DIGEST_LEN];
 
 // Fixed scratch bounds. A larger parameter set requires a memory review.
 const MAX_XMSS_HEIGHT: usize = 9;
+const MAX_LAYERS: usize = 22;
 const MAX_FORS_TREES: usize = 33;
+const MAX_FORS_HEIGHT: usize = 12;
 
 // The limits the engine's integer arithmetic relies on, for every supported
 // set: a set that breaks one does not compile.
@@ -48,8 +50,8 @@ const _: () = {
     let mut i = 0;
     while i < sets.len() {
         let set = &sets[i];
-        assert!(set.hp as usize <= MAX_XMSS_HEIGHT);
-        assert!(set.k <= MAX_FORS_TREES && set.a <= 12);
+        assert!(set.d as usize <= MAX_LAYERS && set.hp as usize <= MAX_XMSS_HEIGHT);
+        assert!(set.k <= MAX_FORS_TREES && set.a as usize <= MAX_FORS_HEIGHT);
         // `MsgDigest`, and `split_digest`'s tree and leaf.
         assert!(set.digest_len() <= MAX_DIGEST_LEN);
         assert!(set.tree_bits() < 64 && set.tree_len() <= 8);
@@ -152,9 +154,9 @@ impl Params {
 ///   hash state that wipes on drop. `prf` builds its output in the wiping
 ///   buffer it returns, not in a plain value it then wraps.
 pub(crate) trait HashSuite: Sized + Sync {
-    /// Only the L1 suites distribute independent 128s leaves across native workers.
+    /// Only the L1 suites distribute independent subtrees across native workers.
     #[cfg(all(feature = "parallel", not(target_family = "wasm")))]
-    const PARALLEL_LEAVES: bool = false;
+    const PARALLEL_TREES: bool = false;
 
     /// The suite for the key with public seed `pk_seed`.
     fn new(pk_seed: &Node) -> Result<Self>;
@@ -221,7 +223,7 @@ impl<S: HashSuite> SecretKey<S> {
 
     /// `slh_sign_internal` (Algorithm 19) with `opt_rand = PK.seed`, under
     /// the suite and the set the key was made with.
-    pub(crate) fn sign(&self, message: &[u8]) -> Result<Vec<Node>> {
+    pub(crate) fn sign(&self, message: &[u8]) -> Result<Zeroizing<Vec<Node>>> {
         let params = self.params;
         let suite = S::new(&self.pk_seed)?;
         let r = suite.prf_msg(&self.sk_prf, &self.pk_seed, message)?;
@@ -229,7 +231,8 @@ impl<S: HashSuite> SecretKey<S> {
         let indices = &mut indices[..params.k];
         let position = select(params, &suite, &r, &self.pk_root, message, indices);
         let adrs = fors::fors_address(position.0, position.1);
-        let mut sig = vec![[0; N]; params.signature_nodes()];
+        // Wipe incomplete signatures too, including during worker unwinding.
+        let mut sig = Zeroizing::new(vec![[0; N]; params.signature_nodes()]);
         sig[0] = r;
         let (fors, ht) = sig[1..].split_at_mut(params.fors_sig_nodes());
         fors::fors_sign(params, &suite, indices, &self.sk_seed, &adrs, fors);

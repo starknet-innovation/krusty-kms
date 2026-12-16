@@ -86,7 +86,7 @@ impl L1Blake2s {
 
 impl HashSuite for L1Blake2s {
     #[cfg(all(feature = "parallel", not(target_family = "wasm")))]
-    const PARALLEL_LEAVES: bool = true;
+    const PARALLEL_TREES: bool = true;
 
     fn new(pk_seed: &Node) -> Result<Self> {
         Ok(Self {

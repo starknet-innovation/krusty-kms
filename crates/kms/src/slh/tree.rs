@@ -1,8 +1,8 @@
 //! Merkle trees, XMSS and the hypertree (FIPS 205 §6 and §7).
 //!
-//! Each tree a signature needs is built once, leaves first, and its
-//! authentication path read off the levels; that computes every node exactly
-//! once, the same nodes the recursive `xmss_node` of the standard computes.
+//! Each XMSS tree in a signature is built once, leaves first. Read the
+//! authentication path off the levels. The recursive `xmss_node` of the
+//! standard computes the same nodes.
 
 use super::address::{Address, AddressType};
 use super::wots::{wots_pk_from_sig, wots_pk_gen, wots_sign, LEN};
@@ -59,7 +59,7 @@ pub(super) fn climb<S: HashSuite>(
 }
 
 /// The XMSS tree at this layer and tree address. 512 leaves need 8 KiB
-/// of scratch, independent of the number of layers. No tree survives the call.
+/// of scratch per active tree. No tree survives the call.
 fn xmss_root<S: HashSuite>(
     suite: &S,
     sk_seed: &Node,
@@ -85,9 +85,9 @@ fn fill_leaves<S: HashSuite>(suite: &S, sk_seed: &Node, adrs: &Address, leaves: 
         *output = wots_pk_gen(suite, sk_seed, &leaf_adrs);
     };
     #[cfg(all(feature = "parallel", not(target_family = "wasm")))]
-    if S::PARALLEL_LEAVES && leaves.len() == 1 << Params::S128.hp {
+    if S::PARALLEL_TREES && leaves.len() == 1 << Params::S128.hp {
         use rayon::prelude::*;
-        // At most 32 groups per layer. The eight-leaf 128f trees stay serial.
+        // At most 32 groups per layer, each owning a disjoint leaf range.
         leaves
             .par_iter_mut()
             .enumerate()
@@ -138,7 +138,16 @@ pub(super) fn hypertree_path(
     })
 }
 
-/// `ht_sign` (Algorithm 12). Each root becomes the next layer's message.
+#[derive(Clone, Copy, Default)]
+struct Layer {
+    address: Address,
+    leaf: u32,
+    root: Node,
+}
+
+/// `ht_sign` (Algorithm 12). The selected paths depend only on the
+/// hypertree position. Build those first. Each layer signs the root of
+/// its predecessor, except layer zero which signs the FORS public key.
 pub(super) fn ht_sign<S: HashSuite>(
     params: &Params,
     suite: &S,
@@ -147,21 +156,58 @@ pub(super) fn ht_sign<S: HashSuite>(
     position: (u64, u32),
     sig: &mut [Node],
 ) {
-    assert_eq!(sig.len(), params.d as usize * params.xmss_sig_nodes());
-    let mut signed = *message;
-    let positions = hypertree_path(params, position.0, position.1);
-    let layers = sig.chunks_exact_mut(params.xmss_sig_nodes());
-    for (layer, ((tree, leaf), output)) in positions.zip(layers).enumerate() {
-        let mut adrs = Address::default();
-        adrs.set_layer(layer as u32);
-        adrs.set_tree(tree);
-        let (wots_sig, path) = output.split_at_mut(LEN);
-        let mut wots_adrs = adrs;
-        wots_adrs.set_type_and_clear(AddressType::WotsHash);
-        wots_adrs.set_key_pair(leaf);
-        wots_sign(suite, &signed, sk_seed, &wots_adrs, wots_sig);
-        signed = xmss_root(suite, sk_seed, &adrs, leaf, path);
+    let width = params.xmss_sig_nodes();
+    let mut scratch = [Layer::default(); super::MAX_LAYERS];
+    let layers = &mut scratch[..params.d as usize];
+    assert_eq!(sig.len(), layers.len() * width);
+    let path = hypertree_path(params, position.0, position.1);
+    for (i, (layer, (tree, leaf))) in layers.iter_mut().zip(path).enumerate() {
+        layer.address.set_layer(i as u32);
+        layer.address.set_tree(tree);
+        layer.leaf = leaf;
     }
+    build_paths(suite, sk_seed, layers, sig, width);
+    let mut signed = message;
+    for (layer, output) in layers.iter().zip(sig.chunks_exact_mut(width)) {
+        let mut adrs = layer.address;
+        adrs.set_type_and_clear(AddressType::WotsHash);
+        adrs.set_key_pair(layer.leaf);
+        wots_sign(suite, signed, sk_seed, &adrs, &mut output[..LEN]);
+        signed = &layer.root;
+    }
+}
+
+/// Fill only the authentication path of each layer. The WOTS+ part is
+/// written after all roots are available. Each worker owns its whole tree.
+fn build_paths<S: HashSuite>(
+    suite: &S,
+    sk_seed: &Node,
+    layers: &mut [Layer],
+    sig: &mut [Node],
+    width: usize,
+) {
+    let build = |(layer, chunk): (&mut Layer, &mut [Node])| {
+        layer.root = xmss_root(
+            suite,
+            sk_seed,
+            &layer.address,
+            layer.leaf,
+            &mut chunk[LEN..],
+        );
+    };
+    #[cfg(all(feature = "parallel", not(target_family = "wasm")))]
+    if S::PARALLEL_TREES {
+        use rayon::prelude::*;
+        layers
+            .par_iter_mut()
+            .zip(sig.par_chunks_exact_mut(width))
+            .for_each(build);
+        return;
+    }
+    layers
+        .iter_mut()
+        .zip(sig.chunks_exact_mut(width))
+        .for_each(build);
 }
 
 /// `ht_verify` (Algorithm 13).

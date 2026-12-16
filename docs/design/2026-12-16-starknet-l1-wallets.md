@@ -59,22 +59,29 @@ and a recovery plan. No production funds should depend on a devnet format.
 ## Compute and memory decision
 
 Use the workspace's existing optional Rayon dependency under `parallel`.
-Only L1 128s XMSS leaves run in parallel, at most 32 groups for the 512 leaves
-in one layer. They read one borrowed seed and write distinct slots. Hashes,
-tree addresses, sibling selection, reduction order and signed messages are
-independent of scheduling. Workers join before the tree is reduced. No key
-material is intentionally retained between calls. The caller controls the
-Rayon pool. Worker stacks, like the caller's, can retain compiler copies.
-The serial build needs no Rayon and remains the WASM path.
+The L1 suites distribute independent FORS trees and XMSS layers to native
+workers. A layer of 512 leaves can also split into at most 32 groups.
+Workers borrow one seed and write disjoint slots. Their stacks, like the
+caller's, can retain compiler copies. A join separates each stage. A layer
+signs its predecessor's computed root in the original order. The caller
+controls the Rayon pool. WASM and the existing `pq_account` path stay serial.
 
-Save a sibling before reducing each Merkle level into its own first half.
-Each next parent overwrites only consumed children. One 8 KiB XMSS array and
-one reused FORS buffer (at most 64 KiB on the heap) suffice. WOTS digits,
+FORS opens the chosen leaf in each of at most 33 trees. Its sibling
+subtrees cover every other leaf exactly once. During a left-to-right scan
+the trailing one bits of the local index count completed pairs. Each pair
+consumes the corresponding saved left child. Heights and global indices for
+hash inputs follow FIPS 205 Algorithm 15. The scan uses at most 12 nodes
+(192 bytes) per active subtree. Compare with a materialized tree in tests.
+
+For XMSS save a sibling before reducing each level into its own first half.
+Every parent overwrites only consumed children. Scratch is at most 8 KiB per
+active tree, with at most 7 layers for 128s or 22 for 128f. WOTS digits,
 chain ends and FORS roots use fixed arrays. Hash inputs are borrowed slices.
-The engine writes directly into one pre-sized signature, which is checked
-before copying to the authorization. Existing `pq_account` vectors guard the
-shared implementation. The [benchmarks](../l1-benchmarks.md) measure the
-public wallet path. Hosts can turn off parallelism without changing outputs.
+Allocate the signature in a wiping buffer from the start, including during
+worker unwinding. Verify before copying to the authorization. Existing
+`pq_account` vectors guard the shared implementation. The
+[benchmarks](../l1-benchmarks.md) measure the public wallet path.
+Hosts can turn off parallelism without changing outputs.
 
 ## Wallet construction boundary
 

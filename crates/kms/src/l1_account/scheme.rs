@@ -6,6 +6,7 @@ use super::sha2_suite::Sha2Suite;
 use super::L1_PUBLIC_KEY_BYTES;
 use crate::slh::{self, Node, Params, N, SEED_LEN};
 use krusty_kms_common::{KmsError, Result};
+use zeroize::Zeroizing;
 
 /// A signature scheme of Starknet L1.
 ///
@@ -156,7 +157,7 @@ impl L1Key {
     }
 
     /// The signature of `message`, under the suite the key was made with.
-    pub(super) fn sign(&self, message: &[u8]) -> Result<Vec<Node>> {
+    pub(super) fn sign(&self, message: &[u8]) -> Result<Zeroizing<Vec<Node>>> {
         match &self.key {
             SuiteKey::Sha2(key) => key.sign(message),
             SuiteKey::Blake2s(key) => key.sign(message),

@@ -65,10 +65,10 @@
 //! `K`, the keygen seed and the secret key parts live in `Zeroizing` buffers,
 //! and hashers keyed by secrets wipe themselves on drop. The limits are those
 //! of `pq_account` (see its Memory section). On native builds with the
-//! default `parallel` feature, 128s key generation and signing share the
-//! seed by reference with Rayon workers for independent XMSS leaves. Their
-//! temporary copies have the same limits. Disable default features for
-//! single-threaded operation. Neither WASM nor 128f uses worker threads.
+//! default `parallel` feature, the L1 suites borrow a single seed across
+//! Rayon workers for independent FORS trees, XMSS layers and 128s leaves.
+//! Their temporary copies have the same limits. Disable default features
+//! for single-threaded operation. WASM uses the serial path.
 
 mod blake2s_suite;
 mod scheme;
@@ -176,9 +176,8 @@ fn authorize(key: &L1Key, tx_hash: &[u8; L1_TX_HASH_BYTES]) -> Result<Vec<u8>> {
     // or a tree below the top layer, off the signing leaf's own path, leaves
     // a signature that verifies, as what the layer above signs is computed
     // from the faulty value.
-    let signature = Zeroizing::new(key.sign(&message)?.into_flattened());
-    let (nodes, _) = signature.as_chunks::<N>();
-    if !scheme.verify(&public_key, &message, nodes)? {
+    let signature = key.sign(&message)?;
+    if !scheme.verify(&public_key, &message, &signature)? {
         return Err(KmsError::CryptoError(
             "Starknet L1 signature failed its own verification".to_string(),
         ));
@@ -186,7 +185,7 @@ fn authorize(key: &L1Key, tx_hash: &[u8; L1_TX_HASH_BYTES]) -> Result<Vec<u8>> {
     let mut authorization = Vec::with_capacity(scheme.authorization_bytes());
     authorization.push(scheme.tag());
     authorization.extend_from_slice(&public_key);
-    authorization.extend_from_slice(&signature);
+    authorization.extend_from_slice(signature.as_flattened());
     Ok(authorization)
 }
 

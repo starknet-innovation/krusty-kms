@@ -47,7 +47,7 @@ impl Sha2Suite {
 
 impl HashSuite for Sha2Suite {
     #[cfg(all(feature = "parallel", not(target_family = "wasm")))]
-    const PARALLEL_LEAVES: bool = true;
+    const PARALLEL_TREES: bool = true;
 
     fn new(pk_seed: &Node) -> Result<Self> {
         let mut block = [0u8; BLOCK_LEN];
