@@ -11,7 +11,7 @@
 //!
 //! `ledger_core` takes its tag 1 and tag 4 schemes from the RustCrypto `slh-dsa` crate. OpenSSL
 //! 4.1.1 reproduces SLH-DSA-SHA2-128s keys and authorizations from a keygen seed, and
-//! SLH-DSA-SHA2-128f ones with that name in place of this one:
+//! SLH-DSA-SHA2-128f ones with `SLH-DSA-SHA2-128f` as the algorithm name:
 //!
 //! ```text
 //! openssl genpkey -algorithm SLH-DSA-SHA2-128s -pkeyopt hexseed:<seed> -out key.pem
