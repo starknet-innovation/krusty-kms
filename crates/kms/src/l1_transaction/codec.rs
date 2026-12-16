@@ -1,9 +1,8 @@
 //! The network's canonical encoding, as far as a transaction body uses it:
-//! integers are fixed-width little-endian, a list is a `u32` count then its
-//! items, an optional field is one byte (0 absent, 1 present) then the value,
-//! and nothing is padded.
+//! integers are fixed-width little-endian, a list is a one-byte count then
+//! its items, an optional field is one byte (0 absent, 1 present) then the
+//! value, a flag is one byte (0 or 1), and nothing is padded.
 
-use super::L1_HASH_BYTES;
 use krusty_kms_common::{KmsError, Result};
 
 const OPTION_ABSENT: u8 = 0;
@@ -14,12 +13,17 @@ pub(super) fn malformed(what: impl AsRef<str>) -> KmsError {
     KmsError::DeserializationError(format!("Starknet L1 transaction: {}", what.as_ref()))
 }
 
-/// Appends a list of 32-byte items. The caller has checked its cap, which is
-/// far below `u32::MAX`.
-pub(super) fn write_hashes(out: &mut Vec<u8>, items: &[[u8; L1_HASH_BYTES]]) {
-    out.extend_from_slice(&(items.len() as u32).to_le_bytes());
+/// The rule a list of `count` items breaks if it is longer than `cap`.
+pub(super) fn over_cap(count: usize, what: &str, cap: usize) -> Option<String> {
+    (count > cap).then(|| format!("{count} {what}, above the {cap} allowed"))
+}
+
+/// Appends a list: its count in one byte, then each item. The caller has
+/// checked its cap, which is below 256.
+pub(super) fn write_list<T>(out: &mut Vec<u8>, items: &[T], write: impl Fn(&mut Vec<u8>, &T)) {
+    out.push(items.len() as u8);
     for item in items {
-        out.extend_from_slice(item);
+        write(out, item);
     }
 }
 
@@ -70,21 +74,27 @@ impl<'a> Reader<'a> {
         Ok(u128::from_le_bytes(self.array()?))
     }
 
-    /// A list's count, at most `cap`.
-    pub(super) fn count(&mut self, what: &str, cap: usize) -> Result<usize> {
-        let count = u32::from_le_bytes(self.array()?);
-        match usize::try_from(count) {
-            Ok(count) if count <= cap => Ok(count),
-            _ => Err(malformed(format!(
-                "{count} {what}, above the {cap} allowed"
-            ))),
+    /// A flag: 0 or 1.
+    pub(super) fn flag(&mut self, what: &str) -> Result<bool> {
+        match self.u8()? {
+            0 => Ok(false),
+            1 => Ok(true),
+            byte => Err(malformed(format!("byte {byte} for the flag {what}"))),
         }
     }
 
-    /// A list of at most `cap` 32-byte items.
-    pub(super) fn hashes(&mut self, what: &str, cap: usize) -> Result<Vec<[u8; L1_HASH_BYTES]>> {
-        let count = self.count(what, cap)?;
-        (0..count).map(|_| self.array()).collect()
+    /// A list of at most `cap` items, each read by `read`.
+    pub(super) fn list<T>(
+        &mut self,
+        what: &str,
+        cap: usize,
+        mut read: impl FnMut(&mut Self) -> Result<T>,
+    ) -> Result<Vec<T>> {
+        let count = usize::from(self.u8()?);
+        if let Some(rule) = over_cap(count, what, cap) {
+            return Err(malformed(rule));
+        }
+        (0..count).map(|_| read(self)).collect()
     }
 
     /// An optional field that `read` reads when present.
