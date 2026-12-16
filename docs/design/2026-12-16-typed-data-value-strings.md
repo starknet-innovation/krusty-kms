@@ -16,7 +16,7 @@ using `__default__` or `__l1_default__`.
 
 ## Baseline
 
-`crates/kms/src/typed_data_compat.rs` shrinks from 383 to 378 lines because
-the old value-string handling moved into the new module, and
-`.github/guardrails/file-size-baseline.json` records the new size. No baseline
-grows.
+`crates/kms/src/typed_data_compat.rs` shrinks from 305 to 300 lines because
+the old value-string handling moved into the new module. It is no longer in
+`.github/guardrails/file-size-baseline.json` (#278 removed it), so there is
+nothing to record. No baseline grows.
