@@ -227,18 +227,24 @@ fn keys_differ_by_scheme_and_index() {
     // PK.seed comes from the keygen seed, so it differs too, not only PK.root.
     assert_ne!(first[..N], key(SCHEME, 1)[..N]);
     assert_ne!(first[..N], key(L1Scheme::SlhBlake2s128s, 0)[..N]);
-    // The two parameter sets of one hash share no key either.
-    let (small, fast) = (L1Scheme::SlhBlake2s128s, L1Scheme::SlhBlake2s128f);
-    assert_ne!(key(small, 0)[..N], key(fast, 0)[..N]);
+    // No two schemes share either half of a key: the two parameter sets of
+    // one hash are as apart as two hashes are.
+    for (i, one) in SCHEMES.into_iter().enumerate() {
+        for other in &SCHEMES[i + 1..] {
+            let (one_key, other_key) = (key(one, 0), key(*other, 0));
+            assert_ne!(one_key[..N], other_key[..N], "{one:?} {other:?}");
+            assert_ne!(one_key[N..], other_key[N..], "{one:?} {other:?}");
+        }
+    }
 }
 
 #[test]
 fn an_address_commits_to_its_scheme() {
     let public_key = [3u8; L1_PUBLIC_KEY_BYTES];
-    assert_ne!(
-        l1_address(L1Scheme::SlhDsaSha2_128s, &public_key),
-        l1_address(L1Scheme::SlhBlake2s128s, &public_key)
-    );
+    let addresses = SCHEMES.map(|scheme| l1_address(scheme, &public_key));
+    for (i, address) in addresses.iter().enumerate() {
+        assert!(!addresses[i + 1..].contains(address), "{:?}", SCHEMES[i]);
+    }
 }
 
 /// The derivation mapping is a compatibility contract: these keys must not

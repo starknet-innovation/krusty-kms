@@ -38,6 +38,8 @@
 //! The address is **provisional**, unlike the key derivation. It follows the
 //! reference implementation's `SNPQ/ADDRESS/v0` at commit `3de81e7` of
 //! `starkware-libs/starknet-l1`, for an account controlled by one key. The
+//! reference with the 128f schemes (commit `1a63e2c`) gives the same
+//! addresses for the 128s ones. The
 //! network is not released; if its address changes, so does this function.
 //!
 //! # Signing

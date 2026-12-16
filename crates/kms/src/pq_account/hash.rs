@@ -152,7 +152,10 @@ mod tests {
         assert_eq!(suite.h(&adrs, &m, &m), suite.t(&adrs, &[m, m]));
     }
 
-    /// `H_msg` against MGF1 written out: 30 bytes are its first block.
+    /// `H_msg` against MGF1 written out: 30 bytes are its first block, and
+    /// past 32 the second block follows. This scheme is 128s alone and reads
+    /// 30: no caller in this module takes the longer path, which the test pins
+    /// all the same.
     #[test]
     fn h_msg_is_mgf1() {
         let (pk_seed, r, pk_root) = ([7u8; N], [8u8; N], [9u8; N]);
@@ -163,10 +166,14 @@ mod tests {
         ]
         .concat();
         let expected = Blake2s256::digest([&seed[..], &0u32.to_be_bytes()].concat());
-        let digest = Blake2sSuite::new(&pk_seed)
-            .unwrap()
-            .h_msg(&r, &pk_root, b"message", 30);
+        let suite = Blake2sSuite::new(&pk_seed).unwrap();
+        let digest = suite.h_msg(&r, &pk_root, b"message", 30);
         assert_eq!(digest[..30], expected[..30]);
         assert_eq!(digest[30..], [0; 4]);
+
+        let second = Blake2s256::digest([&seed[..], &1u32.to_be_bytes()].concat());
+        let digest = suite.h_msg(&r, &pk_root, b"message", 34);
+        assert_eq!(digest[..32], expected[..]);
+        assert_eq!(digest[32..], second[..2]);
     }
 }
