@@ -5,12 +5,22 @@ on:
     paths:
       - "packages/**"
       - "crates/ffi/**"
+      - "crates/kms/src/l1_*"
+      - "crates/kms/src/l1_*/**"
+      - "crates/kms/src/slh/**"
+      - "crates/kms/tests/fixtures/l1_*"
+      - "tools/check.sh"
       - ".github/scripts/jvm-account-smoke.sh"
       - ".github/workflows/wrappers.yml"
   pull_request:
     paths:
       - "packages/**"
       - "crates/ffi/**"
+      - "crates/kms/src/l1_*"
+      - "crates/kms/src/l1_*/**"
+      - "crates/kms/src/slh/**"
+      - "crates/kms/tests/fixtures/l1_*"
+      - "tools/check.sh"
       - ".github/scripts/jvm-account-smoke.sh"
       - ".github/workflows/wrappers.yml"
 
@@ -34,15 +44,32 @@ jobs:
             swift:
               - 'packages/kms-swift/**'
               - 'packages/kms-c/**'
+              - 'crates/kms/src/l1_*'
+              - 'crates/kms/src/l1_*/**'
+              - 'crates/kms/src/slh/**'
+              - 'crates/kms/tests/fixtures/l1_*'
+              - 'tools/check.sh'
+              - 'crates/ffi/**'
+              - '.github/workflows/wrappers.yml'
             jvm:
               - 'packages/kms-jvm/**'
               - 'packages/kms-c/**'
+              - 'crates/kms/src/l1_*'
+              - 'crates/kms/src/l1_*/**'
+              - 'crates/kms/src/slh/**'
+              - 'crates/kms/tests/fixtures/l1_*'
+              - 'tools/check.sh'
               - 'crates/ffi/**'
               - '.github/scripts/jvm-account-smoke.sh'
               - '.github/workflows/wrappers.yml'
             dart:
               - 'packages/kms-dart/**'
               - 'packages/kms-c/**'
+              - 'crates/kms/src/l1_*'
+              - 'crates/kms/src/l1_*/**'
+              - 'crates/kms/src/slh/**'
+              - 'crates/kms/tests/fixtures/l1_*'
+              - 'tools/check.sh'
               - 'crates/ffi/**'
               - '.github/workflows/wrappers.yml'
 
@@ -50,12 +77,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.swift == 'true'
     runs-on: macos-15
-    defaults:
-      run:
-        working-directory: packages/kms-swift
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: swift build
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - run: bash tools/check.sh swift
 
   jvm:
     needs: changes
@@ -143,10 +168,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
       - name: Build native library for Dart integration tests
         working-directory: .
-        run: cargo build --locked -p krusty-kms-cabi
+        run: bash tools/check.sh wrapper-lib
       - name: Run Dart tests against the native library
         env:
-          KMS_LIB_PATH: ${{ github.workspace }}/target/debug/libkms.so
+          KMS_LIB_PATH: ${{ github.workspace }}/target/release/libkms.so
         run: |
           test -f "$KMS_LIB_PATH"
           dart test

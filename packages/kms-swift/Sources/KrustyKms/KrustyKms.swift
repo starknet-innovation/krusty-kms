@@ -161,7 +161,7 @@ public enum CoinTypes {
 }
 
 public enum Kms {
-    private static func check(_ code: Int32) throws {
+    static func check(_ code: Int32) throws {
         if code != KMS_OK { throw KmsError.fromCode(code) }
     }
 

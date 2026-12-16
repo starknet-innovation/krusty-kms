@@ -23,6 +23,8 @@ Modes:
   test        Run native workspace and NATS-feature tests
   guardrails  Run fast local maintainability fitness checks
   audit       Check dependency advisories and the temporary audit exceptions
+  wrapper-lib Build the optimized C ABI for wrapper checks
+  swift       Test Swift against the optimized C ABI on macOS
   l1-devnet   Submit signed L1 transactions to a local SPQ_DEVNET binary
   memory      Inspect native + WASM mnemonic memory with a no-scrub control
   memory-native
@@ -180,6 +182,18 @@ check_wasm() {
   run npm run verify:l1-wasm --prefix cross-tests
 }
 
+check_wrapper_lib() {
+  run cargo build --locked --release -p krusty-kms-cabi
+}
+
+check_swift() {
+  check_wrapper_lib
+  local libdir
+  libdir="$(cd "${CARGO_TARGET_DIR:-$root/target}/release" && pwd)"
+  run swift test --package-path packages/kms-swift -Xlinker "-L$libdir" \
+    -Xlinker -rpath -Xlinker "$libdir"
+}
+
 check_l1_devnet() {
   local devnet="${SPQ_DEVNET:-spq-devnet}"
   if ! command -v "$devnet" >/dev/null; then
@@ -248,6 +262,12 @@ case "$mode" in
     ;;
   audit)
     check_audit
+    ;;
+  wrapper-lib)
+    check_wrapper_lib
+    ;;
+  swift)
+    check_swift
     ;;
   l1-devnet)
     check_l1_devnet
