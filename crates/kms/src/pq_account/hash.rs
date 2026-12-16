@@ -45,10 +45,8 @@ impl Blake2sSuite {
     /// `Trunc_n(BLAKE2s(PK.seed || 0^48 || ADRS || parts...))`.
     fn tweak(&self, adrs: &Address, parts: &[&[u8]]) -> Zeroizing<Node> {
         let adrs = adrs.fips_bytes();
-        let mut all = Vec::with_capacity(parts.len() + 1);
-        all.push(adrs.as_slice());
-        all.extend_from_slice(parts);
-        truncate(blake2s_from(self.seeded.clone(), &all).as_ref())
+        let input = std::iter::once(adrs.as_slice()).chain(parts.iter().copied());
+        truncate(blake2s_from(self.seeded.clone(), input).as_ref())
     }
 }
 
@@ -85,9 +83,9 @@ impl HashSuite for Blake2sSuite {
         let mut pad = Zeroizing::new([0u8; BLOCK_LEN]);
         pad[..N].copy_from_slice(sk_prf);
         pad.iter_mut().for_each(|byte| *byte ^= IPAD);
-        let inner = blake2s_from(new_core()?, &[pad.as_slice(), opt_rand, message]);
+        let inner = blake2s_from(new_core()?, [pad.as_slice(), opt_rand, message]);
         pad.iter_mut().for_each(|byte| *byte ^= IPAD ^ OPAD);
-        let mac = blake2s_from(new_core()?, &[pad.as_slice(), inner.as_slice()]);
+        let mac = blake2s_from(new_core()?, [pad.as_slice(), inner.as_slice()]);
         Ok(*truncate(mac.as_ref()))
     }
 

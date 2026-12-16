@@ -1,7 +1,7 @@
 //! FORS (FIPS 205 §8).
 
 use super::address::{Address, AddressType};
-use super::tree::{auth_path, climb, merkle_levels};
+use super::tree::{climb, merkle_root};
 use super::{HashSuite, Node, Params};
 
 /// The global index of leaf `leaf` of FORS tree `tree`.
@@ -25,28 +25,30 @@ pub(super) fn fors_sign<S: HashSuite>(
     indices: &[u32],
     sk_seed: &Node,
     adrs: &Address,
-) -> Vec<Node> {
-    let mut sig = Vec::with_capacity(params.fors_sig_nodes());
+    sig: &mut [Node],
+) {
+    assert_eq!(indices.len(), params.k);
+    assert_eq!(sig.len(), params.fors_sig_nodes());
+    // Reuse the largest level for every tree. On 128s this is 64 KiB, so
+    // keep it off the caller's stack (including phones and WebAssembly).
+    let mut leaves = vec![[0; super::N]; 1 << params.a];
     let mut leaf_adrs = *adrs;
     let mut sk_adrs = adrs.with_type_keeping_key_pair(AddressType::ForsPrf);
-    for (tree, &chosen) in indices.iter().enumerate() {
-        let leaves = (0..1u32 << params.a)
-            .map(|leaf| {
-                let index = fors_leaf_index(params, tree, leaf);
-                sk_adrs.set_tree_index(index);
-                let sk = suite.prf(&sk_adrs, sk_seed);
-                if leaf == chosen {
-                    sig.push(*sk);
-                }
-                leaf_adrs.set_tree_height(0);
-                leaf_adrs.set_tree_index(index);
-                suite.f(&leaf_adrs, &sk)
-            })
-            .collect();
-        let levels = merkle_levels(suite, leaves, adrs, fors_leaf_index(params, tree, 0));
-        sig.extend(auth_path(&levels, chosen as usize));
+    let chunks = sig.chunks_exact_mut(1 + params.a as usize);
+    for (tree, (&chosen, part)) in indices.iter().zip(chunks).enumerate() {
+        let start = fors_leaf_index(params, tree, 0);
+        for (leaf, node) in leaves.iter_mut().enumerate() {
+            let index = start + leaf as u32;
+            sk_adrs.set_tree_index(index);
+            let sk = suite.prf(&sk_adrs, sk_seed);
+            if leaf == chosen as usize {
+                part[0] = *sk;
+            }
+            leaf_adrs.set_tree_index(index);
+            *node = suite.f(&leaf_adrs, &sk);
+        }
+        merkle_root(suite, adrs, start, chosen, &mut leaves, &mut part[1..]);
     }
-    sig
 }
 
 /// `fors_pkFromSig` (Algorithm 17).
@@ -58,20 +60,19 @@ pub(super) fn fors_pk_from_sig<S: HashSuite>(
     adrs: &Address,
 ) -> Node {
     let mut node_adrs = *adrs;
-    let roots: Vec<Node> = sig
-        .chunks_exact(1 + params.a as usize)
-        .zip(indices)
-        .enumerate()
-        .map(|(tree, (part, &chosen))| {
-            let index = fors_leaf_index(params, tree, chosen);
-            node_adrs.set_tree_height(0);
-            node_adrs.set_tree_index(index);
-            let leaf = suite.f(&node_adrs, &part[0]);
-            climb(suite, leaf, index, &part[1..], &mut node_adrs)
-        })
-        .collect();
+    assert_eq!(indices.len(), params.k);
+    assert_eq!(sig.len(), params.fors_sig_nodes());
+    let mut roots = [[0; super::N]; super::MAX_FORS_TREES];
+    let chunks = sig.chunks_exact(1 + params.a as usize);
+    for (tree, (part, &chosen)) in chunks.zip(indices).enumerate() {
+        let index = fors_leaf_index(params, tree, chosen);
+        node_adrs.set_tree_height(0);
+        node_adrs.set_tree_index(index);
+        let leaf = suite.f(&node_adrs, &part[0]);
+        roots[tree] = climb(suite, leaf, index, &part[1..], &mut node_adrs);
+    }
     suite.t(
         &adrs.with_type_keeping_key_pair(AddressType::ForsRoots),
-        &roots,
+        &roots[..params.k],
     )
 }

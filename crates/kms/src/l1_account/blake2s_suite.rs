@@ -31,8 +31,7 @@
 //! not. `F`, `H` and `T_l` then hand their result to the engine as a plain
 //! value. Some of those are not public: the links of a WOTS+ chain below the
 //! signed digit would let their holder forge under that one-time key. The
-//! engine keeps them on the stack unwiped, which is the limit `pq_account`'s
-//! Memory section describes.
+//! engine wipes the chain accumulator. Compiler copies and spills may remain.
 
 use crate::slh::address::Address;
 use crate::slh::blake2s::{blake2s_from, new_core, DIGEST_LEN};
@@ -62,27 +61,33 @@ pub(super) struct L1Blake2s {
 
 impl L1Blake2s {
     /// `H(tag, parts...)`.
-    fn hash(&self, tag: Tag, parts: &[&[u8]]) -> Zeroizing<[u8; DIGEST_LEN]> {
-        let mut all = Vec::with_capacity(parts.len() + 2);
-        all.push(TAG_LEN.as_slice());
-        all.push(tag.as_slice());
-        all.extend_from_slice(parts);
-        blake2s_from(self.core.clone(), &all)
+    fn hash<'a>(
+        &self,
+        tag: Tag,
+        parts: impl IntoIterator<Item = &'a [u8]>,
+    ) -> Zeroizing<[u8; DIGEST_LEN]> {
+        let frame = [TAG_LEN.as_slice(), tag.as_slice()];
+        blake2s_from(self.core.clone(), frame.into_iter().chain(parts))
     }
 
-    /// `Trunc_n(H(tag, PK.seed || ADRS || parts...))`. Wiped on drop, since
-    /// `PRF` returns a secret through it.
-    fn tweak(&self, tag: Tag, adrs: &Address, parts: &[&[u8]]) -> Zeroizing<Node> {
+    /// Keep the framing and tweak as borrowed slices. Neither concatenation
+    /// nor a heap allocation belongs in the millions of F calls per signature.
+    fn tweak<const K: usize>(
+        &self,
+        tag: Tag,
+        adrs: &Address,
+        parts: [&[u8]; K],
+    ) -> Zeroizing<Node> {
         let adrs = adrs.l1_bytes();
-        let mut all = Vec::with_capacity(parts.len() + 2);
-        all.push(self.pk_seed.as_slice());
-        all.push(adrs.as_slice());
-        all.extend_from_slice(parts);
-        truncate(&self.hash(tag, &all))
+        let prefix = [self.pk_seed.as_slice(), adrs.as_slice()];
+        truncate(&self.hash(tag, prefix.into_iter().chain(parts)))
     }
 }
 
 impl HashSuite for L1Blake2s {
+    #[cfg(all(feature = "parallel", not(target_family = "wasm")))]
+    const PARALLEL_LEAVES: bool = true;
+
     fn new(pk_seed: &Node) -> Result<Self> {
         Ok(Self {
             pk_seed: *pk_seed,
@@ -91,29 +96,29 @@ impl HashSuite for L1Blake2s {
     }
 
     fn f(&self, adrs: &Address, m: &Node) -> Node {
-        *self.tweak(F_TAG, adrs, &[m])
+        *self.tweak(F_TAG, adrs, [m])
     }
 
     fn h(&self, adrs: &Address, left: &Node, right: &Node) -> Node {
-        *self.tweak(H_TAG, adrs, &[left, right])
+        *self.tweak(H_TAG, adrs, [left, right])
     }
 
     fn t(&self, adrs: &Address, nodes: &[Node]) -> Node {
-        *self.tweak(T_TAG, adrs, &[nodes.as_flattened()])
+        *self.tweak(T_TAG, adrs, [nodes.as_flattened()])
     }
 
     fn prf(&self, adrs: &Address, sk_seed: &Node) -> Zeroizing<Node> {
-        self.tweak(PRF_TAG, adrs, &[sk_seed])
+        self.tweak(PRF_TAG, adrs, [sk_seed])
     }
 
     fn prf_msg(&self, sk_prf: &Node, opt_rand: &Node, message: &[u8]) -> Result<Node> {
         Ok(*truncate(
-            &self.hash(PRF_MSG_TAG, &[sk_prf, opt_rand, message]),
+            &self.hash(PRF_MSG_TAG, [sk_prf.as_slice(), opt_rand, message]),
         ))
     }
 
     fn h_msg(&self, r: &Node, pk_root: &Node, message: &[u8], m: usize) -> MsgDigest {
-        let hash = self.hash(H_MSG_TAG, &[r, &self.pk_seed, pk_root, message]);
+        let hash = self.hash(H_MSG_TAG, [r.as_slice(), &self.pk_seed, pk_root, message]);
         let mut digest = [0u8; MAX_DIGEST_LEN];
         if m <= DIGEST_LEN {
             digest[..m].copy_from_slice(&hash[..m]);
@@ -123,7 +128,7 @@ impl HashSuite for L1Blake2s {
             let counter = counter.to_be_bytes();
             let block = self.hash(
                 H_MSG_MGF1_TAG,
-                &[r, &self.pk_seed, hash.as_slice(), &counter],
+                [r.as_slice(), &self.pk_seed, hash.as_slice(), &counter],
             );
             chunk.copy_from_slice(&block[..chunk.len()]);
         }

@@ -1801,6 +1801,7 @@ dependencies = [
  "num-bigint 0.5.1",
  "num-traits",
  "pbkdf2",
+ "rayon",
  "ripemd",
  "salsa20",
  "scrypt",

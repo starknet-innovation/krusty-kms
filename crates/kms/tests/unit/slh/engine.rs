@@ -1,5 +1,8 @@
 //! Engine tests, on a hash suite of their own.
 
+#[path = "merkle.rs"]
+mod merkle;
+
 use super::*;
 use sha2::{Digest, Sha256};
 
@@ -20,7 +23,8 @@ fn split_digest_reads_128s_fields() {
     digest[0] = 0xff;
     digest[1] = 0xf0;
     digest[21..].fill(0xff);
-    let (indices, (tree, leaf)) = split_digest(&Params::S128, &digest);
+    let mut indices = [0; Params::S128.k];
+    let (tree, leaf) = split_digest(&Params::S128, &digest, &mut indices);
     assert_eq!(indices.len(), 14);
     assert_eq!(indices[0], 0xfff);
     assert_eq!(indices[1], 0);
@@ -40,7 +44,8 @@ fn split_digest_reads_128f_fields() {
     digest[25] = 0x81;
     digest[32] = 0xa2;
     digest[33] = 0xfd;
-    let (indices, (tree, leaf)) = split_digest(&Params::F128, &digest);
+    let mut indices = [0; Params::F128.k];
+    let (tree, leaf) = split_digest(&Params::F128, &digest, &mut indices);
     assert_eq!(indices.len(), 33);
     assert_eq!(indices[0], 0x3f);
     assert_eq!(indices[1], 0);

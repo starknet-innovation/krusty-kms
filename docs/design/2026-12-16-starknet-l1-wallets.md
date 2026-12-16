@@ -55,3 +55,23 @@ Before publication, rollback is a revert of the feature. After publication,
 preserve deterministic derivations and distinguish any incompatible network
 revision explicitly. A changed address for valid inputs needs a major version
 and a recovery plan. No production funds should depend on a devnet format.
+
+## Compute and memory decision
+
+Use the workspace's existing optional Rayon dependency under `parallel`.
+Only L1 128s XMSS leaves run in parallel, at most 32 groups for the 512 leaves
+in one layer. They read one borrowed seed and write distinct slots. Hashes,
+tree addresses, sibling selection, reduction order and signed messages are
+independent of scheduling. Workers join before the tree is reduced. No key
+material is intentionally retained between calls. The caller controls the
+Rayon pool. Worker stacks, like the caller's, can retain compiler copies.
+The serial build needs no Rayon and remains the WASM path.
+
+Save a sibling before reducing each Merkle level into its own first half.
+Each next parent overwrites only consumed children. One 8 KiB XMSS array and
+one reused FORS buffer (at most 64 KiB on the heap) suffice. WOTS digits,
+chain ends and FORS roots use fixed arrays. Hash inputs are borrowed slices.
+The engine writes directly into one pre-sized signature, which is checked
+before copying to the authorization. Existing `pq_account` vectors guard the
+shared implementation. The [benchmarks](../l1-benchmarks.md) measure the
+public wallet path. Hosts can turn off parallelism without changing outputs.

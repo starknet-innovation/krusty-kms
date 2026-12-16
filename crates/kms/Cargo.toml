@@ -19,7 +19,7 @@ targets = ["x86_64-unknown-linux-gnu"]
 
 [features]
 default = ["parallel"]
-parallel = ["krusty-kms-crypto/parallel"]
+parallel = ["krusty-kms-crypto/parallel", "dep:rayon"]
 # Falcon-512 post-quantum key generation only (public keys), on the published
 # fn-dsa-comm and fn-dsa-kgen. Builds from crates.io as is.
 pq-falcon-keys = ["dep:fn-dsa-comm", "dep:fn-dsa-kgen"]
@@ -67,6 +67,7 @@ serde.workspace = true
 serde_json.workspace = true
 hex.workspace = true
 getrandom = "0.4"
+rayon = { workspace = true, optional = true }
 k256 = { version = "0.14", features = ["ecdh", "ecdsa"] }
 # RFC 6979 with additional data, for Bitcoin low-R grinding; the ecdsa k256 uses.
 ecdsa = { version = "0.17.0", default-features = false, features = ["algorithm"] }

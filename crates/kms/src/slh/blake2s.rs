@@ -21,9 +21,9 @@ pub(crate) fn new_core() -> Result<Blake2sVarCore> {
 
 /// `BLAKE2s(prefix-state || parts...)` on the core and its buffer, which both
 /// wipe on drop. The digest is returned wiped-on-drop as well.
-pub(crate) fn blake2s_from(
+pub(crate) fn blake2s_from<'a>(
     mut core: Blake2sVarCore,
-    parts: &[&[u8]],
+    parts: impl IntoIterator<Item = &'a [u8]>,
 ) -> Zeroizing<[u8; DIGEST_LEN]> {
     let mut buffer = Buffer::<Blake2sVarCore>::default();
     for part in parts {

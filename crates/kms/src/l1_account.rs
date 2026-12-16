@@ -65,7 +65,11 @@
 //!
 //! `K`, the keygen seed and the secret key parts live in `Zeroizing` buffers,
 //! and hashers keyed by secrets wipe themselves on drop. The limits are those
-//! of `pq_account` (see its Memory section).
+//! of `pq_account` (see its Memory section). On native builds with the
+//! default `parallel` feature, 128s key generation and signing share the
+//! seed by reference with Rayon workers for independent XMSS leaves. Their
+//! temporary copies have the same limits. Disable default features for
+//! single-threaded operation. Neither WASM nor 128f uses worker threads.
 
 mod blake2s_suite;
 mod scheme;
