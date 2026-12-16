@@ -82,8 +82,9 @@ nothing is kept from the one in force.
 
 A key is one public key, or two of schemes that hash with different
 functions, in the order the network tries them. The network takes a signature from
-the first whose scheme it has enabled and does not flag as unsafe, and from
-no other. The two count once toward a threshold.
+the first whose scheme it has enabled and does not flag as unsafe or, if it
+flags every enabled one, from the first enabled, and from no other. The two
+count once toward a threshold.
 
 The twelve delays are zero, ten and thirty minutes, two and six hours, one,
 two and four days, and one, two, four and eight weeks.
@@ -196,8 +197,8 @@ one by inspection. A consumer must not keep encoded bodies across an upgrade
 of this module and expect them to mean the same.
 
 `L1Action` and `L1Delay` are `#[non_exhaustive]`: a new action or delay is
-not a breaking change. `L1Delay` gives no public list of its values, whose
-length would be one. The structs have public fields and are built as
+not a breaking change. `L1Delay` has no public list of its values, because the
+length of such a list would change with them. The structs have public fields and are built as
 literals, so a new field of a body, a policy or a triplet is one. That cost
 is accepted until the network fixes the format; `l1_transaction` should not
 be in a release that promises stability before then.
