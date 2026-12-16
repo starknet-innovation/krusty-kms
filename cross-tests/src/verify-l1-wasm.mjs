@@ -54,6 +54,11 @@ for (const vector of transactions) {
     authorizeL1Transaction(mnemonic, undefined, 3, 1, id);
   const signed = l1EncodeTransaction(body, owner, guardian);
   assert.equal(digest(signed), vector.signed_sha256);
+  if (request.signer_set === 'both') {
+    const mixed = authorizeL1Transaction(mnemonic, null, 4, 1, id);
+    assert.equal(verifyL1Authorization(mixed, id), true);
+    assert.throws(() => l1EncodeTransaction(body, owner, mixed));
+  }
   assert.throws(() => l1TransactionHash(body + '00'));
   assert.throws(() => l1EncodeTransaction(body, null, null));
   assert.throws(() => l1EncodeTransaction(body, owner && change(owner), guardian && change(guardian)));

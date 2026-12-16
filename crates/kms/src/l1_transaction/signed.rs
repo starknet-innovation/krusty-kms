@@ -19,9 +19,10 @@ const KIND_ACTION: u8 = 0;
 /// An authorization is what [`l1_authorize_tx`](crate::l1_authorize_tx)
 /// returns for the body's [`tx_hash`](L1ActionBody::tx_hash).
 ///
-/// Encoding and decoding verify every signature and check a declared
-/// owner's key. For other owners and all guardians, establish membership
-/// with [`super::L1NetworkRules::verify_transaction`] and trusted state.
+/// Encoding and decoding require a common scheme for both roles, verify
+/// every signature and check a declared owner's key. For other owners and
+/// all guardians, establish membership with trusted state using
+/// [`super::L1NetworkRules::verify_transaction`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct L1Transaction {
     /// What the signers approved.
@@ -113,8 +114,15 @@ fn verify(
     if (owner.is_some(), guardian.is_some()) != named {
         return Err(invalid("authorizations do not match signer set"));
     }
-    if let (Some(declaration), Some(authorization)) = (&body.declaration, owner) {
-        let (_, key) = authorization_key(authorization)?;
+    // Every network admits exactly one scheme. Check both lengths and tags
+    // before either signature verification, even without a network profile.
+    let owner_key = owner.map(authorization_parts).transpose()?;
+    let guardian_key = guardian.map(authorization_parts).transpose()?;
+    if matches!((owner_key, guardian_key), (Some((a, _)), Some((b, _))) if a != b) {
+        return Err(invalid("owner and guardian schemes differ"));
+    }
+    if let (Some(declaration), Some((scheme, public))) = (&body.declaration, owner_key) {
+        let key = l1_address(scheme, public);
         if !declaration.definition.key_hashes().contains(&key) {
             return Err(invalid("owner key absent from declaration"));
         }
@@ -131,6 +139,11 @@ fn verify(
 
 /// Return the claimed key hash. Signature verification is a separate step.
 pub(super) fn authorization_key(bytes: &[u8]) -> Result<(L1Scheme, [u8; 32])> {
+    let (scheme, key) = authorization_parts(bytes)?;
+    Ok((scheme, l1_address(scheme, key)))
+}
+
+fn authorization_parts(bytes: &[u8]) -> Result<(L1Scheme, &[u8; L1_PUBLIC_KEY_BYTES])> {
     let (&tag, rest) = bytes
         .split_first()
         .ok_or_else(|| invalid("empty authorization"))?;
@@ -141,7 +154,7 @@ pub(super) fn authorization_key(bytes: &[u8]) -> Result<(L1Scheme, [u8; 32])> {
     let key = rest
         .first_chunk::<L1_PUBLIC_KEY_BYTES>()
         .expect("length checked");
-    Ok((scheme, l1_address(scheme, key)))
+    Ok((scheme, key))
 }
 
 fn read_authorization<'a>(reader: &mut Reader<'a>) -> Result<&'a [u8]> {

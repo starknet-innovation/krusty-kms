@@ -172,3 +172,24 @@ fn malformed_and_mismatched_signatures_are_refused() {
         }
     }
 }
+
+#[test]
+fn two_valid_signatures_must_use_one_network_scheme() {
+    use super::support::MNEMONIC;
+    use krusty_kms::{l1_authorize_tx, l1_verify_tx, L1Scheme};
+
+    let mut tx = signed(body("declared"));
+    let hash = tx.body.tx_hash().unwrap();
+    let other = l1_authorize_tx(MNEMONIC, None, L1Scheme::SlhDsaSha2_128f, 1, &hash).unwrap();
+    assert!(l1_verify_tx(&other, &hash).unwrap());
+    let mut bytes = tx.encode().unwrap();
+    // Both 128f authorizations have the same length, including the tag.
+    let start = bytes.len() - other.len();
+    bytes[start..].copy_from_slice(&other);
+    tx.guardian = Some(other);
+    assert!(matches!(tx.encode(), Err(KmsError::SerializationError(_))));
+    assert!(matches!(
+        L1Transaction::decode(&bytes),
+        Err(KmsError::DeserializationError(_))
+    ));
+}

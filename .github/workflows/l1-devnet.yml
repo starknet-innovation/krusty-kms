@@ -65,7 +65,8 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 https://github.com/starkware-libs/starknet-l1.git refs/heads/main
           changes="$(git diff --name-only "$SPQ_NODE_COMMIT" FETCH_HEAD -- \
-            crates/ledger_core/src crates/starknet-pq-p2p/src/tx_execution.rs crates/starknet-pq-api/src)"
+            crates/ledger_core/src crates/starknet-pq-p2p/src/node/tx_admission.rs \
+            crates/starknet-pq-p2p/src/tx_execution.rs crates/starknet-pq-api/src)"
           if [[ -n "$changes" ]]; then
             echo "::warning::L1 protocol sources changed since the tested revision. Review the pin and regenerate the public fixtures."
             echo "Review https://github.com/starkware-libs/starknet-l1/compare/$SPQ_NODE_COMMIT...$(git rev-parse FETCH_HEAD)" >> "$GITHUB_STEP_SUMMARY"
