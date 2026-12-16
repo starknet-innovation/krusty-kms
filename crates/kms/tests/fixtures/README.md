@@ -51,10 +51,14 @@ not by hand.
 `l1_account_vectors.json` covers two raw key-generation seeds per scheme.
 `l1_wallet_vectors.json` exercises BIP-39, SLIP-0021, the scheme label, the
 account index and the transaction authorization. The last case includes a
-non-ASCII passphrase and the largest valid index. `l1_transaction_vectors.json` pins canonical actions, IDs, declarations,
+non-ASCII passphrase and the largest valid index.
+`l1_transaction_vectors.json` pins canonical actions, IDs, declarations,
 addresses and complete signed transaction digests from the public node. Its
 owner and guardian are tag 3, indices zero and one. The digest covers every
-byte of the authorization or signed transaction. These inputs are public and must never hold funds.
+byte of the authorization or signed transaction. `l1_request_vectors.json`
+gives the corresponding Krusty JSON construction inputs. It uses key hashes
+and addresses from the reference program. These inputs are public and must
+never hold funds.
 
 For regeneration use a clean checkout of
 [starknet-l1](https://github.com/starkware-libs/starknet-l1/tree/669b40ae36b21ae47023bd763af514fe44862fbe)

@@ -64,3 +64,53 @@ an alert from an unlisted address. No network wallet credentials are needed.
 Tag 4 has independent SHA2-128f vectors but this node accepts only tags 1–3.
 See [fixture provenance](../crates/kms/tests/fixtures/README.md) and the
 [design record](design/2026-12-16-starknet-l1-wallets.md) before updating the pin.
+
+## Wallet input schema
+
+`L1ActionBody::from_wallet_json` and the bindings use the same JSON input.
+This is a Krusty construction API. Only the canonical binary output is
+submitted to the network. The [request fixtures](../crates/kms/tests/fixtures/l1_request_vectors.json)
+cover every action and both minimal and maximal declarations.
+
+```json
+{
+  "network": "42",
+  "sender": "0xe733b4f3869d8a3504a9296fd69d979193055dccbfdd8a12acc8c368f79724d9",
+  "nonce": "0",
+  "price": "2",
+  "priority": "1",
+  "signer_set": "owner",
+  "action": {
+    "transfers": [
+      {
+        "recipient": "0x7777777777777777777777777777777777777777777777777777777777777777",
+        "amount": "123"
+      }
+    ]
+  }
+}
+```
+
+- Keep `network` and `nonce` (u64), `price`, `priority` and `amount` (u128)
+  as unsigned decimal strings from the start. Use no sign, exponent,
+  separators or leading zeros. All amounts are in base units.
+- Use `0x` and exactly 64 lowercase hex digits for addresses, key hashes
+  and salts. The `signer_set` is `owner`, `both` or `guardian`.
+- The optional `declaration` has a `definition` and a `salt`. Omit it after
+  first use. A definition requires all seven fields in the table below.
+- Use exactly one action key. `transfers` takes one to sixteen payments
+  with positive amounts. `alert` takes an integer level. `change_definition`
+  takes a partial definition. Omitted fields retain their values. Use an
+  empty array to remove all watchtowers.
+- The input limit is 8,192 UTF-8 bytes. Unknown or duplicate fields are
+  errors. Decimals and hex must be plain strings without JSON escape sequences.
+
+| Definition field | Accepted value |
+| --- | --- |
+| `key_hashes` | One to eight strictly increasing key hashes |
+| `threshold` | Integer from one through the key count |
+| `transfer_delay_seconds` | Integer from zero through the owner delay |
+| `owner_delay_seconds` | Integer up to 31,536,000 |
+| `recovery_delay_seconds` | Integer from owner delay through 31,536,000 with a guardian, or `null` to disable |
+| `watchtowers` | Up to eight strictly increasing addresses |
+| `guardian` | Address or `null` to remove the guardian |

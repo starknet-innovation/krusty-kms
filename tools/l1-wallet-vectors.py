@@ -83,6 +83,42 @@ def vector(oracle, tag, seed, digest):
     )
 
 
+def wallet_requests(owner, guardian, actions):
+    """Lossless wallet inputs for the public ledger_core example, in the same order."""
+    base = dict(network=str(0x0807060504030201), sender=owner, nonce="0",
+                price=str((1 << 64) + 1), priority="2", signer_set="owner")
+    hashes = lambda start, stop: ["0x" + bytes([v] * 32).hex() for v in range(start, stop)]
+    transfers = [dict(recipient=addr, amount=str((1 << 100) + i))
+                 for i, addr in enumerate(hashes(1, 17), start=1)]
+    change = dict(key_hashes=hashes(1, 9), threshold=2, transfer_delay_seconds=180,
+                  owner_delay_seconds=300, recovery_delay_seconds=3600,
+                  watchtowers=hashes(10, 18), guardian=guardian)
+    full = dict(change, key_hashes=sorted(hashes(1, 8) + [owner]), threshold=1)
+    minimal = dict(key_hashes=[owner], threshold=1, transfer_delay_seconds=0,
+                   owner_delay_seconds=0, recovery_delay_seconds=None, watchtowers=[], guardian=None)
+    senders = {case["name"]: "0x" + case["address"] for case in actions if "address" in case}
+    first = dict(base, action={"transfers": transfers[:1]})
+    rows = dict(
+        transfer=first,
+        declared=dict(base, sender=senders["declared"], network=str(2**64 - 1), signer_set="both",
+                      declaration=dict(definition=full, salt="0x" + "a5" * 32),
+                      action={"transfers": transfers}),
+        minimal=dict(first, sender=senders["minimal"],
+                     declaration=dict(definition=minimal, salt="0x" + "00" * 32)),
+    )
+    clear = dict(watchtowers=[], recovery_delay_seconds=None, guardian=None)
+    recover = dict(key_hashes=["0x" + "ab" * 32], threshold=1)
+    for name, role, payload in [("set", "owner", change), ("clear", "both", clear),
+                                ("recover", "guardian", recover), ("cancel", "owner", {})]:
+        rows[name] = dict(base, nonce=str(1 << 63), signer_set=role,
+                          action={"change_definition": payload})
+    for level in range(4):
+        rows[f"alert_{level}"] = dict(base, action={"alert": level})
+    if list(rows) != [a["name"] for a in actions]:
+        raise ValueError("wallet requests and ledger cases differ")
+    return rows
+
+
 def main(oracle, transactions):
     raw = []
     for seed_start, hash_start in [(3, 7), (0xA5, 0x11)]:
@@ -105,7 +141,10 @@ def main(oracle, transactions):
         )
     seeds = b"".join(derive(3, index, "") for index in (0, 1))
     actions = json.loads(subprocess.check_output([transactions], input=seeds, timeout=30))
-    for name, rows in [("l1_account", raw), ("l1_wallet", wallets), ("l1_transaction", actions)]:
+    guardian = vector(oracle, 3, seeds[48:], bytes(32))["address"]
+    requests = wallet_requests("0x" + wallets[2]["address"], "0x" + guardian, actions)
+    for name, rows in [("l1_account", raw), ("l1_wallet", wallets),
+                       ("l1_transaction", actions), ("l1_request", requests)]:
         path = FIXTURES / f"{name}_vectors.json"
         path.write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 

@@ -30,6 +30,7 @@ mod codec;
 mod definition;
 mod rules;
 mod signed;
+mod wallet;
 
 use crate::l1_account::L1_MAX_AUTHORIZATION_BYTES;
 pub use change::{L1DefinitionChange, L1GuardianChange, L1RecoveryDelay};
@@ -38,6 +39,7 @@ pub use definition::{L1AccountDeclaration, L1AccountDefinition};
 use krusty_kms_common::Result;
 pub use rules::L1NetworkRules;
 pub use signed::L1Transaction;
+pub use wallet::L1_MAX_JSON_BYTES;
 
 /// Bytes of an address, a key hash and a transaction hash.
 pub(crate) const L1_HASH_BYTES: usize = 32;

@@ -9,3 +9,6 @@ mod configuration;
 mod support;
 #[path = "acceptance/l1_transactions.rs"]
 mod transactions;
+
+#[path = "acceptance/l1_requests.rs"]
+mod requests;

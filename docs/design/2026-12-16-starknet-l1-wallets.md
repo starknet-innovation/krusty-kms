@@ -75,3 +75,15 @@ The engine writes directly into one pre-sized signature, which is checked
 before copying to the authorization. Existing `pq_account` vectors guard the
 shared implementation. The [benchmarks](../l1-benchmarks.md) measure the
 public wallet path. Hosts can turn off parallelism without changing outputs.
+
+## Wallet construction boundary
+
+Expose four signing primitives and four companion functions to address a
+declaration, encode a body, hash it and assemble a signed transaction.
+The latter keep binary encoding in Rust on every platform. A bounded JSON
+object is a construction input only. Wide integers use decimal strings so
+a JS number cannot round the amount. Exact object fields and separate
+present, absent and null cases protect partial changes. One schema in the
+KMS crate feeds the typed API and never interprets secrets. The
+[wallet guide](../l1-wallets.md) describes the schema and checks that still
+need trusted chain state. This introduces no new dependencies.
