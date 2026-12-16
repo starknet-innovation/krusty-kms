@@ -149,6 +149,10 @@
       "lines": 459
     },
     {
+      "path": "crates/kms/tests/typed_data_domain_rejections.rs",
+      "lines": 428
+    },
+    {
       "path": "crates/sdk/benches/operations.rs",
       "lines": 438
     },
