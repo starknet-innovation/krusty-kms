@@ -193,7 +193,7 @@ check_wasm_package() (
   printf '%s\n' '{"private":true,"type":"module"}' > "$consumer/package.json"
   run npm install --prefix "$consumer" --offline --ignore-scripts --no-audit --no-fund \
     --no-save --package-lock=false "$consumer"/*.tgz
-  cp cross-tests/src/verify-l1-wasm{.mjs,-types.ts} "$consumer/"
+  cp cross-tests/consumer/verify-l1-wasm{.mjs,-types.ts} "$consumer/"
   cp crates/kms/tests/fixtures/l1_{wallet,request,transaction}_vectors.json "$consumer/"
   run npm run check:wasm-types --prefix cross-tests -- "$consumer/verify-l1-wasm-types.ts"
   run node "$consumer/verify-l1-wasm.mjs"
