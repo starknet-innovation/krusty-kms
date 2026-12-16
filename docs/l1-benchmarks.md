@@ -7,10 +7,10 @@ Choose the scheme required by the network. Run signing outside the UI thread.
 
 | Scheme | Auth bytes | Native | Serial native | Node WASM | Desktop Chromium WASM | Physical phone |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| SLH-DSA-SHA2-128s | 7,889 | 15.854 | 97.239 | 348.915 | 348.0 | Pending |
-| SLH-BLAKE2s-128s | 7,889 | 43.896 | 244.025 | 311.759 | 264.4 | Pending |
-| SLH-BLAKE2s-128f | 17,121 | 12.773 | 12.742 | 16.175 | 14.6 | Pending |
-| SLH-DSA-SHA2-128f | 17,121 | 5.419 | 5.362 | 20.684 | 17.6 | Pending |
+| SLH-DSA-SHA2-128s | 7,889 | 9.491 | 98.935 | 315.815 | 451.6 | Pending |
+| SLH-BLAKE2s-128s | 7,889 | 23.203 | 245.338 | 300.339 | 287.1 | Pending |
+| SLH-BLAKE2s-128f | 17,121 | 4.320 | 12.731 | 15.999 | 16.5 | Pending |
+| SLH-DSA-SHA2-128f | 17,121 | 2.176 | 5.413 | 21.022 | 20.0 | Pending |
 
 No physical phone was connected. The browser test used a narrow viewport on
 the same Mac. A phone measurement is still needed for each row of #326.
@@ -20,8 +20,10 @@ Tag 4 is implemented and benchmarked independently of node support.
 
 - Apple M5 Max, 18 logical CPUs, 64 GiB, macOS 27.3 arm64. Rust 1.96.0
   release, default Rayon pool for native, `--no-default-features` for serial.
-  Only 128s XMSS leaves use parallelism. Node 22.22.3 and headless desktop
-  Chromium 160.0.8195.19 used the same single-threaded wasm-pack web build.
+  Native workers compute independent FORS trees, XMSS layers and, for
+  128s, batches of XMSS leaves. Node 22.22.3 and headless desktop Chromium
+  160.0.8195.19 used the same single-threaded web build from wasm-pack
+  0.15.0 and wasm-bindgen 0.2.127.
 - Public BIP-39 test mnemonic (eleven `abandon` words and `about`), empty
   passphrase, account zero. Each of 13 calls signs the sample number repeated
   32 times, starting at zero. Discard the first two and report the sixth of
@@ -36,10 +38,11 @@ Tag 4 is implemented and benchmarked independently of node support.
 In a separate serial release run, an external Rust allocation counter wrapped
 the system allocator. It counted calls to `alloc` around
 `l1_authorize_tx_from_seed(&[7; 64], scheme, 0, &[17; 32])`, excluding process
-startup and the extra verification. The previous SLH implementation
-(`876f60b`) made 4,961,172 allocations for SLH-BLAKE2s-128s. The optimized
-path made three for each scheme, for the FORS scratch, signature and
-authorization. This count excludes mnemonic handling and worker scheduling.
+startup and the extra verification. Before the SLH changes, the signer
+allocated 4,961,172 times for SLH-BLAKE2s-128s. The optimized signer made
+two allocations per scheme, one for the wiping signature buffer and one
+for the authorization. This count excludes mnemonic handling and worker
+scheduling.
 See the [memory design](design/2026-12-16-starknet-l1-wallets.md).
 
 ## Reproduce
