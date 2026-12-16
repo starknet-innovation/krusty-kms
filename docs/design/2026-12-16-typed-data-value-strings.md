@@ -9,8 +9,8 @@ differently would produce a digest that does not match starknet.js, so the
 document is now refused (fail closed, as for other typed-data mismatches).
 
 The checks live in a new private module, `crates/kms/src/typed_data_strings.rs`,
-called from `encode_primitive` in `typed_data_compat.rs`. JSON integers that
-JavaScript would round are refused in `typed_data_guard.rs`, and selector names
+called from `encode_primitive` in `typed_data_compat.rs`. JSON numbers that
+are not integers JavaScript holds exactly are refused in `typed_data_guard.rs`, and selector names
 are hashed as starknet.js hashes them, which changes the digest of documents
 using `__default__` or `__l1_default__`.
 
