@@ -1,6 +1,7 @@
 //! Starknet L1 signer checks. `tests/fixtures/l1_account_vectors.json` is the
 //! output of `tools/l1-account-vectors.rs`, run in the network's `ledger_core`
-//! crate. An authorization is compared through its SHA-256.
+//! crate: two cases, each under every scheme of the reference. An
+//! authorization is compared through its SHA-256.
 
 use super::*;
 use serde::Deserialize;
@@ -30,13 +31,25 @@ fn bytes<const L: usize>(hex_text: &str) -> [u8; L] {
         .expect("fixture length")
 }
 
+/// The reference's tag 4, SLH-DSA-SHA2-128f, which is not built here yet.
+const TAG_NOT_BUILT: u8 = 4;
+
+/// The fixture's cases for the schemes built here. The reference has one
+/// scheme more, and its rows wait in the fixture for it.
 fn vectors() -> Vec<(L1Scheme, Vector)> {
     let vectors: Vec<Vector> = serde_json::from_str(VECTORS).unwrap();
-    assert_eq!(vectors.len(), 4);
-    vectors
+    assert_eq!(vectors.len(), 8);
+    let vectors: Vec<_> = vectors
         .into_iter()
+        .filter(|vector| vector.tag != TAG_NOT_BUILT)
         .map(|vector| (L1Scheme::from_tag(vector.tag).unwrap(), vector))
-        .collect()
+        .collect();
+    // Two cases under each scheme, so none is left unchecked.
+    for scheme in SCHEMES {
+        let cases = vectors.iter().filter(|(of, _)| *of == scheme).count();
+        assert_eq!(cases, 2, "{scheme:?}");
+    }
+    vectors
 }
 
 #[test]
@@ -96,44 +109,6 @@ fn keys_addresses_and_authorizations_match_the_reference() {
             hex::encode(Sha256::digest(&authorization)),
             vector.authorization_sha256,
             "{scheme:?} authorization"
-        );
-        assert!(l1_verify_tx(&authorization, &tx_hash).unwrap());
-    }
-}
-
-/// SLH-BLAKE2s-128f has no entry in the reference fixture, which predates it.
-/// These are the same two cases the fixture's tool makes, recorded from this
-/// implementation and reproduced by two Python implementations, one of them
-/// written from the source of the network's `ledger_core` alone by this
-/// change's reviewer. The reference itself has not been run on them.
-#[test]
-fn blake2s_128f_keys_addresses_and_authorizations_are_pinned() {
-    let scheme = L1Scheme::SlhBlake2s128f;
-    let expected = [
-        (
-            "0a079f61722f6992d40d1777000af86a",
-            "8c2d04d6ca661ea3b1592fdbaabd4bb390a5996dfba0e798fbcb515328efb190",
-            "ea1fb42f839a652cefc49ac37bd566a6fa1a47698dc099c71735ddd0290fc9aa",
-        ),
-        (
-            "ac2f91dc6801f02a4f9c8160139e90ef",
-            "8f4bda07129fd98861382b57656f9fe6608a9fee2477581f814c8efe9528b7b6",
-            "bd3bbc12d9f49ec28b863aa545ba64fe8b488414acb0ba071df82150be114a68",
-        ),
-    ];
-    // The fixture holds each case once per 128s scheme, so every other entry
-    // is a new case. A fixture regenerated with more schemes changes this.
-    let cases = vectors().into_iter().step_by(2);
-    for ((_, vector), (pk_root, address, authorization_sha256)) in cases.zip(expected) {
-        let key = scheme.keygen(&bytes(&vector.seed)).unwrap();
-        let public_key = key.public_key();
-        assert_eq!(hex::encode(&public_key[N..]), pk_root);
-        assert_eq!(hex::encode(l1_address(scheme, &public_key)), address);
-        let tx_hash = bytes(&vector.tx_hash);
-        let authorization = authorize(&key, &tx_hash).unwrap();
-        assert_eq!(
-            hex::encode(Sha256::digest(&authorization)),
-            authorization_sha256
         );
         assert!(l1_verify_tx(&authorization, &tx_hash).unwrap());
     }
