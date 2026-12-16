@@ -1,13 +1,11 @@
-//! Starknet L1 signer checks. `tests/fixtures/l1_account_vectors.json` is the
-//! output of `tools/l1-account-vectors.rs`, run in the network's `ledger_core`
-//! crate: two cases, each under every scheme of the reference. An
-//! authorization is compared through its SHA-256.
+//! Raw seeds exercised against ledger_core (tags 1–3) and OpenSSL (tags 1, 4).
+//! See tools/l1-wallet-vectors.py for the inputs and reference implementations.
 
 use super::*;
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 
-const VECTORS: &str = include_str!("../../tests/fixtures/l1_account_vectors.json");
+const VECTORS: &str = include_str!("../../fixtures/l1_account_vectors.json");
 const MNEMONIC: &str =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
 const SCHEMES: [L1Scheme; 4] = L1Scheme::ALL;
@@ -31,20 +29,19 @@ fn bytes<const L: usize>(hex_text: &str) -> [u8; L] {
         .expect("fixture length")
 }
 
-/// The fixture's cases: two under each scheme.
 fn vectors() -> Vec<(L1Scheme, Vector)> {
     let vectors: Vec<Vector> = serde_json::from_str(VECTORS).unwrap();
-    assert_eq!(vectors.len(), 8);
-    let vectors: Vec<_> = vectors
-        .into_iter()
-        .map(|vector| (L1Scheme::from_tag(vector.tag).unwrap(), vector))
-        .collect();
-    // Two cases under each scheme, so none is left unchecked.
-    for scheme in SCHEMES {
-        let cases = vectors.iter().filter(|(of, _)| *of == scheme).count();
-        assert_eq!(cases, 2, "{scheme:?}");
+    assert_eq!(vectors.len(), 2 * SCHEMES.len());
+    for cases in vectors.chunks_exact(SCHEMES.len()) {
+        assert!(cases
+            .iter()
+            .map(|case| case.tag)
+            .eq(SCHEMES.map(L1Scheme::tag)));
     }
     vectors
+        .into_iter()
+        .map(|vector| (L1Scheme::from_tag(vector.tag).unwrap(), vector))
+        .collect()
 }
 
 #[test]

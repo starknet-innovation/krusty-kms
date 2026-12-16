@@ -14,11 +14,11 @@ use sha2::{Digest as _, Sha256};
 const SETS: [(L1Scheme, &str); 2] = [
     (
         L1Scheme::SlhDsaSha2_128s,
-        include_str!("../../tests/fixtures/slh_dsa_sha2_128s_acvp_vectors.json"),
+        include_str!("../../fixtures/slh_dsa_sha2_128s_acvp_vectors.json"),
     ),
     (
         L1Scheme::SlhDsaSha2_128f,
-        include_str!("../../tests/fixtures/slh_dsa_sha2_128f_acvp_vectors.json"),
+        include_str!("../../fixtures/slh_dsa_sha2_128f_acvp_vectors.json"),
     ),
 ];
 

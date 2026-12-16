@@ -45,3 +45,24 @@ interface with the signature stored as its SHA-256, and one verification case
 per outcome. NIST is the source of these vectors; each file is a subset of
 them with fields renamed. Regenerate them with `tools/l1-acvp-vectors.py`,
 not by hand.
+
+## Starknet L1
+
+`l1_account_vectors.json` covers two raw key-generation seeds per scheme.
+`l1_wallet_vectors.json` exercises BIP-39, SLIP-0021, the scheme label, the
+account index and the transaction authorization. The last case includes a
+non-ASCII passphrase and the largest valid index. The digest covers every
+byte of the authorization. These inputs are public and must never hold funds.
+
+For regeneration use a clean checkout of
+[starknet-l1](https://github.com/starkware-libs/starknet-l1/tree/669b40ae36b21ae47023bd763af514fe44862fbe)
+at that exact revision as `$NODE`, Python 3.11+ and OpenSSL with SLH-DSA
+(tested with 3.6.5). The node supplies tags 1–3 and OpenSSL supplies 1 and 4.
+The tool requires both to agree on tag 1, including the full signature.
+
+```sh
+mkdir -p "$NODE/crates/ledger_core/examples"
+cp tools/l1-account-vectors.rs "$NODE/crates/ledger_core/examples/l1_vectors.rs"
+(cd "$NODE" && cargo build --locked --release -p ledger_core --example l1_vectors)
+python3 tools/l1-wallet-vectors.py "$NODE/target/release/examples/l1_vectors"
+```

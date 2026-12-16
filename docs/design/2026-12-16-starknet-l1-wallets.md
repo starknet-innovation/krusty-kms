@@ -1,0 +1,57 @@
+# Starknet L1 wallet support
+
+## Decision and scope
+
+Issues #319–327 need one signer and one codec that wallets can test against a
+live node. Target the [public devnet at
+669b40a](https://github.com/starkware-libs/starknet-l1/tree/669b40ae36b21ae47023bd763af514fe44862fbe).
+The upstream protocol is experimental. Its first byte alone cannot distinguish
+all development formats. Pin the revision in CI, reject unknown fields and
+trailing bytes, and review the wire contract before changing the pin. No
+fallback decoder or alternate digest is tried on failure.
+
+The KMS crate owns keys, domain separation, configuration rules, byte layout
+and signature checks. WASM and the native ABI own representation, lengths,
+memory and error translation. Wallets supply the network parameters, current
+state and signer identity. Only the devnet test performs network I/O.
+
+## Invariants and failure modes
+
+- Keep the BIP-39 and SLIP-0021 derivation and single-key addresses unchanged.
+  A declaration instead commits to the complete canonical definition and a
+  32-byte salt. Changes preserve the original address. At nonce zero, verify
+  the declaration against the sender and its owner against the declared keys.
+- Validate ordered, distinct keys and watchtowers, threshold, delays and
+  recovery together. Applying a partial change constructs a new definition.
+  A failure leaves the old one untouched. Distinguish structural checks from
+  checks against supplied network limits and account state.
+- Follow the reference's action encoding, including its declaration option,
+  signer set and network. Sign exactly the domain-separated body digest.
+  The kind and signatures are outside that digest. Check the expected roles,
+  then signatures. A valid signature alone does not establish key ownership.
+- Limit lists before traversal or allocation. At most eight keys, eight
+  watchtowers, sixteen transfers, two authorizations and 17,121 bytes per
+  authorization. Reject unknown schemes separately from invalid signatures.
+  No signing retries, implicit state, cached secret keys or ambient network.
+- Use the same four primitives across browser and mobile. Check lengths and
+  numeric ranges before conversion. Never include secrets in errors. A
+  signing failure returns no signature. Document copies the runtime retains.
+- Keep hashing work bounded by the two FIPS parameter sets. Measure complete
+  signing calls including derivation and self-verification. Remove allocation
+  from repeated hashing without changing hash inputs or wiping guarantees.
+
+## Acceptance and rollout
+
+Compare byte strings with independent public reference fixtures. Exercise
+invalid lengths, list counts, tags, network changes, wrong roles, malformed
+configurations and corrupted signatures. Require native and WASM approval
+of the same test vectors and a real node's acceptance of a signed transfer.
+Run the wrapper consumers against the actual shared library. Test optimized
+builds as well as debug builds. Time phone hardware separately.
+
+Keep this feature change additive. A focused release after merge owns the
+workspace version, dated release entry and protected publication (#325).
+Before publication, rollback is a revert of the feature. After publication,
+preserve deterministic derivations and distinguish any incompatible network
+revision explicitly. A changed address for valid inputs needs a major version
+and a recovery plan. No production funds should depend on a devnet format.

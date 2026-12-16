@@ -72,8 +72,10 @@ mod scheme;
 mod sha2_suite;
 
 #[cfg(test)]
+#[path = "../tests/unit/l1_account/acvp.rs"]
 mod acvp_tests;
 #[cfg(test)]
+#[path = "../tests/unit/l1_account/signer.rs"]
 mod tests;
 
 use crate::mnemonic::mnemonic_to_seed;
