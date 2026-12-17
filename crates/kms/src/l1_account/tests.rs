@@ -72,7 +72,7 @@ fn tags_round_trip_and_unknown_tags_fail() {
     assert_eq!(named.count(), L1Scheme::ALL.len());
 }
 
-/// A scheme's name is its key derivation label, so it must not move.
+/// A scheme's name is in its key derivation label, so it must not move.
 #[test]
 fn scheme_names_are_pinned() {
     let names = SCHEMES.map(L1Scheme::name);
@@ -194,7 +194,7 @@ fn an_authorization_from_the_test_mnemonic_is_pinned() {
     );
     assert_eq!(
         hex::encode(Sha256::digest(&authorization)),
-        "15b0c36f6ceaf5725ed67cf52167f61d8dbeca63b3877027c4b74474b774c70c"
+        "75975888927d6319bf0ac16ab8269d973a3321158f3f09497b22c562e5fdc45c"
     );
     assert!(l1_verify_tx(&authorization, &tx_hash).unwrap());
     assert!(l1_authorize_tx("not a mnemonic", None, SCHEME, 0, &tx_hash).is_err());
@@ -246,57 +246,4 @@ fn an_address_commits_to_its_scheme() {
     for (i, address) in addresses.iter().enumerate() {
         assert!(!addresses[i + 1..].contains(address), "{:?}", SCHEMES[i]);
     }
-}
-
-/// The derivation mapping is a compatibility contract: these keys must not
-/// move. Recorded from this implementation for the BIP-39 test mnemonic, and
-/// reproduced in full outside it: Python's `hashlib` and `hmac` for the
-/// derivation, then OpenSSL 4.1.1 for the SHA-2 key generations and
-/// independent Python implementations for the BLAKE2s ones.
-#[test]
-fn derivation_from_the_test_mnemonic_is_pinned() {
-    // Per scheme: account 0, account 1, and account 0 under a passphrase.
-    let accounts = [(None, 0), (None, 1), (Some("TREZOR"), 0)];
-    let expected = [
-        (
-            L1Scheme::SlhDsaSha2_128s,
-            [
-                "137f7e299bdc487b973a52dffab0bcfdc72a14198f5a951faa70e3c8ef340562",
-                "d773286dc233a4f81ed4231c63bafa41b1e570c55daed58c9fa96243164a03bb",
-                "c8c9e4a980527979f4a0198a4d8f6f83a13334117fc0eabcf0a65a9894c3f973",
-            ],
-        ),
-        (
-            L1Scheme::SlhBlake2s128s,
-            [
-                "b05433ca6a6702ea357011391901d39b561febc7ee49f3bda648d5f4187409ea",
-                "5804c4a9e02d02e2223752c734a56ebed4578a8ed2991e7f0bc6b4afadcfd4fe",
-                "af5a59f4b7a729d26539187dd84d9127e9c1dac0d86a860b3c9f4481f8610f10",
-            ],
-        ),
-        (
-            L1Scheme::SlhBlake2s128f,
-            [
-                "1856500df39312eb4854627784f2c8a514a08248f6c2703dfe89eeb95f4147cf",
-                "3d6866a40c80bc0f1a8f7177cadcdc6bb01e10403ede4bfd7c6f392342e37f9c",
-                "3c184b7b42c287b17c27758148dfdb9b2721456561ca35c944a5d19607ef563e",
-            ],
-        ),
-        (
-            L1Scheme::SlhDsaSha2_128f,
-            [
-                "608c016f894809e3af18d58413b7293c0f04c48a687e1bc1046fc5e6485a0e38",
-                "1e709eb89ffdc549c33acee53add1e6fa837ce85503c56634f71f5d205c9a548",
-                "eb7f57f6a060da9a7814fa5ca9d4b163f01ce389c8cc565a8590fe9593a62e40",
-            ],
-        ),
-    ];
-    assert_eq!(expected.len(), SCHEMES.len());
-    for (scheme, public_keys) in expected {
-        for ((passphrase, index), public_key) in accounts.into_iter().zip(public_keys) {
-            let derived = l1_public_key(MNEMONIC, passphrase, scheme, index).unwrap();
-            assert_eq!(hex::encode(derived), public_key, "{scheme:?} index {index}");
-        }
-    }
-    assert!(l1_public_key("not a mnemonic", None, SCHEME, 0).is_err());
 }

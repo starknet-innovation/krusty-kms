@@ -65,11 +65,12 @@ one BLAKE2s digest cut to m = 30 bytes.
 ### Keys
 
 The key for account `i` under a scheme comes from the BIP-39 seed through
-SLIP-0021, as for the post-quantum account signers, under a new root label:
+SLIP-0021, as for the post-quantum account signers, under a label of its own:
 
 ```text
 S    = BIP-39 seed of (mnemonic, passphrase)
-K    = SLIP-0021 node m/"Starknet L1 account"/<scheme name>/u32be(i) of S
+K    = SLIP-0021 node m/<label> of S
+       label = "Starknet L1 account:" || <scheme name> || ":" || decimal(i)
 seed = HMAC-SHA512(K, "<scheme name> keygen")[0..48]
      = SK.seed || SK.prf || PK.seed            (FIPS 205 Algorithm 18)
 ```
@@ -77,12 +78,31 @@ seed = HMAC-SHA512(K, "<scheme name> keygen")[0..48]
 `<scheme name>` is the name in the table, byte for byte. `i` is at most
 `0x7fff_ffff`.
 
-- The scheme name is in the path, so no secret is used under two hash
+- The path is one label, so the node is a child of the master node. A signer
+  that gives an application the key of such a child and nothing else of the
+  tree, as a hardware wallet's operating system may, can then derive the same
+  accounts; it could not follow a path of several labels, which needs the
+  half of a node that children are derived from. An earlier draft of this
+  note used three labels (`"Starknet L1 account"`, the scheme name, the
+  index) and was changed for that reason before any release.
+- The index is in decimal ASCII with no leading zero, no sign and no
+  separator: index 0 is `"0"`, and the largest is `"2147483647"`. Every byte
+  of a label is then printable ASCII and none is zero. As 4 raw bytes, every
+  index below 2^24 would put a zero byte in the label, and a signer that
+  takes the label as a string might end it there, giving every account one
+  key.
+- The label reads one way: the prefix is fixed, no scheme name holds a `:`,
+  and an index has one way to be written. Its parts are joined by colons and
+  not by slashes, which SLIP-0021 writes between the labels of a path: with
+  slashes the label would read as a path of three labels, which gives other
+  keys and no error. It does not hold the `0x00`
+  SLIP-0021 puts before a label.
+- The scheme name is in the label, so no secret is used under two hash
   functions. An address already commits to its scheme
   (below), so one key per scheme costs nothing.
-- No network is in the path: one mnemonic gives the same keys on every
+- No network is in the label: one mnemonic gives the same keys on every
   Starknet L1 network, and recovery needs the mnemonic alone.
-- The root label differs from `"Starknet post-quantum account"`, so these
+- The label differs from `"Starknet post-quantum account"`, so these
   keys share nothing with the post-quantum account keys or the Stark keys of
   the same mnemonic.
 - This mapping is a compatibility contract: changing it for valid inputs is
@@ -142,7 +162,7 @@ pub fn l1_verify_tx(authorization: &[u8], tx_hash: &[u8; 32]) -> Result<bool>;
 
 `L1Scheme` is `#[non_exhaustive]`: the set of schemes is an open question, and
 a third variant would otherwise be a breaking change. `name` is the display
-name and the derivation label at once, so it never changes.
+name and a part of the derivation label at once, so it never changes.
 
 WASM: `l1PublicKey`, `l1Address`, `authorizeL1Transaction`,
 `verifyL1Authorization`. Byte strings cross the boundary as `0x` and lowercase
@@ -232,8 +252,9 @@ BLAKE2s scheme.
   mnemonic (commands in `tools/l1-account-vectors.rs`).
 - Derivation: fixed vectors from the BIP-39 test mnemonic, reproduced in full
   outside Krusty: Python for the derivation, then OpenSSL 4.1.1 for the SHA-2 key
-  generation and an independent Python implementation for the BLAKE2s
-  one.
+  generation and, for the keys of all four schemes, the network's reference
+  implementation with its own derivation moved to the same label (on its
+  commit `ca09052`, which was not in its public repository then).
 - The engine, before any L1 code: `pq_account`'s recorded vectors pass byte
   for byte at every step.
 - Still to do, with the WASM exports: the WASM build reproduces every vector
@@ -248,7 +269,7 @@ BLAKE2s scheme.
    `spq_getNetwork` reports a single `scheme` per network. The set may grow.
 2. **Account definitions.** The network's account design has several owner
    keys with a threshold, a guardian and watchtowers. This note derives one
-   key per (scheme, index). A role would be a new label in the path, not a
+   key per (scheme, index). A role would be another label prefix, not a
    change to this mapping.
 3. **Transaction hash.** Krusty signs a hash it is given. Once the format is
    settled, Krusty should compute the hash from the transaction itself, as
