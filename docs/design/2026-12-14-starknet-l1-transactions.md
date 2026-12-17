@@ -322,10 +322,16 @@ For the signed transaction:
   guardian, at the two 128f schemes. They hold the encoding to the body's
   bytes followed by the two lists, decode it back, and pin the SHA-256 of
   three encodings: both lists, the sender's alone, the guardian's alone.
-  The pins are of Krusty's own output.
+  The pins are of Krusty's own output, and of the reference's: on its commit
+  `95a213b`, with its own derivation of a wallet's keys moved to one label
+  the same way, it derives the same four keys from the same four seeds and
+  signs the same hash into the same four authorizations, which assemble
+  into the same three encodings.
 - Outside the repository: the reference, in the same throwaway program at
-  `817082f`, decodes those three encodings and one with two empty lists,
-  and accepts each in `verify_stateless`.
+  `817082f`, decoded those three encodings as they were under the earlier
+  three-label derivation, and one with two empty lists, and accepted each in
+  `verify_stateless`. That check was not run again on the encodings of the
+  one-label keys.
 - Outside the repository, in the other direction: Krusty decodes and
   verifies a transaction the reference built and signed, with four owner
   authorizations of two schemes and one guardian authorization at 128s.

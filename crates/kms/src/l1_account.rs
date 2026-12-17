@@ -20,13 +20,20 @@
 //!
 //! ```text
 //! S    = BIP-39 seed of (mnemonic, passphrase)
-//! K    = SLIP-0021 node m/"Starknet L1 account"/<scheme name>/u32be(i) of S
+//! K    = SLIP-0021 node m/<label> of S
+//!        label = "Starknet L1 account/" || <scheme name> || "/" || u32be(i)
 //! seed = HMAC-SHA512(K, "<scheme name> keygen")[0..48]
 //!      = SK.seed || SK.prf || PK.seed            (FIPS 205 Algorithm 18)
 //! ```
 //!
-//! The scheme name is in the path, so no secret is ever used under two hash
-//! functions or two parameter sets. No network is in the path: one mnemonic
+//! The path is one label, so the node is a child of the master node: a
+//! signer that gives an application the key of such a child and nothing else
+//! of the tree, as a hardware wallet may, derives the same accounts. The
+//! label reads one way: no scheme name holds a `/`, and the index is its last
+//! 4 bytes. It does not hold the `0x00` SLIP-0021 puts before a label.
+//!
+//! The scheme name is in the label, so no secret is ever used under two hash
+//! functions or two parameter sets. No network is in the label: one mnemonic
 //! gives the same keys on every Starknet L1 network. This mapping is a
 //! compatibility contract: it must not change for valid inputs.
 //!
@@ -78,7 +85,7 @@ mod tests;
 
 use crate::mnemonic::mnemonic_to_seed;
 use crate::slh::{N, SEED_LEN};
-use crate::zeroizing_hmac::{hmac, slip21_key};
+use crate::zeroizing_hmac::{hmac, slip21_child_key};
 use ::blake2::{Blake2s256, Digest};
 use krusty_kms_common::{KmsError, Result};
 use scheme::L1Key;
@@ -108,7 +115,11 @@ pub const L1_MAX_AUTHORIZATION_BYTES: usize = {
 /// Bytes of a BIP-39 seed.
 const BIP39_SEED_BYTES: usize = 64;
 
-const SLIP21_ROOT_LABEL: &[u8] = b"Starknet L1 account";
+/// What every account's SLIP-0021 label starts with.
+const SLIP21_LABEL_PREFIX: &[u8] = b"Starknet L1 account/";
+/// Between the scheme name and the account index in a label. No scheme name
+/// holds it.
+const SLIP21_LABEL_SEPARATOR: u8 = b'/';
 const KEYGEN_SUFFIX: &[u8] = b" keygen";
 /// Context string of a transaction authorization.
 const TX_AUTHORIZATION_CONTEXT: &[u8; 24] = b"SNPQ/TX-AUTHORIZATION/v0";
@@ -119,6 +130,18 @@ const ADDRESS_TAG: &[u8; 15] = b"SNPQ/ADDRESS/v0";
 
 /// Largest account index, as for BIP-32 non-hardened indices.
 const MAX_ACCOUNT_INDEX: u32 = 0x7fff_ffff;
+
+/// The SLIP-0021 label of account `account_index` under `scheme`: the prefix,
+/// the scheme name, the separator, then the index as 4 bytes, big-endian.
+fn account_label(scheme: L1Scheme, account_index: u32) -> Vec<u8> {
+    [
+        SLIP21_LABEL_PREFIX,
+        scheme.name().as_bytes(),
+        &[SLIP21_LABEL_SEPARATOR],
+        &account_index.to_be_bytes(),
+    ]
+    .concat()
+}
 
 /// The key pair of `scheme` for account `account_index`.
 fn key_pair(seed: &[u8], scheme: L1Scheme, account_index: u32) -> Result<L1Key> {
@@ -133,10 +156,7 @@ fn key_pair(seed: &[u8], scheme: L1Scheme, account_index: u32) -> Result<L1Key> 
         )));
     }
     let name = scheme.name().as_bytes();
-    let k = slip21_key(
-        seed,
-        &[SLIP21_ROOT_LABEL, name, &account_index.to_be_bytes()],
-    )?;
+    let k = slip21_child_key(seed, &account_label(scheme, account_index))?;
     let expanded = hmac::<Sha512, 64>(k.as_ref(), &[name, KEYGEN_SUFFIX])?;
     let mut keygen_seed = Zeroizing::new([0u8; SEED_LEN]);
     keygen_seed.copy_from_slice(&expanded[..SEED_LEN]);

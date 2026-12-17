@@ -4,6 +4,7 @@
 //! authorization is compared through its SHA-256.
 
 use super::*;
+use crate::zeroizing_hmac::slip21_key;
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 
@@ -72,7 +73,7 @@ fn tags_round_trip_and_unknown_tags_fail() {
     assert_eq!(named.count(), L1Scheme::ALL.len());
 }
 
-/// A scheme's name is its key derivation label, so it must not move.
+/// A scheme's name is in its key derivation label, so it must not move.
 #[test]
 fn scheme_names_are_pinned() {
     let names = SCHEMES.map(L1Scheme::name);
@@ -194,7 +195,7 @@ fn an_authorization_from_the_test_mnemonic_is_pinned() {
     );
     assert_eq!(
         hex::encode(Sha256::digest(&authorization)),
-        "15b0c36f6ceaf5725ed67cf52167f61d8dbeca63b3877027c4b74474b774c70c"
+        "590b1358b8604a6a2e8cb6b3465c745daa88647d59a981080ca2b3e1e0722036"
     );
     assert!(l1_verify_tx(&authorization, &tx_hash).unwrap());
     assert!(l1_authorize_tx("not a mnemonic", None, SCHEME, 0, &tx_hash).is_err());
@@ -248,11 +249,58 @@ fn an_address_commits_to_its_scheme() {
     }
 }
 
+/// An account's label, byte for byte: the prefix, the scheme name, a slash,
+/// then the index as 4 bytes, big-endian, with nothing before or after.
+#[test]
+fn an_account_label_is_the_prefix_the_scheme_a_slash_and_four_index_bytes() {
+    assert_eq!(
+        account_label(L1Scheme::SlhDsaSha2_128s, 0),
+        b"Starknet L1 account/SLH-DSA-SHA2-128s/\x00\x00\x00\x00"
+    );
+    assert_eq!(
+        account_label(L1Scheme::SlhBlake2s128s, MAX_ACCOUNT_INDEX),
+        b"Starknet L1 account/SLH-BLAKE2s-128s/\x7f\xff\xff\xff"
+    );
+    assert_eq!(
+        account_label(L1Scheme::SlhBlake2s128f, 0x0102_0304),
+        b"Starknet L1 account/SLH-BLAKE2s-128f/\x01\x02\x03\x04"
+    );
+    assert_eq!(
+        account_label(L1Scheme::SlhDsaSha2_128f, 1),
+        b"Starknet L1 account/SLH-DSA-SHA2-128f/\x00\x00\x00\x01"
+    );
+    // The slash after a scheme name ends it only if no name holds one.
+    let with_a_slash = SCHEMES
+        .map(L1Scheme::name)
+        .iter()
+        .filter(|name| name.contains('/'))
+        .count();
+    assert_eq!(with_a_slash, 0);
+}
+
+/// The account's node is a child of the master node at one label. The same
+/// three parts as three labels are another node, with another key.
+#[test]
+fn an_account_node_is_one_label_under_the_master_node() {
+    let seed = mnemonic_to_seed(MNEMONIC, "").unwrap();
+    let key = |labels: &[&[u8]]| hex::encode(slip21_key(&seed, labels).unwrap());
+    assert_eq!(
+        key(&[&account_label(SCHEME, 1)]),
+        "0cad8536403262eae9dc1d1f246c58e0a4e8961de321fd66423b2b1d6c8c544a"
+    );
+    assert_eq!(
+        key(&[b"Starknet L1 account", b"SLH-DSA-SHA2-128s", &[0, 0, 0, 1]]),
+        "fc794d23099558701cb88e4034e35e672d6d05f2e752402ff7f3d0ae91ce5583"
+    );
+}
+
 /// The derivation mapping is a compatibility contract: these keys must not
 /// move. Recorded from this implementation for the BIP-39 test mnemonic, and
 /// reproduced in full outside it: Python's `hashlib` and `hmac` for the
-/// derivation, then OpenSSL 4.1.1 for the SHA-2 key generations and
-/// independent Python implementations for the BLAKE2s ones.
+/// derivation, then OpenSSL 4.1.1 for the SHA-2 key generations and, for all
+/// four schemes, the network's reference implementation with its own
+/// derivation moved to one label the same way (on its commit `95a213b`, which
+/// has the four schemes and was not in its public repository then).
 #[test]
 fn derivation_from_the_test_mnemonic_is_pinned() {
     // Per scheme: account 0, account 1, and account 0 under a passphrase.
@@ -261,33 +309,33 @@ fn derivation_from_the_test_mnemonic_is_pinned() {
         (
             L1Scheme::SlhDsaSha2_128s,
             [
-                "137f7e299bdc487b973a52dffab0bcfdc72a14198f5a951faa70e3c8ef340562",
-                "d773286dc233a4f81ed4231c63bafa41b1e570c55daed58c9fa96243164a03bb",
-                "c8c9e4a980527979f4a0198a4d8f6f83a13334117fc0eabcf0a65a9894c3f973",
+                "ce9d1e75928e0e8aea392e78feb82ccb8f7be8b5c966dd5d18f78f60e8b018eb",
+                "003f229b220a68cee47b54991acebb32fe6851f052823036b63aee951e425d79",
+                "54b003aa7e2f7f4c8299ea632706a6f8b0a62e4e960e9e44feb3b1a8672b33e9",
             ],
         ),
         (
             L1Scheme::SlhBlake2s128s,
             [
-                "b05433ca6a6702ea357011391901d39b561febc7ee49f3bda648d5f4187409ea",
-                "5804c4a9e02d02e2223752c734a56ebed4578a8ed2991e7f0bc6b4afadcfd4fe",
-                "af5a59f4b7a729d26539187dd84d9127e9c1dac0d86a860b3c9f4481f8610f10",
+                "7aea5d8f9d46461aff16cd31e1d03386a7c3dac902ae68a2e3f1b2a77ce2b6a0",
+                "192c0f208842b47162cefa80d88c8f6d0c0400f7bb5ca5df9fb15832947f27e7",
+                "64192c6b696f36647bfc0999cec0c040d5c19d17f290231aa2084cd4b7982805",
             ],
         ),
         (
             L1Scheme::SlhBlake2s128f,
             [
-                "1856500df39312eb4854627784f2c8a514a08248f6c2703dfe89eeb95f4147cf",
-                "3d6866a40c80bc0f1a8f7177cadcdc6bb01e10403ede4bfd7c6f392342e37f9c",
-                "3c184b7b42c287b17c27758148dfdb9b2721456561ca35c944a5d19607ef563e",
+                "498a5ba0f5fc12ddafe5e2f97cd7bda80d33cc5589059212aae6df5d02c57e31",
+                "0604b71885b56c62134d466c01f568333f0391518f470f4cac1338b40117ae21",
+                "ccbbef06151e7c45f9fa9c6fbab5dca5e24749fe775604ca2d124c84ee9fae73",
             ],
         ),
         (
             L1Scheme::SlhDsaSha2_128f,
             [
-                "608c016f894809e3af18d58413b7293c0f04c48a687e1bc1046fc5e6485a0e38",
-                "1e709eb89ffdc549c33acee53add1e6fa837ce85503c56634f71f5d205c9a548",
-                "eb7f57f6a060da9a7814fa5ca9d4b163f01ce389c8cc565a8590fe9593a62e40",
+                "c80893b3b2d9c2fd934b1c036cf373770fe86a4eaa1aa64b46b17732178ce44c",
+                "f91243833a6bc62e23456214278cb0505a05aaec05e0630507ade619852ddc85",
+                "3823f0d722c14afcfe82178870f778064cfbe66945bfa9b44077bf0b105febeb",
             ],
         ),
     ];
