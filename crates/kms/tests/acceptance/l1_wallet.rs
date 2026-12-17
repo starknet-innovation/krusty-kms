@@ -15,6 +15,37 @@ struct Wallet {
     authorization_sha256: String,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Derivation {
+    mnemonic: String,
+    passphrase: String,
+    account_index: u32,
+    tag: u8,
+    public_key: String,
+    address: String,
+}
+
+#[test]
+fn every_published_wallet_derivation_matches() {
+    let rows: [Derivation; 16] =
+        serde_json::from_str(include_str!("../fixtures/l1_derivation_vectors.json")).unwrap();
+    let mut covered = std::collections::BTreeSet::new();
+    for row in rows {
+        let scheme = L1Scheme::from_tag(row.tag).unwrap();
+        let pass = Some(row.passphrase.as_str());
+        let key = l1_public_key(&row.mnemonic, pass, scheme, row.account_index).unwrap();
+        assert_eq!(hex::encode(key), row.public_key);
+        assert_eq!(hex::encode(l1_address(scheme, &key)), row.address);
+        covered.insert((row.tag, row.account_index, row.passphrase));
+    }
+    for tag in 1..=4 {
+        for (index, pass) in [(0, ""), (1, ""), (0, "TREZOR"), (0x7fff_ffff, "")] {
+            assert!(covered.contains(&(tag, index, pass.to_string())));
+        }
+    }
+}
+
 #[test]
 fn wallets_match_public_node_and_openssl() {
     let data = include_str!("../fixtures/l1_wallet_vectors.json");

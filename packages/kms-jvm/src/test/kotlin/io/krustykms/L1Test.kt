@@ -50,22 +50,26 @@ class L1Test {
         val requests = fixture("request") as Map<*, *>
         val vectors = fixture("devnet") as List<*>
         assertEquals(11, vectors.size)
+        val definitions = fixture("definition") as List<*>
+        assertEquals(2, definitions.size)
+        for (item in definitions) {
+            val record = item as Map<*, *>
+            val encoded = l1DevnetEncodeDefinition(JsonOutput.toJson(record["request"]))
+            assertEquals(record["encoded"], hex.formatHex(encoded))
+        }
         for (item in vectors) {
             val vector = item as Map<*, *>
             val request = requests[vector["name"]] as Map<*, *>
-            request["declaration"]?.let {
-                assertEquals(vector["address"], hex.formatHex(l1DeclaredAddress(JsonOutput.toJson(it))))
-            }
-            val body = l1EncodeBody(JsonOutput.toJson(request))
-            val hash = l1TransactionHash(body)
+            val body = l1DevnetEncodeBody(JsonOutput.toJson(request))
+            val hash = l1DevnetTransactionHash(body)
             assertEquals(vector["body"], hex.formatHex(body))
             assertEquals(vector["hash"], hex.formatHex(hash))
-            fun sign(index: Int) = authorizeL1Transaction(words, null, 3, index, hash)
-            val owner = if (request["signer_set"] == "guardian") null else sign(0)
-            val guardian = if (request["signer_set"] == "owner") null else sign(1)
-            val transaction = l1EncodeTransaction(body, owner, guardian)
+            fun sign(tag: Int, index: Int) = authorizeL1Transaction(words, null, tag, index, hash)
+            val owner = if (request["signer_set"] == "guardian") null else sign(3, 0)
+            val guardian = if (request["signer_set"] == "owner") null else sign(vector["guardian_tag"] as Int, 1)
+            val transaction = l1DevnetEncodeTransaction(body, owner, guardian)
             assertEquals(vector["signed_sha256"], digest(transaction))
-            assertThrows(KmsException::class.java) { l1EncodeTransaction(body, null, null) }
+            assertThrows(KmsException::class.java) { l1DevnetEncodeTransaction(body, null, null) }
         }
     }
 
@@ -80,7 +84,7 @@ class L1Test {
         }
         assertThrows(KmsException::class.java) { l1PublicKey(words, null, 3, -1) }
         assertThrows(KmsException::class.java) { l1Address(3, ByteArray(31)) }
-        assertThrows(KmsException::class.java) { l1EncodeBody("{}") }
+        assertThrows(KmsException::class.java) { l1DevnetEncodeBody("{}") }
         assertThrows(KmsException::class.java) { authorizeL1Transaction(words, null, 3, 0, ByteArray(0)) }
         assertThrows(KmsException::class.java) { verifyL1Authorization(byteArrayOf(0), hash) }
         assertThrows(KmsException::class.java) { verifyL1Authorization(ByteArray(17122), hash) }

@@ -3,7 +3,7 @@
 use crate::numeric_input;
 use js_sys::JsString;
 use krusty_kms::l1_account::{L1_MAX_AUTHORIZATION_BYTES, L1_MAX_TEXT_BYTES};
-use krusty_kms::l1_devnet::{AccountDeclaration, ActionBody, Transaction};
+use krusty_kms::l1_devnet::{AccountDefinition, ActionBody, Transaction};
 use krusty_kms::l1_devnet::{L1_MAX_BODY_BYTES, L1_MAX_JSON_BYTES};
 use krusty_kms::L1Scheme;
 use wasm_bindgen::prelude::*;
@@ -86,11 +86,6 @@ fn fixed(text: &JsString) -> Result<[u8; 32], JsValue> {
         .map_err(|_| error("Expected 32 bytes"))
 }
 
-fn body(text: &JsString) -> Result<ActionBody, JsValue> {
-    ActionBody::decode(&decode(text, 1, L1_MAX_BODY_BYTES)?)
-        .map_err(|_| error("Invalid L1 action body"))
-}
-
 /// Derive the 32-byte public key. Supply null or undefined for no passphrase.
 #[wasm_bindgen(js_name = l1PublicKey)]
 pub fn l1_public_key(
@@ -126,19 +121,19 @@ pub fn l1_address(
     )))
 }
 
-/// Compute the address of an initial declaration including its public salt.
-#[wasm_bindgen(js_name = l1DeclaredAddress)]
-pub fn l1_declared_address(
-    #[wasm_bindgen(unchecked_param_type = "string")] declaration_json: JsString,
+/// Encode a complete devnet account definition from wallet JSON.
+#[wasm_bindgen(js_name = l1DevnetEncodeDefinition)]
+pub fn l1_devnet_encode_definition(
+    #[wasm_bindgen(unchecked_param_type = "string")] definition_json: JsString,
 ) -> Result<String, JsValue> {
-    let declaration = AccountDeclaration::from_wallet_json(&json(&declaration_json)?)
-        .map_err(|_| error("Invalid L1 declaration"))?;
-    Ok(hex(&declaration.address()))
+    let definition = AccountDefinition::from_wallet_json(&json(&definition_json)?)
+        .map_err(|_| error("Invalid L1 definition"))?;
+    Ok(hex(&definition.encode()))
 }
 
 /// Build a canonical action body from wallet JSON. Wide integers are decimal strings.
-#[wasm_bindgen(js_name = l1EncodeBody)]
-pub fn l1_encode_body(
+#[wasm_bindgen(js_name = l1DevnetEncodeBody)]
+pub fn l1_devnet_encode_body(
     #[wasm_bindgen(unchecked_param_type = "string")] body_json: JsString,
 ) -> Result<String, JsValue> {
     let bytes = ActionBody::from_wallet_json(&json(&body_json)?)
@@ -148,12 +143,11 @@ pub fn l1_encode_body(
 }
 
 /// Validate and hash canonical action bytes, including the network and signer set.
-#[wasm_bindgen(js_name = l1TransactionHash)]
-pub fn l1_transaction_hash(
+#[wasm_bindgen(js_name = l1DevnetTransactionHash)]
+pub fn l1_devnet_transaction_hash(
     #[wasm_bindgen(unchecked_param_type = "string")] body_hex: JsString,
 ) -> Result<String, JsValue> {
-    let hash = body(&body_hex)?
-        .tx_hash()
+    let hash = ActionBody::hash_encoded(&decode(&body_hex, 1, L1_MAX_BODY_BYTES)?)
         .map_err(|_| error("Invalid L1 action"))?;
     Ok(hex(&hash))
 }
@@ -195,20 +189,17 @@ pub fn verify_l1_authorization(
 }
 
 /// Verify the required signatures and return bytes for spq_submitTransaction.
-#[wasm_bindgen(js_name = l1EncodeTransaction)]
-pub fn l1_encode_transaction(
+#[wasm_bindgen(js_name = l1DevnetEncodeTransaction)]
+pub fn l1_devnet_encode_transaction(
     #[wasm_bindgen(unchecked_param_type = "string")] body_hex: JsString,
     #[wasm_bindgen(unchecked_param_type = "string | null | undefined")] owner: Option<JsString>,
     #[wasm_bindgen(unchecked_param_type = "string | null | undefined")] guardian: Option<JsString>,
 ) -> Result<String, JsValue> {
     let authorization = |value: JsString| decode(&value, 1, L1_MAX_AUTHORIZATION_BYTES);
-    let transaction = Transaction {
-        body: body(&body_hex)?,
-        owner: owner.map(authorization).transpose()?,
-        guardian: guardian.map(authorization).transpose()?,
-    };
-    let signed = transaction
-        .encode()
+    let body = decode(&body_hex, 1, L1_MAX_BODY_BYTES)?;
+    let owner = owner.map(authorization).transpose()?;
+    let guardian = guardian.map(authorization).transpose()?;
+    let signed = Transaction::encode_parts(&body, owner.as_deref(), guardian.as_deref())
         .map_err(|_| error("Invalid L1 transaction"))?;
     Ok(hex(&signed))
 }

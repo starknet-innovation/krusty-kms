@@ -1,5 +1,5 @@
 //! Public devnet oracle for tools/l1-wallet-vectors.py. Build as an example
-//! in ledger_core at 669b40a. Only feed the public fixture inputs.
+//! in ledger_core at 394f72f. Only feed the public fixture inputs.
 use ledger_core::authorization::{SignatureScheme, SigningKey};
 use ledger_core::encoding::Encode;
 use ledger_core::transaction::TxHash;

@@ -1,5 +1,6 @@
 //! Strict JSON primitives shared by all wallet bindings.
 
+use super::SignerSet;
 use serde::de::{self, Deserialize, Deserializer, Error, Visitor};
 use std::{fmt, marker::PhantomData, str::FromStr};
 
@@ -76,6 +77,16 @@ impl<'de> Deserialize<'de> for Address {
 impl<const MAX: usize> List<Address, MAX> {
     pub(super) fn addresses(self) -> Vec<[u8; 32]> {
         self.0.into_iter().map(|address| address.0).collect()
+    }
+}
+
+/// Require a literal string, as for addresses and unsigned decimals.
+pub(super) fn signer_set<'de, D: Deserializer<'de>>(d: D) -> Result<SignerSet, D::Error> {
+    match <&str>::deserialize(d)? {
+        "owner" => Ok(SignerSet::Owner),
+        "both" => Ok(SignerSet::Both),
+        "guardian" => Ok(SignerSet::Guardian),
+        _ => Err(D::Error::custom("invalid signer set")),
     }
 }
 

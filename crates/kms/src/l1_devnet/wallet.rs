@@ -5,15 +5,15 @@ mod fields;
 
 use super::codec::malformed;
 use super::{
-    AccountDeclaration, AccountDefinition, Action, ActionBody, DefinitionChange, GuardianChange,
-    L1Transfer, RecoveryDelay, SignerSet, L1_MAX_KEYS, L1_MAX_TRANSFERS, L1_MAX_WATCHTOWERS,
+    AccountDefinition, Action, ActionBody, DefinitionChange, GuardianChange, L1Transfer,
+    RecoveryDelay, SignerSet, L1_MAX_KEYS, L1_MAX_TRANSFERS, L1_MAX_WATCHTOWERS,
 };
-use fields::{decimal, present, Address, List, Object};
+use fields::{decimal, present, signer_set, Address, List, Object};
 use krusty_kms_common::Result;
 use serde::{de::DeserializeOwned, Deserialize};
 
 /// Maximum UTF-8 input length of one wallet JSON request. Includes whitespace.
-/// The maximal public declaration and 16 transfers fit in half this space when compact.
+/// A compact request with 16 transfers fits in half this space.
 pub const L1_MAX_JSON_BYTES: usize = 8192;
 
 fn parse<T: DeserializeOwned>(text: &str) -> Result<T> {
@@ -39,21 +39,21 @@ struct Definition {
     guardian: Option<Address>,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Declaration {
-    definition: Object<Definition>,
-    salt: Address,
-}
-
 fn recovery(seconds: Option<u64>) -> RecoveryDelay {
     seconds.map_or(RecoveryDelay::Never, RecoveryDelay::After)
 }
 
-impl Declaration {
-    fn checked(self) -> Result<AccountDeclaration> {
-        let def = self.definition.0;
-        let definition = AccountDefinition::new(
+impl AccountDefinition {
+    /// Parse a wallet definition. All seven fields are required, including
+    /// the nullable fields `recovery_delay_seconds` and
+    /// `guardian`. See the schema in `docs/l1-wallets.md`.
+    ///
+    /// # Errors
+    ///
+    /// Malformed, ambiguous or oversized input, or an invalid definition.
+    pub fn from_wallet_json(text: &str) -> Result<Self> {
+        let def: Definition = parse(text)?;
+        Self::new(
             def.key_hashes.addresses(),
             def.threshold,
             def.transfer_delay_seconds,
@@ -61,24 +61,7 @@ impl Declaration {
             recovery(def.recovery_delay_seconds),
             def.watchtowers.addresses(),
             def.guardian.map(|address| address.0),
-        )?;
-        Ok(AccountDeclaration {
-            definition,
-            salt: self.salt.0,
-        })
-    }
-}
-
-impl AccountDeclaration {
-    /// Parse a wallet declaration with `definition` and `salt`. The definition
-    /// requires all seven fields, including nullable `recovery_delay_seconds` and
-    /// `guardian`. See the schema in `docs/l1-wallets.md`.
-    ///
-    /// # Errors
-    ///
-    /// Malformed, ambiguous or oversized input, or an invalid definition.
-    pub fn from_wallet_json(text: &str) -> Result<Self> {
-        parse::<Declaration>(text)?.checked()
+        )
     }
 }
 
@@ -165,16 +148,15 @@ struct Body {
     price: u128,
     #[serde(deserialize_with = "decimal")]
     priority: u128,
-    signer_set: String,
-    #[serde(default, deserialize_with = "present")]
-    declaration: Option<Object<Declaration>>,
+    #[serde(deserialize_with = "signer_set")]
+    signer_set: SignerSet,
     action: WalletAction,
 }
 
 impl ActionBody {
     /// Build a checked body from wallet JSON. Use canonical unsigned decimal
-    /// strings for `network`, `nonce`, `price`, `priority` and `amount`. Addresses,
-    /// key hashes and salts are `0x` plus 64 lowercase hex digits. The action
+    /// strings for `network`, `nonce`, `price`, `priority` and `amount`. Addresses
+    /// and key hashes are `0x` plus 64 lowercase hex digits. The action
     /// has exactly one key, `transfers`, `change_definition` or `alert`.
     /// See `docs/l1-wallets.md` for examples and the full schema.
     ///
@@ -189,13 +171,7 @@ impl ActionBody {
             nonce: input.nonce,
             price: input.price,
             priority: input.priority,
-            signer_set: match input.signer_set.as_str() {
-                "owner" => SignerSet::Owner,
-                "both" => SignerSet::Both,
-                "guardian" => SignerSet::Guardian,
-                _ => return Err(malformed("invalid signer set")),
-            },
-            declaration: input.declaration.map(|Object(d)| d.checked()).transpose()?,
+            signer_set: input.signer_set,
             action: input.action.into(),
         };
         body.check()?;

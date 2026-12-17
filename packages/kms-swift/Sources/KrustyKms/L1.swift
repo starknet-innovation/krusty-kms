@@ -63,28 +63,28 @@ extension Kms {
         }
     }
 
-    /// Compute a declared account's address from its original definition and salt.
-    public static func l1DeclaredAddress(declarationJson: String) throws -> [UInt8] {
-        try withL1Text(declarationJson, limit: Int(KMS_L1_MAX_JSON_BYTES)) { input, len in
-            try l1Output(32) { out, cap, written in
-                kms_l1_declared_address(input, len, out, cap, written)
+    /// Encode a complete account definition on the public devnet.
+    public static func l1DevnetEncodeDefinition(definitionJson: String) throws -> [UInt8] {
+        try withL1Text(definitionJson, limit: Int(KMS_L1_MAX_JSON_BYTES)) { input, len in
+            try l1Output(Int(KMS_L1_MAX_DEFINITION_BYTES)) { out, cap, written in
+                kms_l1_devnet_encode_definition(input, len, out, cap, written)
             }
         }
     }
 
     /// Encode a lossless wallet request. See docs/l1-wallets.md for the JSON schema.
-    public static func l1EncodeBody(bodyJson: String) throws -> [UInt8] {
+    public static func l1DevnetEncodeBody(bodyJson: String) throws -> [UInt8] {
         try withL1Text(bodyJson, limit: Int(KMS_L1_MAX_JSON_BYTES)) { input, len in
             try l1Output(Int(KMS_L1_MAX_BODY_BYTES)) { out, cap, written in
-                kms_l1_encode_body(input, len, out, cap, written)
+                kms_l1_devnet_encode_body(input, len, out, cap, written)
             }
         }
     }
 
     /// Validate and hash the canonical transaction body.
-    public static func l1TransactionHash(body: [UInt8]) throws -> [UInt8] {
+    public static func l1DevnetTransactionHash(body: [UInt8]) throws -> [UInt8] {
         try l1Output(32) { out, cap, written in
-            kms_l1_transaction_hash(body, body.count, out, cap, written)
+            kms_l1_devnet_transaction_hash(body, body.count, out, cap, written)
         }
     }
 
@@ -112,14 +112,14 @@ extension Kms {
     }
 
     /// Verify and assemble the signed transaction. Pass nil for an absent role.
-    public static func l1EncodeTransaction(
+    public static func l1DevnetEncodeTransaction(
         body: [UInt8], owner: [UInt8]?, guardian: [UInt8]?
     ) throws -> [UInt8] {
         guard owner?.isEmpty != true, guardian?.isEmpty != true else {
             throw KmsError.fromCode(KMS_ERR_INVALID_INPUT)
         }
         return try l1Output(Int(KMS_L1_MAX_TRANSACTION_BYTES)) { out, cap, written in
-            kms_l1_encode_transaction(
+            kms_l1_devnet_encode_transaction(
                 body, body.count, owner ?? [], owner?.count ?? 0,
                 guardian ?? [], guardian?.count ?? 0, out, cap, written)
         }

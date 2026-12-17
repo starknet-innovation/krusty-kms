@@ -1,16 +1,17 @@
 //! The public Starknet L1 development network at
-//! [669b40a](https://github.com/starkware-libs/starknet-l1/tree/669b40ae36b21ae47023bd763af514fe44862fbe).
+//! [394f72f](https://github.com/starkware-libs/starknet-l1/tree/394f72fa921314a16971de754ad4e30bd4e31fa2).
 //! Pin the network revision in a wallet. Development formats can change
-//! even when the version byte stays the same.
+//! even when the version byte stays the same. Choose this module for the
+//! pinned node's `action_v1`. [`crate::l1_transaction`] has a different
+//! wire format and takes the network separately when computing the hash.
 //!
 //! ```text
 //! action body = version (1) || network (u64) || sender (32) || nonce (u64)
-//!             || price (u128) || priority (u128) || signer set
-//!             || optional declaration || action
+//!             || price (u128) || priority (u128) || signer set || action
 //! action      = 0 || count (u32) || count * (recipient (32) || amount (u128))
 //!             | 1 || definition change
 //!             | 2 || alert level (u8)
-//! tx_hash     = BLAKE2s-256(u32le(14) || "SNPQ/ACTION/v0" || action body)
+//! tx_hash     = BLAKE2s-256(u32le(17) || "SNPQ/TX/ACTION/v0" || action body)
 //! transaction = kind (0) || action body || signer set || authorizations
 //! ```
 //!
@@ -20,8 +21,8 @@
 //! returns. It commits to the network and roles, excluding signatures.
 //!
 //! Encoding and decoding reject the same structural errors. A transaction
-//! also requires correct signatures, including owner membership in any
-//! declaration. Use [`NetworkRules`] with trusted account state to check
+//! also requires valid signatures. Use [`NetworkRules`] with trusted
+//! account state to establish signer identity and enforce the
 //! additional network, role and configuration constraints. Nonce freshness,
 //! balances, active alerts and pending changes remain the node's decision.
 
@@ -35,8 +36,8 @@ mod wallet;
 use crate::l1_account::L1_MAX_AUTHORIZATION_BYTES;
 pub use crate::l1_transaction::{L1Transfer, L1_MAX_TRANSFERS};
 pub use change::{DefinitionChange, GuardianChange, RecoveryDelay};
-use codec::{hash, invalid, malformed, write_option, Reader};
-pub use definition::{AccountDeclaration, AccountDefinition};
+use codec::{hash, invalid, malformed, Reader};
+pub use definition::{AccountDefinition, L1_MAX_DEFINITION_BYTES};
 use krusty_kms_common::Result;
 pub use rules::NetworkRules;
 pub use signed::Transaction;
@@ -52,9 +53,10 @@ pub const L1_MAX_WATCHTOWERS: usize = 8;
 /// Highest alert level.
 pub const L1_MAX_ALERT_LEVEL: u8 = 3;
 
-/// Longest action body, with a declaration and the full transfer list.
-pub const L1_MAX_BODY_BYTES: usize =
-    84 + definition::MAX_DECLARATION_BYTES + 4 + L1_MAX_TRANSFERS * (32 + 16);
+// Version, network, sender, nonce, price, priority, signer set and action tag.
+const FIXED_BODY_BYTES: usize = 1 + 8 + 32 + 8 + 16 + 16 + 1 + 1;
+/// Longest action body, including the full transfer list.
+pub const L1_MAX_BODY_BYTES: usize = FIXED_BODY_BYTES + 4 + L1_MAX_TRANSFERS * (32 + 16);
 /// Longest signed action, including the kind and repeated signer set.
 pub const L1_MAX_TRANSACTION_BYTES: usize = 2 + L1_MAX_BODY_BYTES + 2 * L1_MAX_AUTHORIZATION_BYTES;
 const _: () = assert!(change::MAX_CHANGE_BYTES <= 4 + L1_MAX_TRANSFERS * (32 + 16));
@@ -63,7 +65,7 @@ const _: () = assert!(change::MAX_CHANGE_BYTES <= 4 + L1_MAX_TRANSFERS * (32 + 1
 const VERSION: u8 = 1;
 /// Domain tag of a body's hash, framed by its length as the network's hash
 /// does.
-const ACTION_HASH_TAG: &[u8; 14] = b"SNPQ/ACTION/v0";
+const ACTION_HASH_TAG: &[u8; 17] = b"SNPQ/TX/ACTION/v0";
 const ACTION_TRANSFERS: u8 = 0;
 const ACTION_CHANGE_DEFINITION: u8 = 1;
 const ACTION_ALERT: u8 = 2;
@@ -132,30 +134,18 @@ pub struct ActionBody {
     pub priority: u128,
     /// Who signs.
     pub signer_set: SignerSet,
-    /// Optional initial definition, bound to this sender at nonce zero.
-    pub declaration: Option<AccountDeclaration>,
     /// What the transaction does.
     pub action: Action,
 }
 
 impl ActionBody {
-    /// Check the body without chain state. A declaration supplies its own
-    /// definition. Otherwise use [`NetworkRules::check_body`] for stateful checks.
+    /// Check the body without chain state. Use [`NetworkRules::check_body`]
+    /// to check the network and the active account configuration.
     ///
     /// # Errors
     ///
-    /// A structural error, invalid declaration or forbidden signer set.
+    /// A structural error or forbidden signer set.
     pub fn check(&self) -> Result<()> {
-        if let Some(declaration) = &self.declaration {
-            if self.nonce != 0 || self.sender != declaration.address() {
-                return Err(invalid("declaration must match sender at nonce zero"));
-            }
-            if self.signer_set == SignerSet::Guardian {
-                return Err(invalid("a recovery cannot declare an account"));
-            }
-            declaration.definition.check_address(self.sender)?;
-            declaration.definition.check_roles(self)?;
-        }
         match (&self.action, self.signer_set) {
             (Action::ChangeDefinition(change), set) => {
                 change.check()?;
@@ -169,12 +159,6 @@ impl ActionBody {
                 }
                 if set == SignerSet::Guardian && !change.names_owner_keys_alone() {
                     return Err(invalid("a recovery changes only keys and threshold"));
-                }
-                if let Some(declaration) = &self.declaration {
-                    declaration
-                        .definition
-                        .with_change(change)?
-                        .check_address(self.sender)?;
                 }
                 Ok(())
             }
@@ -200,9 +184,6 @@ impl ActionBody {
         out.extend_from_slice(&self.price.to_le_bytes());
         out.extend_from_slice(&self.priority.to_le_bytes());
         out.push(self.signer_set.byte());
-        write_option(&mut out, self.declaration.as_ref(), |out, declaration| {
-            declaration.write(out);
-        });
         match &self.action {
             Action::Transfers(transfers) => {
                 out.push(ACTION_TRANSFERS);
@@ -254,11 +235,20 @@ impl ActionBody {
             price: reader.u128()?,
             priority: reader.u128()?,
             signer_set: SignerSet::from_byte(reader.u8()?)?,
-            declaration: reader.option("declaration", AccountDeclaration::read)?,
             action: read_action(reader)?,
         };
         body.check().map_err(codec::decode_error)?;
         Ok(body)
+    }
+
+    /// Validate a complete canonical body and hash the exact bytes supplied.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::decode`].
+    pub fn hash_encoded(bytes: &[u8]) -> Result<[u8; 32]> {
+        Self::decode(bytes)?;
+        Ok(hash(ACTION_HASH_TAG, bytes))
     }
 
     /// The transaction's hash: what its signers sign, and what the network

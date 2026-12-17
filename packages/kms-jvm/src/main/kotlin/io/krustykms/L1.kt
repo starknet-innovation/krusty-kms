@@ -14,14 +14,15 @@ fun l1PublicKey(mnemonic: String, passphrase: String?, tag: Int, accountIndex: I
 /** The implicit address and key hash for a public key. */
 fun l1Address(tag: Int, publicKey: ByteArray): ByteArray = KmsNative.l1Address(tag, publicKey)
 
-/** The address committed to by a first-use declaration and its salt. */
-fun l1DeclaredAddress(declarationJson: String): ByteArray = KmsNative.l1DeclaredAddress(declarationJson)
+/** Encode a complete account definition on the public devnet. */
+fun l1DevnetEncodeDefinition(definitionJson: String): ByteArray =
+    KmsNative.l1DevnetEncodeDefinition(definitionJson)
 
 /** Canonical action bytes from lossless wallet JSON. See docs/l1-wallets.md. */
-fun l1EncodeBody(bodyJson: String): ByteArray = KmsNative.l1EncodeBody(bodyJson)
+fun l1DevnetEncodeBody(bodyJson: String): ByteArray = KmsNative.l1DevnetEncodeBody(bodyJson)
 
 /** Validate and hash canonical action bytes. */
-fun l1TransactionHash(body: ByteArray): ByteArray = KmsNative.l1TransactionHash(body)
+fun l1DevnetTransactionHash(body: ByteArray): ByteArray = KmsNative.l1DevnetTransactionHash(body)
 
 /** Sign a locally computed transaction hash. Call from a worker thread. */
 fun authorizeL1Transaction(
@@ -33,5 +34,5 @@ fun verifyL1Authorization(authorization: ByteArray, hash: ByteArray): Boolean =
     KmsNative.verifyL1Authorization(authorization, hash)
 
 /** Verify the required signatures and assemble a signed action. Use null for absent roles. */
-fun l1EncodeTransaction(body: ByteArray, owner: ByteArray?, guardian: ByteArray?): ByteArray =
-    KmsNative.l1EncodeTransaction(body, owner, guardian)
+fun l1DevnetEncodeTransaction(body: ByteArray, owner: ByteArray?, guardian: ByteArray?): ByteArray =
+    KmsNative.l1DevnetEncodeTransaction(body, owner, guardian)

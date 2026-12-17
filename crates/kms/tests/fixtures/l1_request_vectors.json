@@ -15,43 +15,13 @@
       ]
     }
   },
-  "declared": {
+  "max_transfers": {
     "network": "18446744073709551615",
-    "sender": "0x728d6c5513320ad0d92af99912f84394116ea9e9594bba8ef042576e751dc599",
+    "sender": "0xe733b4f3869d8a3504a9296fd69d979193055dccbfdd8a12acc8c368f79724d9",
     "nonce": "0",
     "price": "18446744073709551617",
     "priority": "2",
     "signer_set": "both",
-    "declaration": {
-      "definition": {
-        "key_hashes": [
-          "0x0101010101010101010101010101010101010101010101010101010101010101",
-          "0x0202020202020202020202020202020202020202020202020202020202020202",
-          "0x0303030303030303030303030303030303030303030303030303030303030303",
-          "0x0404040404040404040404040404040404040404040404040404040404040404",
-          "0x0505050505050505050505050505050505050505050505050505050505050505",
-          "0x0606060606060606060606060606060606060606060606060606060606060606",
-          "0x0707070707070707070707070707070707070707070707070707070707070707",
-          "0xe733b4f3869d8a3504a9296fd69d979193055dccbfdd8a12acc8c368f79724d9"
-        ],
-        "threshold": 1,
-        "transfer_delay_seconds": 180,
-        "owner_delay_seconds": 300,
-        "recovery_delay_seconds": 3600,
-        "watchtowers": [
-          "0x0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
-          "0x0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
-          "0x0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c",
-          "0x0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d",
-          "0x0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
-          "0x0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
-          "0x1010101010101010101010101010101010101010101010101010101010101010",
-          "0x1111111111111111111111111111111111111111111111111111111111111111"
-        ],
-        "guardian": "0x3bdeeafbd550ab56a6c0eb2df0f5146eb4f3b5c438c6e530ef929f4d8d14848e"
-      },
-      "salt": "0xa5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5"
-    },
     "action": {
       "transfers": [
         {
@@ -121,13 +91,13 @@
       ]
     }
   },
-  "minimal": {
+  "mixed": {
     "network": "578437695752307201",
-    "sender": "0x0a94ac69ad8a4523a287b72c70b512980f20463932e55cd84bc54083c545d004",
+    "sender": "0xe733b4f3869d8a3504a9296fd69d979193055dccbfdd8a12acc8c368f79724d9",
     "nonce": "0",
     "price": "18446744073709551617",
     "priority": "2",
-    "signer_set": "owner",
+    "signer_set": "both",
     "action": {
       "transfers": [
         {
@@ -135,20 +105,6 @@
           "amount": "1267650600228229401496703205377"
         }
       ]
-    },
-    "declaration": {
-      "definition": {
-        "key_hashes": [
-          "0xe733b4f3869d8a3504a9296fd69d979193055dccbfdd8a12acc8c368f79724d9"
-        ],
-        "threshold": 1,
-        "transfer_delay_seconds": 0,
-        "owner_delay_seconds": 0,
-        "recovery_delay_seconds": null,
-        "watchtowers": [],
-        "guardian": null
-      },
-      "salt": "0x0000000000000000000000000000000000000000000000000000000000000000"
     }
   },
   "set": {

@@ -31,7 +31,7 @@ typedef L1AssembleDart = int Function(Pointer<Uint8>, int, Pointer<Uint8>, int,
 class L1Bindings {
   late final L1KeyDart publicKey;
   late final L1AddressDart address;
-  late final L1TransformDart declaredAddress;
+  late final L1TransformDart encodeDefinition;
   late final L1TransformDart encodeBody;
   late final L1TransformDart transactionHash;
   late final L1SignDart authorize;
@@ -44,17 +44,17 @@ class L1Bindings {
     }
     publicKey = lib.lookupFunction<_KeyC, L1KeyDart>('kms_l1_public_key');
     address = lib.lookupFunction<_AddressC, L1AddressDart>('kms_l1_address');
-    declaredAddress = lib.lookupFunction<_TransformC, L1TransformDart>(
-        'kms_l1_declared_address');
-    encodeBody =
-        lib.lookupFunction<_TransformC, L1TransformDart>('kms_l1_encode_body');
+    encodeDefinition = lib.lookupFunction<_TransformC, L1TransformDart>(
+        'kms_l1_devnet_encode_definition');
+    encodeBody = lib.lookupFunction<_TransformC, L1TransformDart>(
+        'kms_l1_devnet_encode_body');
     transactionHash = lib.lookupFunction<_TransformC, L1TransformDart>(
-        'kms_l1_transaction_hash');
+        'kms_l1_devnet_transaction_hash');
     authorize =
         lib.lookupFunction<_SignC, L1SignDart>('kms_authorize_l1_transaction');
     verify = lib
         .lookupFunction<_VerifyC, L1VerifyDart>('kms_verify_l1_authorization');
     encodeTransaction = lib.lookupFunction<_AssembleC, L1AssembleDart>(
-        'kms_l1_encode_transaction');
+        'kms_l1_devnet_encode_transaction');
   }
 }

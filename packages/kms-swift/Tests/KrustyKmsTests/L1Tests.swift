@@ -19,7 +19,7 @@ final class L1Tests: XCTestCase {
         let name: String
         let body: String
         let hash: String
-        let address: String?
+        let guardian_tag: UInt32
         let signed_sha256: String
     }
 
@@ -66,25 +66,29 @@ final class L1Tests: XCTestCase {
         func json(_ object: Any) throws -> String {
             String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)
         }
+        let definitions = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: fixture("definition")) as? [[String: Any]])
+        XCTAssertEqual(definitions.count, 2)
+        for definition in definitions {
+            let request = try json(XCTUnwrap(definition["request"]))
+            let encoded = try Kms.l1DevnetEncodeDefinition(definitionJson: request)
+            XCTAssertEqual(hex(encoded), try XCTUnwrap(definition["encoded"] as? String))
+        }
         for row in rows {
             let input = try XCTUnwrap(inputs[row.name] as? [String: Any])
-            if let address = row.address {
-                let declaration = try json(XCTUnwrap(input["declaration"]))
-                XCTAssertEqual(try hex(Kms.l1DeclaredAddress(declarationJson: declaration)), address)
-            }
-            let body = try Kms.l1EncodeBody(bodyJson: json(input))
+            let body = try Kms.l1DevnetEncodeBody(bodyJson: json(input))
             XCTAssertEqual(hex(body), row.body)
-            let hash = try Kms.l1TransactionHash(body: body)
+            let hash = try Kms.l1DevnetTransactionHash(body: body)
             XCTAssertEqual(hex(hash), row.hash)
             let set = try XCTUnwrap(input["signer_set"] as? String)
-            func sign(_ index: UInt32) throws -> [UInt8] {
-                try Kms.authorizeL1Transaction(mnemonic: words, tag: 3, accountIndex: index, hash: hash)
+            func sign(_ tag: UInt32, _ index: UInt32) throws -> [UInt8] {
+                try Kms.authorizeL1Transaction(mnemonic: words, tag: tag, accountIndex: index, hash: hash)
             }
-            let signed = try Kms.l1EncodeTransaction(
-                body: body, owner: set == "guardian" ? nil : sign(0),
-                guardian: set == "owner" ? nil : sign(1))
+            let signed = try Kms.l1DevnetEncodeTransaction(
+                body: body, owner: set == "guardian" ? nil : sign(3, 0),
+                guardian: set == "owner" ? nil : sign(row.guardian_tag, 1))
             XCTAssertEqual(sha256(signed), row.signed_sha256)
-            XCTAssertThrowsError(try Kms.l1EncodeTransaction(body: body, owner: nil, guardian: nil))
+            XCTAssertThrowsError(try Kms.l1DevnetEncodeTransaction(body: body, owner: nil, guardian: nil))
         }
     }
 
@@ -96,7 +100,7 @@ final class L1Tests: XCTestCase {
         XCTAssertThrowsError(try Kms.l1PublicKey(mnemonic: words, tag: 3, accountIndex: 1 << 31))
         XCTAssertThrowsError(try Kms.l1PublicKey(mnemonic: words,
             passphrase: String(repeating: "é", count: 2049), tag: 3, accountIndex: 0))
-        XCTAssertThrowsError(try Kms.l1EncodeBody(bodyJson: "{}"))
+        XCTAssertThrowsError(try Kms.l1DevnetEncodeBody(bodyJson: "{}"))
         XCTAssertThrowsError(try Kms.verifyL1Authorization(authorization: [99], hash: hash))
         XCTAssertFalse(try Kms.verifyL1Authorization(authorization: [], hash: hash))
         XCTAssertNotEqual(

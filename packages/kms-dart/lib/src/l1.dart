@@ -1,8 +1,9 @@
 part of 'kms.dart';
 
 const _authLimit = 17121;
-const _bodyLimit = 1467;
-const _transactionLimit = 35711;
+const _definitionLimit = 579;
+const _bodyLimit = 855;
+const _transactionLimit = 35099;
 const _textLimit = 4096;
 const _jsonLimit = 8192;
 
@@ -99,13 +100,13 @@ extension L1Wallet on Kms {
     });
   }
 
-  Uint8List l1DeclaredAddress(String declarationJson) =>
-      _fromJson(declarationJson, 32, _l1.declaredAddress);
+  Uint8List l1DevnetEncodeDefinition(String definitionJson) =>
+      _fromJson(definitionJson, _definitionLimit, _l1.encodeDefinition);
 
-  Uint8List l1EncodeBody(String bodyJson) =>
+  Uint8List l1DevnetEncodeBody(String bodyJson) =>
       _fromJson(bodyJson, _bodyLimit, _l1.encodeBody);
 
-  Uint8List l1TransactionHash(Uint8List body) {
+  Uint8List l1DevnetTransactionHash(Uint8List body) {
     return using((arena) {
       final (ptr, len) = _copy(arena, body, _bodyLimit, min: 1);
       return _result(
@@ -143,7 +144,7 @@ extension L1Wallet on Kms {
     });
   }
 
-  Uint8List l1EncodeTransaction(
+  Uint8List l1DevnetEncodeTransaction(
       Uint8List body, Uint8List? owner, Uint8List? guardian) {
     return using((arena) {
       final (b, bl) = _copy(arena, body, _bodyLimit, min: 1);

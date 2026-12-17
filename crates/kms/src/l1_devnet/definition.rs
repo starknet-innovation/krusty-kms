@@ -1,13 +1,13 @@
-//! Account definitions and salted first-use declarations from ledger_core.
+//! Account definitions from ledger_core.
 
-use super::codec::{decode_error, hash, invalid, malformed, write_hashes, write_option, Reader};
+use super::codec::{decode_error, invalid, malformed, write_hashes, write_option, Reader};
 use super::{DefinitionChange, GuardianChange, RecoveryDelay, L1_MAX_KEYS, L1_MAX_WATCHTOWERS};
 use krusty_kms_common::Result;
 
 pub(super) const MAX_DELAY_SECONDS: u64 = 365 * 24 * 60 * 60;
-// Two counts, threshold, three delays (the third optional), guardian option and lists.
-const MAX_DEFINITION_BYTES: usize = 8 + 1 + 16 + 9 + 33 + 32 * (L1_MAX_KEYS + L1_MAX_WATCHTOWERS);
-pub(super) const MAX_DECLARATION_BYTES: usize = MAX_DEFINITION_BYTES + 32;
+/// Longest account definition with both lists full and all options present.
+pub const L1_MAX_DEFINITION_BYTES: usize =
+    8 + 1 + 16 + 9 + 33 + 32 * (L1_MAX_KEYS + L1_MAX_WATCHTOWERS);
 
 /// A structurally valid Starknet L1 account configuration. Each key hash is
 /// [`l1_address`](crate::l1_address) of that key. The network may impose
@@ -141,11 +141,11 @@ impl AccountDefinition {
         });
     }
 
-    /// Canonical definition bytes without a salt, pending change or cancellation counter.
+    /// Canonical definition bytes without a pending change or cancellation counter.
     pub fn encode(&self) -> Vec<u8> {
-        let mut bytes = Vec::with_capacity(MAX_DEFINITION_BYTES);
+        let mut bytes = Vec::with_capacity(L1_MAX_DEFINITION_BYTES);
         self.write(&mut bytes);
-        assert!(bytes.len() <= MAX_DEFINITION_BYTES);
+        assert!(bytes.len() <= L1_MAX_DEFINITION_BYTES);
         bytes
     }
 
@@ -168,64 +168,15 @@ impl AccountDefinition {
     ///
     /// Truncation, trailing bytes, invalid tags or any rule of [`Self::new`].
     pub fn decode(bytes: &[u8]) -> Result<Self> {
+        if bytes.len() > L1_MAX_DEFINITION_BYTES {
+            return Err(malformed("oversized definition"));
+        }
         let mut reader = Reader::new(bytes);
         let result = Self::read(&mut reader)?;
         if reader.remaining() != 0 {
             return Err(malformed("bytes after the definition"));
         }
         Ok(result)
-    }
-}
-
-/// A first-use declaration. Its salt is part of the address. Retain the
-/// original declaration even after the account changes its configuration.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct AccountDeclaration {
-    /// The initial account configuration.
-    pub definition: AccountDefinition,
-    /// Public salt chosen by the wallet.
-    pub salt: [u8; 32],
-}
-
-impl AccountDeclaration {
-    /// Hash the initial definition and salt under the declaration domain.
-    /// The resulting address survives later configuration changes.
-    pub fn address(&self) -> [u8; 32] {
-        hash(b"SNPQ/ACCOUNT/v0", &self.encode())
-    }
-
-    /// Canonical declaration, with the salt last.
-    pub fn encode(&self) -> Vec<u8> {
-        let mut bytes = Vec::with_capacity(MAX_DECLARATION_BYTES);
-        self.write(&mut bytes);
-        assert!(bytes.len() <= MAX_DECLARATION_BYTES);
-        bytes
-    }
-
-    /// Read one declaration with no padding or trailing data.
-    ///
-    /// # Errors
-    ///
-    /// Refuses an invalid definition or a salt of the wrong size.
-    pub fn decode(bytes: &[u8]) -> Result<Self> {
-        let mut reader = Reader::new(bytes);
-        let declaration = Self::read(&mut reader)?;
-        if reader.remaining() != 0 {
-            return Err(malformed("bytes after the declaration"));
-        }
-        Ok(declaration)
-    }
-
-    pub(super) fn write(&self, out: &mut Vec<u8>) {
-        self.definition.write(out);
-        out.extend_from_slice(&self.salt);
-    }
-
-    pub(super) fn read(reader: &mut Reader<'_>) -> Result<Self> {
-        Ok(Self {
-            definition: AccountDefinition::read(reader)?,
-            salt: reader.array()?,
-        })
     }
 }
 

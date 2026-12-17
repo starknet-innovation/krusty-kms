@@ -12,9 +12,9 @@ those change.
 
 ## Context
 
-The [public devnet](https://github.com/starkware-libs/starknet-l1/tree/669b40a)
-supports tags 1–3. Tag 4 follows [Krusty #312](https://github.com/starknet-innovation/krusty-kms/pull/312)
-and FIPS 205. Wallets need to check which scheme the target network accepts.
+The [public devnet](https://github.com/starkware-libs/starknet-l1/tree/394f72fa921314a16971de754ad4e30bd4e31fa2)
+supports all four schemes. Wallets check which schemes the network allows
+and which keys are active in each signing role.
 
 ## Schemes
 
@@ -94,10 +94,10 @@ four unrelated accounts per index, one per scheme.
   against the 128s ones: every key generation case, every deterministic
   signing case of the internal interface, and one verification case per
   outcome. OpenSSL 4.1.1 reproduces a key and an authorization.
-- The public node at `669b40a` generates the first three schemes' keys,
-  addresses and authorizations. OpenSSL independently generates both FIPS
-  schemes. The generator compares the complete authorization on the overlapping
-  scheme before saving its digest. See the [fixture guide](../../crates/kms/tests/fixtures/README.md).
+- The public node at `394f72f` generates all four schemes' keys, addresses
+  and authorizations. OpenSSL independently generates both FIPS schemes.
+  The generator compares both full authorizations before saving their
+  digests. See the [fixture guide](../../crates/kms/tests/fixtures/README.md).
 - Derivation: fixed vectors from the BIP-39 test mnemonic for both schemes,
   reproduced outside Krusty as in the first note.
 - The engine on its own hash suite signs and verifies at both sets.

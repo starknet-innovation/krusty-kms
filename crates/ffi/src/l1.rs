@@ -12,7 +12,7 @@ mod tests;
 
 use buffers::{bytes, fixed, guard, text, Failure, Output, Result};
 use krusty_kms::l1_account::{L1_MAX_AUTHORIZATION_BYTES, L1_MAX_TEXT_BYTES, L1_PUBLIC_KEY_BYTES};
-use krusty_kms::l1_devnet::{AccountDeclaration, ActionBody, Transaction};
+use krusty_kms::l1_devnet::{AccountDefinition, ActionBody, Transaction};
 use krusty_kms::l1_devnet::{L1_MAX_BODY_BYTES, L1_MAX_JSON_BYTES};
 use krusty_kms::L1Scheme;
 
@@ -107,9 +107,9 @@ pub unsafe extern "C" fn kms_l1_address(
     })
 }
 
-/// Return the address of a complete initial declaration including its salt.
+/// Encode a complete devnet account definition from a wallet request.
 #[no_mangle]
-pub unsafe extern "C" fn kms_l1_declared_address(
+pub unsafe extern "C" fn kms_l1_devnet_encode_definition(
     json: *const u8,
     json_len: usize,
     out: *mut u8,
@@ -120,15 +120,14 @@ pub unsafe extern "C" fn kms_l1_declared_address(
     guard(|| unsafe {
         let output = Output::new(out, out_len, out_written)?;
         let request = text(json, json_len, L1_MAX_JSON_BYTES)?;
-        let declaration =
-            AccountDeclaration::from_wallet_json(request).map_err(|_| Failure::Json)?;
-        output.copy(&declaration.address())
+        let definition = AccountDefinition::from_wallet_json(request).map_err(|_| Failure::Json)?;
+        output.copy(&definition.encode())
     })
 }
 
 /// Convert a wallet JSON request into canonical action bytes.
 #[no_mangle]
-pub unsafe extern "C" fn kms_l1_encode_body(
+pub unsafe extern "C" fn kms_l1_devnet_encode_body(
     json: *const u8,
     json_len: usize,
     out: *mut u8,
@@ -146,7 +145,7 @@ pub unsafe extern "C" fn kms_l1_encode_body(
 
 /// Validate and hash one canonical action body.
 #[no_mangle]
-pub unsafe extern "C" fn kms_l1_transaction_hash(
+pub unsafe extern "C" fn kms_l1_devnet_transaction_hash(
     body: *const u8,
     body_len: usize,
     out: *mut u8,
@@ -156,8 +155,8 @@ pub unsafe extern "C" fn kms_l1_transaction_hash(
     // SAFETY: the caller meets the module's input and output contracts.
     guard(|| unsafe {
         let output = Output::new(out, out_len, out_written)?;
-        let body = ActionBody::decode(bytes(body, body_len, L1_MAX_BODY_BYTES)?)?;
-        output.copy(&body.tx_hash()?)
+        let body = bytes(body, body_len, L1_MAX_BODY_BYTES)?;
+        output.copy(&ActionBody::hash_encoded(body)?)
     })
 }
 
@@ -225,7 +224,7 @@ pub unsafe extern "C" fn kms_verify_l1_authorization(
 
 /// Verify and assemble the signed bytes accepted by spq_submitTransaction.
 #[no_mangle]
-pub unsafe extern "C" fn kms_l1_encode_transaction(
+pub unsafe extern "C" fn kms_l1_devnet_encode_transaction(
     body: *const u8,
     body_len: usize,
     owner: *const u8,
@@ -239,14 +238,14 @@ pub unsafe extern "C" fn kms_l1_encode_transaction(
     // SAFETY: the caller meets the module's input and output contracts.
     guard(|| unsafe {
         let output = Output::new(out, out_len, out_written)?;
-        let body = ActionBody::decode(bytes(body, body_len, L1_MAX_BODY_BYTES)?)?;
+        let body = bytes(body, body_len, L1_MAX_BODY_BYTES)?;
         let owner = bytes(owner, owner_len, L1_MAX_AUTHORIZATION_BYTES)?;
         let guardian = bytes(guardian, guardian_len, L1_MAX_AUTHORIZATION_BYTES)?;
-        let tx = Transaction {
+        let tx = Transaction::encode_parts(
             body,
-            owner: (!owner.is_empty()).then(|| owner.to_vec()),
-            guardian: (!guardian.is_empty()).then(|| guardian.to_vec()),
-        };
-        output.copy(&tx.encode()?)
+            (!owner.is_empty()).then_some(owner),
+            (!guardian.is_empty()).then_some(guardian),
+        )?;
+        output.copy(&tx)
     })
 }

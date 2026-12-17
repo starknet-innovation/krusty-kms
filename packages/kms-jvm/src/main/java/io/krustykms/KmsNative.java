@@ -48,12 +48,12 @@ final class KmsNative {
     // Starknet L1, ABI 3.1
     public static native byte[] l1PublicKey(String mnemonic, String passphrase, int tag, int accountIndex);
     public static native byte[] l1Address(int tag, byte[] publicKey);
-    public static native byte[] l1DeclaredAddress(String declarationJson);
-    public static native byte[] l1EncodeBody(String bodyJson);
-    public static native byte[] l1TransactionHash(byte[] body);
+    public static native byte[] l1DevnetEncodeDefinition(String definitionJson);
+    public static native byte[] l1DevnetEncodeBody(String bodyJson);
+    public static native byte[] l1DevnetTransactionHash(byte[] body);
     public static native byte[] authorizeL1Transaction(String mnemonic, String passphrase, int tag, int accountIndex, byte[] hash);
     public static native boolean verifyL1Authorization(byte[] authorization, byte[] hash);
-    public static native byte[] l1EncodeTransaction(byte[] body, byte[] owner, byte[] guardian);
+    public static native byte[] l1DevnetEncodeTransaction(byte[] body, byte[] owner, byte[] guardian);
 
     // Address
     public static native byte[] calculateContractAddress(byte[] salt, byte[] classHash, byte[][] constructorCalldata, byte[] deployerAddress);

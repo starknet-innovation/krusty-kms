@@ -6,11 +6,11 @@ Link native ABI 3.1 for L1. Use `[UInt8]` for raw bytes and `nil` for an
 absent passphrase or role. Call signing outside the main actor.
 
 ```swift
-let body = try Kms.l1EncodeBody(bodyJson: approvedRequest)
-let hash = try Kms.l1TransactionHash(body: body)
+let body = try Kms.l1DevnetEncodeBody(bodyJson: approvedRequest)
+let hash = try Kms.l1DevnetTransactionHash(body: body)
 let owner = try Kms.authorizeL1Transaction(
     mnemonic: words, passphrase: passphrase, tag: tag, accountIndex: index, hash: hash)
-let transaction = try Kms.l1EncodeTransaction(body: body, owner: owner, guardian: nil)
+let transaction = try Kms.l1DevnetEncodeTransaction(body: body, owner: owner, guardian: nil)
 ```
 
 The caller checks the network, account and signer policy before signing.

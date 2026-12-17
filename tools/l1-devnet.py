@@ -78,15 +78,15 @@ class Node:
         require("error" not in payload, f"{method} failed: {payload.get('error')}")
         return payload["result"]
 
-    def ready(self, scheme, cookie):
+    def ready(self, schemes, cookie):
         if not cookie.is_file():
             return False
         try:
             network = self.rpc("spq_getNetwork")
         except ConnectionRefusedError:
             return False
-        require(network["network_id"] == 42 and network["scheme"] == scheme
-                and network["tx_format"] == "action", "unexpected devnet parameters")
+        require(network["network_id"] == 42 and network["schemes"] == schemes
+                and network["tx_format"] == "action_v1", "unexpected devnet parameters")
         if os.environ.get("SPQ_NODE_COMMIT"):
             require(network["node_commit"] == os.environ["SPQ_NODE_COMMIT"], "wrong node revision")
         return True
@@ -118,23 +118,22 @@ def run_tool(*args, data=b""):
 class Wallet:
     """Drive the same JSON construction API as the mobile and browser bindings."""
 
-    def __init__(self, signer, tag, setup):
-        self.command = [signer, str(tag)]
+    def __init__(self, signer, tag, guardian, schemes, setup):
+        self.command = [signer, str(tag), str(guardian)]
+        self.schemes = schemes
         self.setup = setup
         self.case = json.loads(run_tool(*self.command, "wallet"))
 
-    def sign(self, sender, sequence, action, signer, declaration):
+    def sign(self, sender, sequence, action, signer):
         request = {
             "network": "42", "sender": sender, "nonce": str(sequence),
             "price": "2", "priority": "1", "action": action,
             "signer_set": signer if signer in ("both", "guardian") else "owner",
         }
-        if declaration is not None:
-            request["declaration"] = declaration
         wire = b""
         if signer == "genesis":
-            key = list(bytes.fromhex(self.case["original"][2:]))
-            wire = run_tool(self.setup, self.case["scheme"], json.dumps(key), str(sequence))
+            key = list(bytes.fromhex(self.case["sender"][2:]))
+            wire = run_tool(self.setup, ",".join(self.schemes), json.dumps(key), str(sequence))
         return json.loads(run_tool(*self.command, signer, json.dumps(request), data=wire))
 
 
@@ -145,10 +144,10 @@ class Scenario:
         self.children = children
         self.included = {}
 
-    def send(self, sender, action, signer, *, declaration=None, rejection=None, damage=False):
+    def send(self, sender, action, signer, *, rejection=None, damage=False):
         sequence = self.node.account(sender)["nonce"]
         require(sequence == self.included.get(sender, 0), "account nonce changed between actions")
-        tx = self.wallet.sign(sender, sequence, action, signer, declaration)
+        tx = self.wallet.sign(sender, sequence, action, signer)
         if damage:
             damaged = bytearray.fromhex(tx["transaction"][2:])
             damaged[-1] ^= 1
@@ -173,10 +172,9 @@ class Scenario:
         require(not self.node.account(recipient)["exists"], "unexpected recipient in genesis")
         payment = {"recipient": recipient, "amount": "123"}
         fund = {"recipient": case["guardian"], "amount": "250000"}
-        account = self.send(sender, {"transfers": [payment, fund]}, "original",
-                            declaration=case["declaration"], damage=True)
-        require(account["config"]["in_force"]["key_hashes"] == [case["original"]],
-                "declaration did not take effect")
+        account = self.send(sender, {"transfers": [payment, fund]}, "original", damage=True)
+        require(account["config"]["in_force"]["key_hashes"] == [case["sender"]],
+                "implicit account did not start with its own key")
         require(self.node.account(recipient)["balance"] == "123", "first transfer was not paid")
         rotate = {"change_definition": {"key_hashes": [case["rotated"]]}}
         account = self.send(sender, rotate, "original")
@@ -207,13 +205,13 @@ class Scenario:
         before = self.send(sender, {"transfers": [payment]}, "both")["config"]["cancel_count"]
         require(self.node.account(case["recipient"])["balance"] == "263",
                 "implicit payment missing or guarded payment released early")
-        recover = {"change_definition": {"key_hashes": [case["original"]]}}
+        recover = {"change_definition": {"key_hashes": [case["sender"]]}}
         config = self.send(sender, recover, "guardian")["config"]
         pending = config["pending_change"]
         require(config["transfers_blocked"] and not pending["due"],
                 "recovery was not held for its delay")
         require(pending["signer_set"] == "guardian"
-                and pending["change"]["key_hashes"] == [case["original"]]
+                and pending["change"]["key_hashes"] == [case["sender"]]
                 and config["in_force"]["key_hashes"] == [case["rotated"]],
                 "unexpected pending or active keys")
         require(config["cancel_count"] == before + 1,
@@ -231,7 +229,7 @@ class Scenario:
         towers = self.node.rpc("spq_getNetwork")["delay_params"]["watchtowers"]
         require(len(towers) == 1, "expected one public genesis watchtower")
         address = towers[0]
-        rotate = {"change_definition": {"key_hashes": [self.wallet.case["original"]]}}
+        rotate = {"change_definition": {"key_hashes": [self.wallet.case["sender"]]}}
         self.send(address, rotate, "genesis")
         first = self.send(address, {"alert": 1}, "original")["alert"]
         require(first["level"] == 1 and first["expires_at"] > first["raised_at"], "wrong first alert")
@@ -241,17 +239,16 @@ class Scenario:
                 and last["expires_at"] > first["expires_at"], "alert did not escalate")
 
 
-def scenario(devnet, wallet, cookie):
-    scheme = wallet.case["scheme"]
-    print(f"Testing {scheme}", flush=True)
+def scenario(devnet, miner_binary, wallet, cookie):
+    print(f"Testing {wallet.case['scheme']} with guardian {wallet.case['guardian_scheme']}", flush=True)
     api, mining = ports()
     node = Node(api)
     with process(devnet, "run", "--producer", "1", "--network", "42",
-                 "--scheme", scheme, "--funded-accounts", "5", "--api-listen", f"127.0.0.1:{api}",
+                 "--scheme", ",".join(wallet.schemes), "--funded-accounts", "5", "--api-listen", f"127.0.0.1:{api}",
                  "--mining-listen", f"127.0.0.1:{mining}", "--mining-cookie-file", cookie,
                  "--difficulty", "1000000", "--fixed-difficulty", "--block-interval-secs", "1") as producer:
-        wait_for("devnet startup", lambda: node.ready(scheme, cookie), producer)
-        with process(devnet, "miner", "--mining-rpc", f"http://127.0.0.1:{mining}",
+        wait_for("devnet startup", lambda: node.ready(wallet.schemes, cookie), producer)
+        with process(miner_binary, "--mining-rpc", f"http://127.0.0.1:{mining}",
                      "--mining-cookie-file", cookie, "--threads", "1",
                      "--reward-address", wallet.case["sender"]) as miner:
             Scenario(node, wallet, (producer, miner)).exercise()
@@ -274,15 +271,19 @@ def built_signer(messages):
 
 
 def main():
-    devnet, setup = sys.argv[1:]
+    devnet, miner, setup = sys.argv[1:]
     signer = built_signer(sys.stdin)
-    schemes = ["SLH-DSA-SHA2-128s", "SLH-BLAKE2s-128s", "SLH-BLAKE2s-128f"]
-    for tag, scheme in enumerate(schemes, start=1):
-        wallet = Wallet(signer, tag, setup)
-        require(wallet.case["scheme"] == scheme, "unexpected public devnet scheme")
+    schemes = ["SLH-DSA-SHA2-128s", "SLH-BLAKE2s-128s", "SLH-BLAKE2s-128f", "SLH-DSA-SHA2-128f"]
+    cases = [(tag, tag, [name]) for tag, name in enumerate(schemes, start=1)]
+    # Genesis account 2 is the watchtower. With all schemes it uses tag 3.
+    cases.append((3, 4, schemes))
+    for tag, guardian, allowed in cases:
+        wallet = Wallet(signer, tag, guardian, allowed, setup)
+        require(wallet.case["scheme"] == schemes[tag - 1]
+                and wallet.case["guardian_scheme"] == schemes[guardian - 1], "wrong wallet schemes")
         with tempfile.TemporaryDirectory() as tmp:
-            scenario(devnet, wallet, Path(tmp) / "cookie")
-    print("All three schemes passed inclusion, account, guardian and alert checks.")
+            scenario(devnet, miner, wallet, Path(tmp) / "cookie")
+    print("Four single-scheme networks and a mixed owner/guardian pair passed.")
 
 
 if __name__ == "__main__":

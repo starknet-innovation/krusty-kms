@@ -20,11 +20,11 @@ permissions:
   contents: read
 
 env:
-  SPQ_NODE_COMMIT: 669b40ae36b21ae47023bd763af514fe44862fbe
+  SPQ_NODE_COMMIT: 394f72fa921314a16971de754ad4e30bd4e31fa2
 
 jobs:
   inclusion:
-    name: Declare, transfer and rotate on the public L1 implementation
+    name: Transfer, rotate, recover and raise alerts on the public L1 implementation
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -48,15 +48,17 @@ jobs:
           cp ../krusty/tools/l1-account-vectors.rs crates/ledger_core/examples/l1_vectors.rs
           cp ../krusty/tools/l1-devnet-vectors.rs crates/ledger_core/examples/l1_transactions.rs
           cargo +stable build --release --locked -p starknet-pq-devnet -p ledger_core \
-            --bin spq-devnet --example l1_watchtower --example l1_vectors --example l1_transactions
+            --bin spq-devnet --bin spq-miner --example l1_watchtower --example l1_vectors --example l1_transactions
       - name: Compare fixtures with the pinned ledger_core
         run: |
           python3 krusty/tools/l1-wallet-vectors.py --check-node \
-            node/target/release/examples/l1_vectors node/target/release/examples/l1_transactions
+            node/target/release/examples/l1_vectors node/target/release/examples/l1_transactions \
+            node/docs/wallet_key_derivation_vectors.json
       - name: Check real signatures, inclusion, balances and key rotation
         working-directory: krusty
         env:
           SPQ_DEVNET: ${{ github.workspace }}/node/target/release/spq-devnet
+          SPQ_MINER: ${{ github.workspace }}/node/target/release/spq-miner
           SPQ_WATCHTOWER: ${{ github.workspace }}/node/target/release/examples/l1_watchtower
         run: bash tools/check.sh l1-devnet
       # Report upstream protocol changes without executing an unreviewed revision.
@@ -66,7 +68,8 @@ jobs:
           git fetch --no-tags --depth=1 https://github.com/starkware-libs/starknet-l1.git refs/heads/main
           changes="$(git diff --name-only "$SPQ_NODE_COMMIT" FETCH_HEAD -- \
             crates/ledger_core/src crates/starknet-pq-p2p/src/node/tx_admission.rs \
-            crates/starknet-pq-p2p/src/tx_execution.rs crates/starknet-pq-api/src)"
+            crates/starknet-pq-p2p/src/tx_execution.rs crates/starknet-pq-p2p/src/scheme_set.rs \
+            crates/starknet-pq-api/src docs/wallet_key_derivation_vectors.json)"
           if [[ -n "$changes" ]]; then
             echo "::warning::L1 protocol sources changed since the tested revision. Review the pin and regenerate the public fixtures."
             echo "Review https://github.com/starkware-libs/starknet-l1/compare/$SPQ_NODE_COMMIT...$(git rev-parse FETCH_HEAD)" >> "$GITHUB_STEP_SUMMARY"

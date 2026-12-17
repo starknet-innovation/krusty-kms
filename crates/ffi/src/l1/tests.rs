@@ -1,7 +1,9 @@
 use crate::error::*;
 use crate::l1::*;
 use krusty_kms::l1_account::{L1_MAX_AUTHORIZATION_BYTES, L1_MAX_TEXT_BYTES};
-use krusty_kms::l1_devnet::{L1_MAX_BODY_BYTES, L1_MAX_JSON_BYTES, L1_MAX_TRANSACTION_BYTES};
+use krusty_kms::l1_devnet::{
+    L1_MAX_BODY_BYTES, L1_MAX_DEFINITION_BYTES, L1_MAX_JSON_BYTES, L1_MAX_TRANSACTION_BYTES,
+};
 use std::ptr::{null, null_mut};
 
 const WORDS: &[u8] =
@@ -85,7 +87,7 @@ fn overlong_requests_are_rejected() {
     let mut written = 0;
     unsafe {
         assert_eq!(
-            kms_l1_encode_body(
+            kms_l1_devnet_encode_body(
                 input.as_ptr(),
                 L1_MAX_JSON_BYTES + 1,
                 null_mut(),
@@ -95,7 +97,7 @@ fn overlong_requests_are_rejected() {
             KMS_ERR_INVALID_INPUT
         );
         assert_eq!(
-            kms_l1_transaction_hash(
+            kms_l1_devnet_transaction_hash(
                 input.as_ptr(),
                 L1_MAX_BODY_BYTES + 1,
                 null_mut(),
@@ -198,18 +200,44 @@ fn portable_buffers_support_nul_and_match_the_native_signer() {
     }
 }
 
-fn declared_body_and_hash() -> ([u8; L1_MAX_BODY_BYTES], [u8; 32]) {
+#[test]
+fn definition_size_query_and_short_buffer_are_atomic() {
+    let vectors: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../kms/tests/fixtures/l1_definition_vectors.json"
+    ))
+    .unwrap();
+    let input = vectors[1]["request"].to_string();
+    let mut out = [0xa5; L1_MAX_DEFINITION_BYTES];
+    let encode = |ptr, cap, written| unsafe {
+        kms_l1_devnet_encode_definition(input.as_ptr(), input.len(), ptr, cap, written)
+    };
+    let mut written = 0;
+    assert_eq!(encode(null_mut(), 0, &mut written), KMS_OK);
+    assert_eq!(written, out.len());
+    written = 0;
+    assert_eq!(
+        encode(out.as_mut_ptr(), out.len() - 1, &mut written),
+        KMS_ERR_BUFFER_TOO_SMALL
+    );
+    assert_eq!(written, out.len());
+    assert_eq!(out, [0xa5; L1_MAX_DEFINITION_BYTES]);
+    assert_eq!(encode(out.as_mut_ptr(), out.len(), &mut written), KMS_OK);
+    assert_eq!(written, out.len());
+    assert_eq!(hex::encode(out), vectors[1]["encoded"]);
+}
+
+fn max_body_and_hash() -> ([u8; L1_MAX_BODY_BYTES], [u8; 32]) {
     let requests: serde_json::Value = serde_json::from_str(include_str!(
         "../../../kms/tests/fixtures/l1_request_vectors.json"
     ))
     .unwrap();
-    let request = requests["declared"].to_string();
+    let request = requests["max_transfers"].to_string();
     let mut body = [0; L1_MAX_BODY_BYTES];
     let mut hash = [0; 32];
     let mut written = 0;
     unsafe {
         assert_eq!(
-            kms_l1_encode_body(
+            kms_l1_devnet_encode_body(
                 request.as_ptr(),
                 request.len(),
                 body.as_mut_ptr(),
@@ -220,7 +248,7 @@ fn declared_body_and_hash() -> ([u8; L1_MAX_BODY_BYTES], [u8; 32]) {
         );
         assert_eq!(written, body.len());
         assert_eq!(
-            kms_l1_transaction_hash(
+            kms_l1_devnet_transaction_hash(
                 body.as_ptr(),
                 body.len(),
                 hash.as_mut_ptr(),
@@ -247,13 +275,13 @@ fn sign(hash: &[u8; 32], index: u32) -> Vec<u8> {
 
 #[test]
 fn assembly_checks_every_role_before_copying_a_transaction() {
-    let (body, hash) = declared_body_and_hash();
+    let (body, hash) = max_body_and_hash();
     let owner = sign(&hash, 0);
     let guardian = sign(&hash, 1);
     let mut written = 0;
     let mut out = [0xa5; L1_MAX_TRANSACTION_BYTES];
     let mut assemble = |owner: &[u8], guardian: &[u8], ptr, capacity| unsafe {
-        kms_l1_encode_transaction(
+        kms_l1_devnet_encode_transaction(
             body.as_ptr(),
             body.len(),
             owner.as_ptr(),
@@ -267,7 +295,18 @@ fn assembly_checks_every_role_before_copying_a_transaction() {
     };
     assert_ne!(assemble(&owner, &[], out.as_mut_ptr(), out.len()), KMS_OK);
     assert_ne!(
-        assemble(&guardian, &owner, out.as_mut_ptr(), out.len()),
+        assemble(
+            &owner,
+            &guardian[..guardian.len() - 1],
+            out.as_mut_ptr(),
+            out.len()
+        ),
+        KMS_OK
+    );
+    let mut corrupt = guardian.clone();
+    corrupt[99] ^= 1;
+    assert_ne!(
+        assemble(&owner, &corrupt, out.as_mut_ptr(), out.len()),
         KMS_OK
     );
     assert_eq!(
@@ -297,6 +336,7 @@ fn c_allocation_limits_track_the_codec() {
         ("TEXT", L1_MAX_TEXT_BYTES),
         ("JSON", L1_MAX_JSON_BYTES),
         ("BODY", L1_MAX_BODY_BYTES),
+        ("DEFINITION", L1_MAX_DEFINITION_BYTES),
         ("AUTHORIZATION", L1_MAX_AUTHORIZATION_BYTES),
         ("TRANSACTION", L1_MAX_TRANSACTION_BYTES),
     ] {

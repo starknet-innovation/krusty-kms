@@ -1,9 +1,9 @@
 //! Build as a ledger_core example on the pinned public devnet revision.
-//! Input is the two public BIP-39 test wallet seeds supplied by l1-wallet-vectors.py.
+//! Input is the three public BIP-39 test wallet seeds supplied by l1-wallet-vectors.py.
 use ledger_core::{
-    AccountDeclaration, AccountDefinition, AccountDelays, Action, ActionBody, Address, AlertLevel,
-    Amount, BoundedVec, BySignerSet, DefinitionChange, Encode, KeyHash, NetworkId, Nonce,
-    RecoveryDelay, Salt, SignatureScheme, SignerSet, SigningKey, Transaction, Transfer, Transfers,
+    AccountDefinition, AccountDelays, Action, ActionBody, Address, AlertLevel, Amount, BoundedVec,
+    BySignerSet, DefinitionChange, Encode, KeyHash, NetworkId, Nonce, RecoveryDelay,
+    SignatureScheme, SignerSet, SigningKey, Transaction, Transfer, Transfers,
 };
 use sha2::{Digest, Sha256};
 use std::io::Read;
@@ -12,10 +12,10 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn test_key() -> SigningKey {
+fn test_key(scheme: SignatureScheme) -> SigningKey {
     let mut seed = [0; 48];
     std::io::stdin().read_exact(&mut seed).unwrap();
-    SigningKey::from_seed(SignatureScheme::SlhBlake2s128f, &seed).unwrap()
+    SigningKey::from_seed(scheme, &seed).unwrap()
 }
 
 fn transfers(count: u8) -> Action {
@@ -28,21 +28,18 @@ fn transfers(count: u8) -> Action {
     Action::Transfers(Transfers::new(list).unwrap())
 }
 
-fn declaration(owner: &SigningKey, guardian: &SigningKey) -> AccountDeclaration {
+fn maximal_definition(owner: &SigningKey, guardian: &SigningKey) -> AccountDefinition {
     let mut keys: Vec<_> = (1..=7).map(|i| KeyHash::from([i; 32])).collect();
     keys.push(owner.public_key().key_hash());
     keys.sort();
-    AccountDeclaration {
-        definition: AccountDefinition::new(
-            keys,
-            1,
-            AccountDelays::new(180, 300, RecoveryDelay::After(3600)).unwrap(),
-            (10..=17).map(|i| Address::from([i; 32])).collect(),
-            Some(guardian.address()),
-        )
-        .unwrap(),
-        salt: Salt([0xa5; 32]),
-    }
+    AccountDefinition::new(
+        keys,
+        1,
+        AccountDelays::new(180, 300, RecoveryDelay::After(3600)).unwrap(),
+        (10..=17).map(|i| Address::from([i; 32])).collect(),
+        Some(guardian.address()),
+    )
+    .unwrap()
 }
 
 fn changes(guardian: &SigningKey) -> [(&'static str, SignerSet, DefinitionChange); 4] {
@@ -95,8 +92,9 @@ fn record(name: &str, body: ActionBody, owner: &SigningKey, guardian: &SigningKe
         authorization,
     };
     tx.verify_signatures().unwrap();
-    let mut fields = vec![
+    let fields = [
         format!(r#""name": "{name}""#),
+        format!(r#""guardian_tag": {}"#, guardian.scheme().encode()[0]),
         format!(r#""body": "{}""#, hex(&tx.action_body().encode())),
         format!(r#""hash": "{}""#, hex(&tx.tx_hash().encode())),
         format!(
@@ -104,24 +102,15 @@ fn record(name: &str, body: ActionBody, owner: &SigningKey, guardian: &SigningKe
             hex(&Sha256::digest(tx.encode()))
         ),
     ];
-    if let Some(declaration) = &tx.action_body().declaration {
-        fields.push(format!(
-            r#""definition": "{}""#,
-            hex(&declaration.definition.encode())
-        ));
-        fields.push(format!(
-            r#""address": "{}""#,
-            hex(&declaration.address().encode())
-        ));
-    }
     format!("  {{\n    {}\n  }}", fields.join(",\n    "))
 }
 
 fn main() {
-    let owner = test_key();
-    let guardian = test_key();
+    let owner = test_key(SignatureScheme::SlhBlake2s128f);
+    let guardian = test_key(SignatureScheme::SlhBlake2s128f);
+    let alternate = test_key(SignatureScheme::SlhDsaSha2_128f);
     let mut rows = vec![];
-    let mut add = |name: &str, body| rows.push(record(name, body, &owner, &guardian));
+    let mut add = |name: &str, body, key: &SigningKey| rows.push(record(name, body, &owner, key));
     let base = ActionBody {
         version: Default::default(),
         network: NetworkId(0x0807060504030201),
@@ -130,33 +119,26 @@ fn main() {
         price: Amount(0x10000000000000001),
         priority: Amount(2),
         signer_set: SignerSet::Owner,
-        declaration: None,
         action: transfers(1),
     };
-    add("transfer", base.clone());
-    let full = declaration(&owner, &guardian);
+    add("transfer", base.clone(), &guardian);
     add(
-        "declared",
+        "max_transfers",
         ActionBody {
             network: NetworkId(u64::MAX),
-            sender: full.address(),
-            declaration: Some(full),
             signer_set: SignerSet::Both,
             action: transfers(16),
             ..base.clone()
         },
+        &guardian,
     );
-    let minimal = AccountDeclaration {
-        definition: AccountDefinition::single_key(owner.public_key().key_hash()),
-        salt: Salt([0; 32]),
-    };
     add(
-        "minimal",
+        "mixed",
         ActionBody {
-            sender: minimal.address(),
-            declaration: Some(minimal),
+            signer_set: SignerSet::Both,
             ..base.clone()
         },
+        &alternate,
     );
     for (name, signer_set, change) in changes(&guardian) {
         add(
@@ -167,6 +149,7 @@ fn main() {
                 action: Action::ChangeDefinition(change),
                 ..base.clone()
             },
+            &guardian,
         );
     }
     for level in AlertLevel::ALL {
@@ -176,7 +159,15 @@ fn main() {
                 action: Action::Alert(level),
                 ..base.clone()
             },
+            &guardian,
         );
     }
-    println!("[\n{}\n]", rows.join(",\n"));
+    let minimal = AccountDefinition::initial(owner.address());
+    let maximal = maximal_definition(&owner, &guardian);
+    println!(
+        r#"{{"minimal":"{}","maximal":"{}","actions":[{}]}}"#,
+        hex(&minimal.encode()),
+        hex(&maximal.encode()),
+        rows.join(",")
+    );
 }

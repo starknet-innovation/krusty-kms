@@ -26,9 +26,9 @@ All notable changes to the published Rust crates are documented here.
   instantiation of SLH-DSA at the same two parameter sets. `l1_public_key` and
   `l1_public_key_from_seed` derive the key of a scheme and account index, and
   `l1_address` gives the address of a key. The derivation mapping is a
-  compatibility contract from this release on. The implicit address follows
-  the public devnet. Retain the original definition and salt for a declared
-  account. See the [wallet guide](docs/l1-wallets.md) before signing.
+  compatibility contract from this release on. The provisional address rule
+  matches the public development network. Retain the original address when
+  rotating keys. See the [wallet guide](docs/l1-wallets.md).
 - `l1_authorize_tx` and `l1_authorize_tx_from_seed` in `krusty-kms` sign a
   32-byte Starknet L1 transaction hash and return the authorization the
   transaction carries (tag, public key and signature). The context string is
@@ -45,23 +45,25 @@ All notable changes to the published Rust crates are documented here.
   `l1_authorize_tx` signs. The network's id is in the hash and not in the
   body's bytes. Encoding and decoding hold a body to the rules the network
   applies with no state and no network parameter. The format is
-  provisional: it tracks the network's unreleased reference implementation
-  and changes if that does.
+  provisional. Select this format explicitly. The public devnet below uses
+  a different layout and hash domain with the same version byte.
 
-- `krusty_kms::l1_devnet` builds, checks and encodes account definitions,
-  declarations, configuration changes, transfers, recovery, alerts and signed
-  transactions. `ActionBody::tx_hash` commits to the network and signer set.
-  `NetworkRules` checks the policy against trusted account state. The wire
-  format targets the experimental public devnet at `669b40a`.
+- `krusty_kms::l1_devnet` builds and validates account definitions, partial
+  changes, transfers, recovery, alerts and signed transactions for the
+  [public devnet](docs/l1-wallets.md) at `394f72f`. This format includes
+  the network and signer set in the body. `NetworkRules` checks permitted
+  schemes and signer identities against trusted account state.
 - WASM, C ABI 3.1, Swift, Kotlin, Java and Dart expose L1 keys, addresses,
-  transaction construction, hashing, signing and verification. Use a matching
-  native library for the new symbols. Public devnet tests cover tags 1–3.
-  Tag 4 has OpenSSL and NIST vectors.
+  signing and verification. The `l1Devnet` operations encode configurations,
+  construct transactions and compute their IDs. The new symbols require a
+  matching library. Public devnet tests exercise all four schemes.
 
 ### Changed
 
 - SLH signing uses bounded scratch space. Native L1 signing distributes
   independent trees across Rayon workers with the default `parallel` feature.
+  Each L1 authorization shares a single guarded buffer with its signature
+  until the full authorization has passed verification.
   The [benchmarks](docs/l1-benchmarks.md) include single-threaded operation
   and WASM. Key and signature bytes are unchanged.
 - The native KMS account ABI moves to version 3. Rebuild consumers with the

@@ -1,4 +1,4 @@
-use super::support::{body, signed, SCHEME};
+use super::support::{body, definitions, signed, signed_with_guardian, MNEMONIC, SCHEME};
 use krusty_kms::l1_devnet::*;
 use krusty_kms::L1Scheme;
 use GuardianChange::{Clear, Set};
@@ -9,7 +9,7 @@ const YEAR: u64 = 365 * 24 * 60 * 60;
 fn rules() -> NetworkRules {
     NetworkRules {
         network: body("transfer").network,
-        scheme: SCHEME,
+        schemes: vec![SCHEME],
         min_transfer_seconds: 180,
         max_transfer_seconds: 200,
         max_owner_seconds: 300,
@@ -22,7 +22,9 @@ fn rules() -> NetworkRules {
 }
 
 fn guarded() -> AccountDefinition {
-    body("declared").declaration.unwrap().definition
+    let [_, maximal] = definitions();
+    assert_eq!(maximal.name, "maximal");
+    AccountDefinition::decode(&hex::decode(maximal.encoded).unwrap()).unwrap()
 }
 
 fn change(name: &str) -> DefinitionChange {
@@ -34,30 +36,23 @@ fn change(name: &str) -> DefinitionChange {
 
 #[test]
 fn complete_and_partial_configuration_codecs_use_the_ledger_bytes() {
-    for name in ["minimal", "declared"] {
-        let tx = body(name);
-        let declaration = tx.declaration.as_ref().unwrap();
-        let bytes = tx.encode().unwrap();
-        let raw = declaration.encode();
-        assert_eq!(&bytes[83..83 + raw.len()], raw);
-        assert_eq!(declaration.address(), tx.sender);
-        assert_eq!(AccountDeclaration::decode(&raw).unwrap(), *declaration);
-        let def = &raw[..raw.len() - 32];
-        assert_eq!(
-            AccountDefinition::decode(def).unwrap(),
-            declaration.definition
-        );
-        for end in 0..raw.len() {
-            assert!(AccountDeclaration::decode(&raw[..end]).is_err());
-            if end != def.len() {
-                assert!(AccountDefinition::decode(&raw[..end]).is_err());
-            }
+    for vector in definitions() {
+        let raw = hex::decode(vector.encoded).unwrap();
+        let def = AccountDefinition::decode(&raw).unwrap();
+        assert_eq!(def.encode(), raw);
+        if vector.name == "minimal" {
+            assert_eq!(def, AccountDefinition::initial(body("transfer").sender));
+        } else {
+            assert_eq!(raw.len(), L1_MAX_DEFINITION_BYTES);
         }
-        assert!(AccountDeclaration::decode(&bytes[83..]).is_err());
+        for end in 0..raw.len() {
+            assert!(AccountDefinition::decode(&raw[..end]).is_err());
+        }
+        assert!(AccountDefinition::decode(&[raw.as_slice(), &[0]].concat()).is_err());
     }
     for name in ["set", "clear", "recover", "cancel"] {
         let bytes = body(name).encode().unwrap();
-        let encoded = &bytes[84..];
+        let encoded = &bytes[83..];
         assert_eq!(DefinitionChange::decode(encoded).unwrap(), change(name));
         assert_eq!(change(name).encode().unwrap(), encoded);
         for end in 0..encoded.len() {
@@ -178,10 +173,9 @@ fn account_and_network_checks_precede_signing() {
     let body = body("set");
     let sender = body.sender;
     let initial = AccountDefinition::initial(sender);
-    let check = |rules: &NetworkRules| rules.check_body(&body, sender, Some(&initial));
+    let check = |rules: &NetworkRules| rules.check_body(&body, sender, &initial);
     check(&rules()).unwrap();
-    assert!(rules().check_body(&body, sender, None).is_err());
-    assert!(rules().check_body(&body, [0; 32], Some(&initial)).is_err());
+    assert!(rules().check_body(&body, [0; 32], &initial).is_err());
     for bad in [
         NetworkRules {
             network: 0,
@@ -239,7 +233,7 @@ fn account_and_network_checks_precede_signing() {
 
 #[test]
 fn owner_and_guardian_must_sign_with_their_own_active_keys() {
-    let mut body = body("declared");
+    let mut body = body("max_transfers");
     let sender = body.sender;
     let guardian = guarded().guardian().unwrap();
     let custody = AccountDefinition::initial(guardian);
@@ -250,38 +244,64 @@ fn owner_and_guardian_must_sign_with_their_own_active_keys() {
     };
     let tx = signed(body.clone());
     let check = |account, guardian| rules.verify_transaction(&tx, sender, account, guardian);
-    check(None, Some((guardian, &custody))).unwrap();
-    assert!(check(Some(&owner), Some((guardian, &custody))).is_err());
-    assert!(check(None, None).is_err());
-    assert!(check(None, Some(([0; 32], &custody))).is_err());
-    assert!(check(None, Some((guardian, &owner))).is_err());
-    let mut wrong = rules.clone();
-    wrong.scheme = L1Scheme::SlhDsaSha2_128f;
-    assert!(wrong
-        .verify_transaction(&tx, sender, None, Some((guardian, &custody)))
-        .is_err());
+    check(&owner, Some((guardian, &custody))).unwrap();
+    assert!(check(&custody, Some((guardian, &custody))).is_err());
+    assert!(check(&owner, None).is_err());
+    assert!(check(&owner, Some(([0; 32], &custody))).is_err());
+    assert!(check(&owner, Some((guardian, &owner))).is_err());
 
-    body.declaration = None;
-    let mut rotated = signed(body.clone());
-    rules
-        .verify_transaction(&rotated, sender, Some(&owner), Some((guardian, &custody)))
-        .unwrap();
-    std::mem::swap(&mut rotated.owner, &mut rotated.guardian);
+    let mut swapped = tx;
+    std::mem::swap(&mut swapped.owner, &mut swapped.guardian);
     // Both signatures are valid over this digest. The state determines their roles.
-    assert!(rotated.encode().is_ok());
+    assert!(swapped.encode().is_ok());
     assert!(rules
-        .verify_transaction(&rotated, sender, Some(&owner), Some((guardian, &custody)))
+        .verify_transaction(&swapped, sender, &owner, Some((guardian, &custody)))
         .is_err());
     body.signer_set = SignerSet::Owner;
-    assert!(rules.check_body(&body, sender, Some(&owner)).is_err());
+    assert!(rules.check_body(&body, sender, &owner).is_err());
+}
+
+#[test]
+fn a_mixed_pair_requires_two_allowed_schemes_and_the_right_keys() {
+    use krusty_kms::{l1_address, l1_public_key};
+    let other = L1Scheme::SlhDsaSha2_128f;
+    let key = l1_public_key(MNEMONIC, None, other, 1).unwrap();
+    let guardian = l1_address(other, &key);
+    let custody = AccountDefinition::initial(guardian);
+    let tx = signed_with_guardian(body("mixed"), other);
+    let sender = tx.body.sender;
+    let owner = guarded()
+        .with_change(&DefinitionChange {
+            guardian: Set(guardian),
+            ..Default::default()
+        })
+        .unwrap();
+    let check = |schemes| {
+        NetworkRules { schemes, ..rules() }.verify_transaction(
+            &tx,
+            sender,
+            &owner,
+            Some((guardian, &custody)),
+        )
+    };
+    check(vec![other, SCHEME]).unwrap();
+    check(vec![SCHEME, other]).unwrap();
+    for denied in [
+        vec![],
+        vec![other],
+        vec![SCHEME],
+        vec![SCHEME, other, SCHEME],
+        vec![other; 5],
+    ] {
+        assert!(check(denied).is_err());
+    }
 }
 
 #[test]
 fn enforce_recovery_and_alert_policies() {
     let mut recovery = body("recover");
     let sender = recovery.sender;
-    let check =
-        |tx: &ActionBody, def: &AccountDefinition| rules().check_body(tx, sender, Some(def));
+    let check = |tx: &ActionBody, def: &AccountDefinition| rules().check_body(tx, sender, def);
     check(&recovery, &guarded()).unwrap();
     assert!(check(&recovery, &AccountDefinition::initial(sender)).is_err());
     let disabled = guarded()
@@ -300,15 +320,15 @@ fn enforce_recovery_and_alert_policies() {
         watchtowers: vec![sender],
         ..rules()
     };
-    allowed.check_body(&alert, sender, Some(&initial)).unwrap();
+    allowed.check_body(&alert, sender, &initial).unwrap();
     assert!(allowed
-        .check_body(&body("alert_0"), sender, Some(&initial))
+        .check_body(&body("alert_0"), sender, &initial)
         .is_err());
     let shorter = NetworkRules {
         alert_steps: 2,
         ..allowed.clone()
     };
-    assert!(shorter.check_body(&alert, sender, Some(&initial)).is_err());
+    assert!(shorter.check_body(&alert, sender, &initial).is_err());
     alert.priority += 1;
-    assert!(allowed.check_body(&alert, sender, Some(&initial)).is_err());
+    assert!(allowed.check_body(&alert, sender, &initial).is_err());
 }

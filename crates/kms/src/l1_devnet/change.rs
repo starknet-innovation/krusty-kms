@@ -133,6 +133,9 @@ impl DefinitionChange {
     ///
     /// Rejects malformed bytes or any violation of [`Self::encode`].
     pub fn decode(bytes: &[u8]) -> Result<Self> {
+        if bytes.len() > MAX_CHANGE_BYTES {
+            return Err(malformed("oversized definition change"));
+        }
         let mut reader = Reader::new(bytes);
         let result = Self::read(&mut reader)?;
         if reader.remaining() != 0 {

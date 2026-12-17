@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
-  initSync, l1PublicKey, l1Address, l1DeclaredAddress, l1EncodeBody, l1TransactionHash,
-  authorizeL1Transaction, verifyL1Authorization, l1EncodeTransaction,
+  initSync, l1PublicKey, l1Address, l1DevnetEncodeDefinition, l1DevnetEncodeBody, l1DevnetTransactionHash,
+  authorizeL1Transaction, verifyL1Authorization, l1DevnetEncodeTransaction,
 } from '@starknetfoundation/krusty-kms-wasm';
 
 const entry = import.meta.resolve('@starknetfoundation/krusty-kms-wasm');
@@ -39,29 +39,32 @@ for (const wallet of wallets) {
   assert.equal(verifyL1Authorization(auth.slice(0, -2), message), false);
 }
 
+const definitions = fixture('definition');
+assert.equal(definitions.length, 2);
+for (const definition of definitions) {
+  assert.equal(l1DevnetEncodeDefinition(JSON.stringify(definition.request)), '0x' + definition.encoded);
+}
+
 for (const vector of transactions) {
   const request = requests[vector.name];
-  if (request.declaration) {
-    assert.equal(l1DeclaredAddress(JSON.stringify(request.declaration)), '0x' + vector.address);
-  }
-  const body = l1EncodeBody(JSON.stringify(request));
+  const body = l1DevnetEncodeBody(JSON.stringify(request));
   assert.equal(body, '0x' + vector.body);
-  const id = l1TransactionHash(body);
+  const id = l1DevnetTransactionHash(body);
   assert.equal(id, '0x' + vector.hash);
   const owner = request.signer_set === 'guardian' ? null :
     authorizeL1Transaction(mnemonic, null, 3, 0, id);
   const guardian = request.signer_set === 'owner' ? undefined :
-    authorizeL1Transaction(mnemonic, undefined, 3, 1, id);
-  const signed = l1EncodeTransaction(body, owner, guardian);
+    authorizeL1Transaction(mnemonic, undefined, vector.guardian_tag, 1, id);
+  const signed = l1DevnetEncodeTransaction(body, owner, guardian);
   assert.equal(digest(signed), vector.signed_sha256);
   if (request.signer_set === 'both') {
-    const mixed = authorizeL1Transaction(mnemonic, null, 4, 1, id);
-    assert.equal(verifyL1Authorization(mixed, id), true);
-    assert.throws(() => l1EncodeTransaction(body, owner, mixed));
+    assert.throws(() => l1DevnetEncodeTransaction(body, owner, null));
+    assert.throws(() => l1DevnetEncodeTransaction(body, owner, change(guardian)));
+    assert.throws(() => l1DevnetEncodeTransaction(body, change(owner), guardian));
   }
-  assert.throws(() => l1TransactionHash(body + '00'));
-  assert.throws(() => l1EncodeTransaction(body, null, null));
-  assert.throws(() => l1EncodeTransaction(body, owner && change(owner), guardian && change(guardian)));
+  assert.throws(() => l1DevnetTransactionHash(body + '00'));
+  assert.throws(() => l1DevnetEncodeTransaction(body, null, null));
+  assert.throws(() => l1DevnetEncodeTransaction(body, owner && change(owner), guardian && change(guardian)));
 }
 
 const badNumbers = [-1, 1.5, NaN, Infinity, -Infinity, 2 ** 32, '3', 3n, true, null, undefined, {}];
@@ -80,8 +83,8 @@ for (const bad of [null, undefined, [], {}, 0, hash.slice(2), hash + '00',
   assert.throws(() => l1Address(3, bad));
   assert.throws(() => authorizeL1Transaction(mnemonic, null, 3, 0, bad));
 }
-assert.throws(() => l1EncodeBody('{"network":"1"}'));
-assert.throws(() => l1DeclaredAddress('{}'));
+assert.throws(() => l1DevnetEncodeBody('{"network":"1"}'));
+assert.throws(() => l1DevnetEncodeDefinition('{}'));
 assert.equal(verifyL1Authorization('0x', hash), false);
 assert.throws(() => verifyL1Authorization('0xff', hash));
 assert.throws(() => verifyL1Authorization('0x3', hash));
@@ -90,7 +93,7 @@ const huge = 'x'.repeat(4 * 1024 * 1024);
 const size = memory.buffer.byteLength;
 assert.throws(() => verifyL1Authorization(huge, hash));
 assert.throws(() => l1PublicKey(huge, undefined, 3, 0));
-assert.throws(() => l1EncodeBody(huge));
+assert.throws(() => l1DevnetEncodeBody(huge));
 assert.equal(memory.buffer.byteLength, size, 'oversized input grew WASM memory');
 
 const sentinel = 'public sentinel passphrase 89341 🦀';
@@ -98,4 +101,4 @@ assert.throws(() => l1PublicKey('bad words', sentinel, 3, 0),
   (error) => !String(error).includes('bad words') && !String(error).includes(sentinel));
 assert.equal(l1PublicKey(mnemonic, 'cafe\u0301🔐', 4, 2 ** 31 - 1), '0x' + wallets[3].public_key);
 assert.equal(Buffer.from(memory.buffer).includes(Buffer.from(sentinel)), false);
-console.log('L1 WASM matched all four wallets and all eleven public transaction vectors.');
+console.log('L1 WASM matched all four wallets, two definitions and eleven public transactions.');

@@ -1,4 +1,4 @@
-use super::support::{body, signed, vectors};
+use super::support::{body, signed, signed_with_guardian, vectors};
 use krusty_kms::l1_devnet::*;
 use krusty_kms_common::KmsError;
 use sha2::{Digest, Sha256};
@@ -10,13 +10,12 @@ fn actions_and_signatures_match_public_ledger_core() {
         let action = ActionBody::decode(&bytes).unwrap();
         assert_eq!(action.encode().unwrap(), bytes, "{}", case.name);
         assert_eq!(hex::encode(action.tx_hash().unwrap()), case.hash);
-        let declaration = action.declaration.as_ref();
-        assert_eq!(declaration.map(|d| hex::encode(d.address())), case.address);
         assert_eq!(
-            declaration.map(|d| hex::encode(d.definition.encode())),
-            case.definition
+            hex::encode(ActionBody::hash_encoded(&bytes).unwrap()),
+            case.hash
         );
-        let tx = signed(action);
+        let scheme = krusty_kms::L1Scheme::from_tag(case.guardian_tag).unwrap();
+        let tx = signed_with_guardian(action, scheme);
         let encoded = tx.encode().unwrap();
         assert_eq!(
             hex::encode(Sha256::digest(&encoded)),
@@ -24,6 +23,9 @@ fn actions_and_signatures_match_public_ledger_core() {
             "{}",
             case.name
         );
+        let assembled =
+            Transaction::encode_parts(&bytes, tx.owner.as_deref(), tx.guardian.as_deref());
+        assert_eq!(assembled.unwrap(), encoded, "{}", case.name);
         assert_eq!(Transaction::decode(&encoded).unwrap(), tx);
     }
 }
@@ -70,7 +72,7 @@ fn every_fixed_field_and_transfer_is_signed() {
     let bytes = transfer.encode().unwrap();
     let original = transfer.tx_hash().unwrap();
     // Network, sender, nonce, price, priority, signer set, recipient and amount.
-    for at in [1, 9, 41, 49, 65, 81, 88, 120] {
+    for at in [1, 9, 41, 49, 65, 81, 87, 119] {
         let mut changed = bytes.clone();
         changed[at] ^= 1;
         let other = ActionBody::decode(&changed).unwrap();
@@ -85,13 +87,13 @@ fn every_fixed_field_and_transfer_is_signed() {
 fn transfer_bounds_and_discriminants_are_checked_before_hashing() {
     let mut tx = body("transfer");
     let valid = tx.encode().unwrap();
-    for (at, value) in [(0, 0), (0, 2), (81, 3), (82, 2), (83, 3), (84, 0), (84, 17)] {
+    for (at, value) in [(0, 0), (0, 2), (81, 3), (82, 2), (82, 3), (83, 0), (83, 17)] {
         let mut altered = valid.clone();
         altered[at] = value;
         assert!(ActionBody::decode(&altered).is_err());
     }
     let mut count = valid.clone();
-    count[84..88].fill(255);
+    count[83..87].fill(255);
     assert!(ActionBody::decode(&count).is_err());
     let transfer = |amount| L1Transfer {
         recipient: [0; 32],
@@ -117,27 +119,24 @@ fn transfer_bounds_and_discriminants_are_checked_before_hashing() {
 }
 
 #[test]
-fn declaration_binds_nonce_sender_and_owner() {
-    let mut declared = body("declared");
-    assert_eq!(declared.encode().unwrap().len(), L1_MAX_BODY_BYTES);
-    let mut wrong = declared.clone();
-    wrong.nonce = 1;
-    assert!(wrong.encode().is_err());
-    wrong.nonce = 0;
-    wrong.declaration.as_mut().unwrap().salt[0] ^= 1;
-    assert!(wrong.tx_hash().is_err());
-    let mut tx = signed(declared.clone());
+fn longest_body_and_signed_transaction_fit_the_public_limits() {
+    let body = body("max_transfers");
+    let bytes = body.encode().unwrap();
+    assert_eq!(bytes.len(), L1_MAX_BODY_BYTES);
+    assert_eq!(body.network, u64::MAX);
+    let tx = signed(body);
     assert_eq!(tx.encode().unwrap().len(), L1_MAX_TRANSACTION_BYTES);
-    std::mem::swap(&mut tx.owner, &mut tx.guardian);
-    assert!(tx.encode().is_err());
-    declared.signer_set = SignerSet::Guardian;
-    declared.action = Action::ChangeDefinition(Default::default());
-    assert!(declared.encode().is_err());
+    let mut oversized = bytes;
+    oversized.push(0);
+    assert!(ActionBody::hash_encoded(&oversized).is_err());
+    assert!(
+        Transaction::encode_parts(&oversized, tx.owner.as_deref(), tx.guardian.as_deref()).is_err()
+    );
 }
 
 #[test]
 fn malformed_and_mismatched_signatures_are_refused() {
-    for name in ["transfer", "declared", "recover"] {
+    for name in ["transfer", "max_transfers", "recover"] {
         let tx = signed(body(name));
         let valid = tx.encode().unwrap();
         let set = 1 + tx.body.encode().unwrap().len();
@@ -174,22 +173,68 @@ fn malformed_and_mismatched_signatures_are_refused() {
 }
 
 #[test]
-fn two_valid_signatures_must_use_one_network_scheme() {
-    use super::support::MNEMONIC;
-    use krusty_kms::{l1_authorize_tx, l1_verify_tx, L1Scheme};
+fn each_role_is_framed_by_its_own_scheme() {
+    use krusty_kms::L1Scheme;
 
-    let mut tx = signed(body("declared"));
-    let hash = tx.body.tx_hash().unwrap();
-    let other = l1_authorize_tx(MNEMONIC, None, L1Scheme::SlhDsaSha2_128f, 1, &hash).unwrap();
-    assert!(l1_verify_tx(&other, &hash).unwrap());
-    let mut bytes = tx.encode().unwrap();
-    // Both 128f authorizations have the same length, including the tag.
-    let start = bytes.len() - other.len();
-    bytes[start..].copy_from_slice(&other);
-    tx.guardian = Some(other);
-    assert!(matches!(tx.encode(), Err(KmsError::SerializationError(_))));
-    assert!(matches!(
-        Transaction::decode(&bytes),
-        Err(KmsError::DeserializationError(_))
-    ));
+    let mut tx = signed_with_guardian(body("mixed"), L1Scheme::SlhDsaSha2_128s);
+    let body = tx.body.encode().unwrap();
+    // Framing and signature verification are independent of account membership.
+    // Exercise the short authorization both before and after the long one.
+    for _ in 0..2 {
+        let owner = tx.owner.as_deref().unwrap();
+        let guardian = tx.guardian.as_deref().unwrap();
+        assert_ne!(owner.len(), guardian.len());
+        let bytes = Transaction::encode_parts(&body, Some(owner), Some(guardian)).unwrap();
+        let start = body.len() + 2;
+        let split = start + owner.len();
+        assert_eq!(&bytes[start..split], owner);
+        assert_eq!(&bytes[split..], guardian);
+        assert_eq!(Transaction::decode(&bytes).unwrap(), tx);
+        for cut in [split - 1, split, split + 1] {
+            assert!(Transaction::decode(&bytes[..cut]).is_err());
+        }
+        for (offset, tag) in [(start, guardian[0]), (split, owner[0])] {
+            let mut wrong = bytes.clone();
+            wrong[offset] = tag;
+            assert!(Transaction::decode(&wrong).is_err());
+        }
+        std::mem::swap(&mut tx.owner, &mut tx.guardian);
+    }
+}
+
+#[test]
+fn signing_requires_a_deliberate_choice_of_wire_format() {
+    use blake2::Blake2s256;
+    use krusty_kms::{l1_verify_tx, L1Action, L1ActionBody};
+
+    let tx = signed(body("transfer"));
+    let Action::Transfers(transfers) = tx.body.action.clone() else {
+        panic!("expected the transfer fixture")
+    };
+    let policy = L1ActionBody {
+        sender: tx.body.sender,
+        nonce: tx.body.nonce,
+        price: tx.body.price,
+        priority: tx.body.priority,
+        action: L1Action::Transfers {
+            triplet: 0,
+            transfers,
+        },
+        metadata: None,
+    };
+    let bytes = tx.body.encode().unwrap();
+    let mut obsolete = bytes.clone();
+    obsolete.insert(82, 0); // Previous public node's optional declaration marker.
+    let auth = tx.owner.as_deref().unwrap();
+    assert!(ActionBody::hash_encoded(&obsolete).is_err());
+    assert!(ActionBody::hash_encoded(&policy.encode().unwrap()).is_err());
+    assert!(L1ActionBody::decode(&bytes).is_err());
+    let old_domain = Blake2s256::new()
+        .chain_update(14_u32.to_le_bytes())
+        .chain_update(b"SNPQ/ACTION/v0")
+        .chain_update(bytes)
+        .finalize();
+    for other in [policy.tx_hash(tx.body.network).unwrap(), old_domain.into()] {
+        assert!(!l1_verify_tx(auth, &other).unwrap());
+    }
 }

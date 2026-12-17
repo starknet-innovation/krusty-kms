@@ -1,25 +1,32 @@
 # Starknet L1 wallets
 
-Krusty targets the [public development network at
-669b40a](https://github.com/starkware-libs/starknet-l1/tree/669b40ae36b21ae47023bd763af514fe44862fbe).
-This protocol can change before launch. Pin the revision and verify the
-network ID and scheme against a trusted wallet profile. A version byte of
-one does not identify a unique development format.
+Use `krusty_kms::l1_devnet` and the `l1Devnet` binding functions with the
+[public development network at
+394f72f](https://github.com/starkware-libs/starknet-l1/tree/394f72fa921314a16971de754ad4e30bd4e31fa2).
+The upstream format is experimental. Check the revision, genesis hash,
+network ID, `tx_format` (`action_v1`) and allowed `schemes` against trusted
+deployment information. Two networks with the same numeric ID can have
+different genesis blocks. The transaction digest binds only the numeric ID.
+
+The separate [`l1_transaction` API](design/2026-12-14-starknet-l1-transactions.md)
+takes a network ID at hashing time and encodes a policy and optional metadata.
+Both formats use version 1. Choose the format before decoding. Never guess
+from the first byte or retry with another format. When upgrading a wallet
+from an earlier devnet, discard stale unsigned requests, read fresh state
+and obtain new approval before signing.
 
 ## From a wallet to the node
 
 1. Derive the public key for a BIP-39 mnemonic, optional passphrase, scheme
    and index below 2³¹. Keep the scheme and index with the account. Never
    give a mnemonic to the node.
-2. Use `l1_address` for the key hash. An implicit account has this address.
-   For a declared account, store the initial `L1AccountDeclaration`, including
-   its public 32-byte salt. Its `address()` commits to that definition and
-   salt. Keep using the original address after a key rotation.
-3. Read the sender and, if needed, guardian definitions in force at the same
-   tip. Check the nonce and pending changes. Use `L1NetworkRules::check_body`
-   with the expected sender and trusted network parameters. An implicit
-   account with no row uses `L1AccountDefinition::initial(sender)`. A new
-   declaration uses `None` and nonce zero.
+2. Use `l1_address` for the key hash. This is also the initial address.
+   Keep the original account address after rotation. The new key gets its
+   own hash and signs for that existing address.
+3. Read the sender and any guardian definitions in force at the same tip.
+   Check the nonce, pending changes and fee limits. Call `NetworkRules::check_body`
+   with the expected sender, trusted network parameters and active definition.
+   Use `AccountDefinition::initial(sender)` for an account with no stored row.
 4. Show the network, sender, nonce, maximum price and priority, recipients
    and amounts, roles and all configuration effects before signing. For a
    change, show the result of `with_change`. **Every included change immediately
@@ -27,7 +34,7 @@ one does not identify a unique development format.
    This includes rotations, guardian recovery and empty changes, even when
    the new definition takes effect later. Never sign a hash supplied by a peer.
 5. Sign the reviewed body's `tx_hash()`. It covers the network and signer set.
-   Verify the assembled `L1Transaction` with `L1NetworkRules::verify_transaction`.
+   Verify the assembled `Transaction` with `NetworkRules::verify_transaction`.
    Signature verification by itself authenticates only the embedded key.
    A guardian's signer must belong to the guardian's own active definition.
 6. Submit `0x` and the lowercase hex of `transaction.encode()?` to
@@ -54,30 +61,33 @@ binding names. Swift and Dart expose them on `Kms`. Java uses `L1`.
 | --- | --- | --- |
 | Derive the public key | `l1PublicKey` | `kms_l1_public_key` |
 | Hash a public key | `l1Address` | `kms_l1_address` |
-| Address a declaration | `l1DeclaredAddress` | `kms_l1_declared_address` |
-| Encode wallet JSON | `l1EncodeBody` | `kms_l1_encode_body` |
-| Validate the body and calculate the ID | `l1TransactionHash` | `kms_l1_transaction_hash` |
+| Encode a complete definition | `l1DevnetEncodeDefinition` | `kms_l1_devnet_encode_definition` |
+| Encode wallet JSON | `l1DevnetEncodeBody` | `kms_l1_devnet_encode_body` |
+| Validate the body and calculate the ID | `l1DevnetTransactionHash` | `kms_l1_devnet_transaction_hash` |
 | Sign the reviewed ID | `authorizeL1Transaction` | `kms_authorize_l1_transaction` |
 | Verify the embedded key and signature | `verifyL1Authorization` | `kms_verify_l1_authorization` |
-| Check signatures and assemble | `l1EncodeTransaction` | `kms_l1_encode_transaction` |
+| Check signatures and assemble | `l1DevnetEncodeTransaction` | `kms_l1_devnet_encode_transaction` |
 
 Tags 1 through 4 name SHA2-128s, BLAKE2s-128s, BLAKE2s-128f and SHA2-128f,
-respectively. Never infer a tag from the length. The two roles must sign
-under the same scheme. See the [measurements](l1-benchmarks.md) for sizes
+respectively. Never infer a tag from the length. Each role can use any
+scheme allowed by the network and its active keys. See the [measurements](l1-benchmarks.md) for sizes
 and latency. Run key derivation and signing on a worker thread.
 
 - Pass raw bytes to native bindings. WASM uses `0x` and lowercase hex.
-  Keys, addresses and transaction IDs are 32 bytes. The body occupies up to
-  1,467 bytes and the complete transaction up to 35,711 bytes.
+  Keys, addresses and transaction IDs are 32 bytes. A definition occupies
+  up to 579 bytes, a body up to 855 and a signed transaction up to 35,099.
 - The mnemonic and passphrase each accept at most 4,096 UTF-8 bytes.
   A missing passphrase means the empty string. A NUL inside a passphrase
   is significant. Wipe caller-owned buffers. Managed strings and compiler
   copies can outlive the call.
 - Pass the body, then the owner authorization, then the guardian
   authorization for assembly. Supply `null` (`nil` in Swift, `NULL, 0` in C)
-  for an absent role. A declared owner must be one of the declared keys.
-  Verify all other signer identities and account rules against trusted
-  state. The bindings do not fetch or authenticate state.
+  for an absent role. Check both signer identities and account rules against
+  trusted state. Assembly verifies the signatures over the exact body. A
+  valid signature in the wrong role can still pass this structural check.
+  To identify a signer, use the first byte as the tag and the next 32 as
+  the public key, then check `l1Address` against that role's active keys.
+  The bindings do not fetch or authenticate state.
 - Only `true` verifies. In C require `KMS_OK` and `*out_valid == 1`.
   Unknown tags, malformed wire inputs and unsupported operations can return
   errors. Never fall back to a different scheme, format or hash on failure.
@@ -95,23 +105,26 @@ build the pinned node and the public watchtower setup example.
 ```sh
 node_dir="$(mktemp -d)"
 git clone https://github.com/starkware-libs/starknet-l1.git "$node_dir"
-export SPQ_NODE_COMMIT=669b40ae36b21ae47023bd763af514fe44862fbe
+export SPQ_NODE_COMMIT=394f72fa921314a16971de754ad4e30bd4e31fa2
 git -C "$node_dir" checkout --detach "$SPQ_NODE_COMMIT"
 mkdir -p "$node_dir/crates/starknet-pq-devnet/examples"
 cp tools/l1-watchtower.rs "$node_dir/crates/starknet-pq-devnet/examples/l1_watchtower.rs"
 (cd "$node_dir" && cargo +stable build --locked --release -p starknet-pq-devnet \
-    --bin spq-devnet --example l1_watchtower)
+    --bin spq-devnet --bin spq-miner --example l1_watchtower)
 export SPQ_DEVNET="$node_dir/target/release/spq-devnet"
+export SPQ_MINER="$node_dir/target/release/spq-miner"
 export SPQ_WATCHTOWER="$node_dir/target/release/examples/l1_watchtower"
 bash tools/check.sh l1-devnet
 ```
 
-For each of tags 1–3 the test checks all eleven IDs and waits for inclusion.
+The test runs one network for each of tags 1–4, then a network allowing
+all four with a tag 3 owner and a tag 4 guardian. Each run checks eleven
+IDs and waits for inclusion.
 It reads the sender's nonce before signing each wallet JSON request. The
 nonce must advance by one on inclusion and stay unchanged on rejection.
 
-- Mining funds a declared account. It pays a recipient and an implicit
-  account, rotates its key and pays again. The implicit account also spends.
+- Mining funds the sender. It pays a recipient and a second account, rotates
+  its key and pays again. The second account also spends.
 - The owner adds a guardian. They co-sign a delayed transfer. The guardian
   requests recovery. Check the immediate cancellation count and pending
   key. The owner then submits an empty change that supersedes the recovery.
@@ -122,17 +135,17 @@ nonce must advance by one on inclusion and stay unchanged on rejection.
   Krusty signs the alerts. The test checks the level, escalation and expiry.
 
 The test also requires rejection of a damaged signature, a revoked key, an
-unlisted watchtower, a missing guardian and a repeated alert level. Tag 4
-has independent SHA2-128f vectors but this node accepts only tags 1–3.
+unlisted watchtower, a missing guardian and a repeated alert level.
 See [fixture provenance](../crates/kms/tests/fixtures/README.md) and the
 [design record](design/2026-12-16-starknet-l1-wallets.md) before updating the pin.
 
 ## Wallet input schema
 
-`L1ActionBody::from_wallet_json` and the bindings use the same JSON input.
+`ActionBody::from_wallet_json` and the bindings use the same JSON input.
 This is a Krusty construction API. Only the canonical binary output is
 submitted to the network. The [request fixtures](../crates/kms/tests/fixtures/l1_request_vectors.json)
-cover every action and both minimal and maximal declarations.
+cover every action. Separate [definition fixtures](../crates/kms/tests/fixtures/l1_definition_vectors.json)
+pair minimal and maximal configuration requests with canonical bytes.
 
 ```json
 {
@@ -157,15 +170,16 @@ cover every action and both minimal and maximal declarations.
   as unsigned decimal strings from the start. Use no sign, exponent,
   separators or leading zeros. All amounts are in base units.
 - Use `0x` and exactly 64 lowercase hex digits for addresses, key hashes
-  and salts. The `signer_set` is `owner`, `both` or `guardian`.
-- The optional `declaration` has a `definition` and a `salt`. Omit it after
-  first use. A definition requires all seven fields in the table below.
+  and other 32-byte identifiers. Use `owner`, `both` or `guardian` for `signer_set`.
+- Pass all seven fields below to `AccountDefinition::from_wallet_json` or
+  `l1DevnetEncodeDefinition`. Bodies have no `declaration` field.
 - Use exactly one action key. `transfers` takes one to sixteen payments
   with positive amounts. `alert` takes an integer level. `change_definition`
   takes a partial definition. Omitted fields retain their values. Use an
   empty array to remove all watchtowers.
 - The input limit is 8,192 UTF-8 bytes. Unknown or duplicate fields are
-  errors. Decimals and hex must be plain strings without JSON escape sequences.
+  errors. Use literal strings without JSON escapes for decimal numbers,
+  hex values and the signer set.
 
 | Definition field | Accepted value |
 | --- | --- |

@@ -49,23 +49,27 @@ void main() {
       final requests = fixture('request');
       final vectors = fixture('devnet') as List;
       expect(vectors, hasLength(11));
+      final definitions = fixture('definition') as List;
+      expect(definitions, hasLength(2));
+      for (final definition in definitions) {
+        final json = jsonEncode(definition['request']);
+        expect(hex(kms.l1DevnetEncodeDefinition(json)), definition['encoded']);
+      }
       for (final vector in vectors) {
         final input = requests[vector['name']];
-        if (vector['address'] != null) {
-          final json = jsonEncode(input['declaration']);
-          expect(hex(kms.l1DeclaredAddress(json)), vector['address']);
-        }
-        final body = kms.l1EncodeBody(jsonEncode(input));
+        final body = kms.l1DevnetEncodeBody(jsonEncode(input));
         expect(hex(body), vector['body']);
-        final digest = kms.l1TransactionHash(body);
+        final digest = kms.l1DevnetTransactionHash(body);
         expect(hex(digest), vector['hash']);
-        Uint8List sign(int i) =>
-            kms.authorizeL1Transaction(words, null, 3, i, digest);
-        final owner = input['signer_set'] == 'guardian' ? null : sign(0);
-        final guardian = input['signer_set'] == 'owner' ? null : sign(1);
-        final signed = kms.l1EncodeTransaction(body, owner, guardian);
+        Uint8List sign(int tag, int i) =>
+            kms.authorizeL1Transaction(words, null, tag, i, digest);
+        final owner = input['signer_set'] == 'guardian' ? null : sign(3, 0);
+        final guardian = input['signer_set'] == 'owner'
+            ? null
+            : sign(vector['guardian_tag'] as int, 1);
+        final signed = kms.l1DevnetEncodeTransaction(body, owner, guardian);
         expect(sha256.convert(signed).toString(), vector['signed_sha256']);
-        expect(() => kms.l1EncodeTransaction(body, null, null),
+        expect(() => kms.l1DevnetEncodeTransaction(body, null, null),
             throwsA(isA<KmsException>()));
       }
     });

@@ -13,12 +13,23 @@ pub struct Vector {
     pub body: String,
     pub hash: String,
     pub signed_sha256: String,
-    pub definition: Option<String>,
-    pub address: Option<String>,
+    pub guardian_tag: u8,
 }
 
 pub fn vectors() -> [Vector; 11] {
     serde_json::from_str(include_str!("../fixtures/l1_devnet_vectors.json")).unwrap()
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DefinitionVector {
+    pub name: String,
+    pub request: serde_json::Value,
+    pub encoded: String,
+}
+
+pub fn definitions() -> [DefinitionVector; 2] {
+    serde_json::from_str(include_str!("../fixtures/l1_definition_vectors.json")).unwrap()
 }
 
 pub fn body(name: &str) -> ActionBody {
@@ -27,11 +38,15 @@ pub fn body(name: &str) -> ActionBody {
 }
 
 pub fn signed(body: ActionBody) -> Transaction {
+    signed_with_guardian(body, SCHEME)
+}
+
+pub fn signed_with_guardian(body: ActionBody, guardian: L1Scheme) -> Transaction {
     let hash = body.tx_hash().unwrap();
-    let sign = |index| l1_authorize_tx(MNEMONIC, None, SCHEME, index, &hash).unwrap();
+    let sign = |scheme, index| l1_authorize_tx(MNEMONIC, None, scheme, index, &hash).unwrap();
     Transaction {
-        owner: (body.signer_set != SignerSet::Guardian).then(|| sign(0)),
-        guardian: (body.signer_set != SignerSet::Owner).then(|| sign(1)),
+        owner: (body.signer_set != SignerSet::Guardian).then(|| sign(SCHEME, 0)),
+        guardian: (body.signer_set != SignerSet::Owner).then(|| sign(guardian, 1)),
         body,
     }
 }

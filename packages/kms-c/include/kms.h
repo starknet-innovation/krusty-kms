@@ -222,16 +222,18 @@ int32_t kms_eth_sign(const KmsFelt* hash, const uint8_t eth_private_key_bytes[32
 #define KMS_L1_MAX_TEXT_BYTES 4096
 #define KMS_L1_MAX_JSON_BYTES 8192
 #define KMS_L1_MAX_AUTHORIZATION_BYTES 17121
-#define KMS_L1_MAX_BODY_BYTES 1467
-#define KMS_L1_MAX_TRANSACTION_BYTES 35711
+#define KMS_L1_MAX_DEFINITION_BYTES 579
+#define KMS_L1_MAX_BODY_BYTES 855
+#define KMS_L1_MAX_TRANSACTION_BYTES 35099
 
 int32_t kms_l1_public_key(const uint8_t* mnemonic, size_t mnemonic_len, const uint8_t* passphrase, size_t passphrase_len, uint32_t tag, uint32_t account_index, uint8_t* out, size_t out_len, size_t* out_written);
 int32_t kms_l1_address(uint32_t tag, const uint8_t* public_key, size_t public_key_len, uint8_t* out, size_t out_len, size_t* out_written);
 
-/* The two JSON inputs follow docs/l1-wallets.md. Never sign peer-supplied hashes. */
-int32_t kms_l1_declared_address(const uint8_t* json, size_t json_len, uint8_t* out, size_t out_len, size_t* out_written);
-int32_t kms_l1_encode_body(const uint8_t* json, size_t json_len, uint8_t* out, size_t out_len, size_t* out_written);
-int32_t kms_l1_transaction_hash(const uint8_t* body, size_t body_len, uint8_t* out, size_t out_len, size_t* out_written);
+/* The devnet functions use the pinned public action_v1 format described in
+ * docs/l1-wallets.md. Never sign peer-supplied hashes. */
+int32_t kms_l1_devnet_encode_definition(const uint8_t* json, size_t json_len, uint8_t* out, size_t out_len, size_t* out_written);
+int32_t kms_l1_devnet_encode_body(const uint8_t* json, size_t json_len, uint8_t* out, size_t out_len, size_t* out_written);
+int32_t kms_l1_devnet_transaction_hash(const uint8_t* body, size_t body_len, uint8_t* out, size_t out_len, size_t* out_written);
 
 int32_t kms_authorize_l1_transaction(const uint8_t* mnemonic, size_t mnemonic_len, const uint8_t* passphrase, size_t passphrase_len, uint32_t tag, uint32_t account_index, const uint8_t* hash, size_t hash_len, uint8_t* out, size_t out_len, size_t* out_written);
 
@@ -239,7 +241,9 @@ int32_t kms_authorize_l1_transaction(const uint8_t* mnemonic, size_t mnemonic_le
  * An unknown tag returns KMS_ERR_INVALID_INPUT. A bad signature returns
  * KMS_OK with *out_valid == 0. The output is cleared on every error. */
 int32_t kms_verify_l1_authorization(const uint8_t* authorization, size_t authorization_len, const uint8_t* hash, size_t hash_len, uint8_t* out_valid);
-int32_t kms_l1_encode_transaction(const uint8_t* body, size_t body_len, const uint8_t* owner, size_t owner_len, const uint8_t* guardian, size_t guardian_len, uint8_t* out, size_t out_len, size_t* out_written);
+/* Checks the signer set, framing and signatures. Confirm allowed schemes
+ * and key membership in each role against trusted account state separately. */
+int32_t kms_l1_devnet_encode_transaction(const uint8_t* body, size_t body_len, const uint8_t* owner, size_t owner_len, const uint8_t* guardian, size_t guardian_len, uint8_t* out, size_t out_len, size_t* out_written);
 
 /* ====================================================================== */
 /* Calldata encoding (JSON in/out via two-call pattern)                    */

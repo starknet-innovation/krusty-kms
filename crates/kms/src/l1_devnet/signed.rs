@@ -19,9 +19,9 @@ const KIND_ACTION: u8 = 0;
 /// An authorization is what [`l1_authorize_tx`](crate::l1_authorize_tx)
 /// returns for the body's [`tx_hash`](ActionBody::tx_hash).
 ///
-/// Encoding and decoding require a common scheme for both roles, verify
-/// every signature and check a declared owner's key. For other owners and
-/// all guardians, establish membership with trusted state using
+/// Encoding and decoding verify each signature over the same body. Each
+/// role can use a different scheme. Check network membership of the schemes
+/// and active keys for the roles with trusted state using
 /// [`super::NetworkRules::verify_transaction`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Transaction {
@@ -36,7 +36,7 @@ pub struct Transaction {
 impl Transaction {
     pub(super) fn verify(&self, digest: &[u8; 32]) -> Result<()> {
         verify(
-            &self.body,
+            self.body.signer_set,
             digest,
             self.owner.as_deref(),
             self.guardian.as_deref(),
@@ -47,23 +47,31 @@ impl Transaction {
     ///
     /// # Errors
     ///
-    /// Invalid body, incorrect roles, wrong declared key, unknown scheme,
+    /// Invalid body, incorrect roles, unknown scheme,
     /// malformed authorization or signature failure.
     pub fn encode(&self) -> Result<Vec<u8>> {
-        let body = self.body.encode()?;
-        self.verify(&hash(ACTION_HASH_TAG, &body))?;
-        let owner = self.owner.as_deref().unwrap_or_default();
-        let guardian = self.guardian.as_deref().unwrap_or_default();
-        let len = 2 + body.len() + owner.len() + guardian.len();
-        assert!(len <= L1_MAX_TRANSACTION_BYTES);
-        let mut out = Vec::with_capacity(len);
-        out.push(KIND_ACTION);
-        out.extend_from_slice(&body);
-        out.push(self.body.signer_set.byte());
-        out.extend_from_slice(owner);
-        out.extend_from_slice(guardian);
-        assert_eq!(out.len(), len);
-        Ok(out)
+        assemble(
+            self.body.signer_set,
+            &self.body.encode()?,
+            self.owner.as_deref(),
+            self.guardian.as_deref(),
+        )
+    }
+
+    /// Verify signatures and assemble a transaction from borrowed buffers.
+    /// This validates the body and uses its exact bytes for hashing and output.
+    /// Only the result owns a copy of the authorizations.
+    ///
+    /// # Errors
+    ///
+    /// As [`ActionBody::decode`] and [`Self::encode`].
+    pub fn encode_parts(
+        body: &[u8],
+        owner: Option<&[u8]>,
+        guardian: Option<&[u8]>,
+    ) -> Result<Vec<u8>> {
+        let set = ActionBody::decode(body)?.signer_set;
+        assemble(set, body, owner, guardian)
     }
 
     /// Decode exactly one canonical transaction. Check lengths, signer set
@@ -94,7 +102,7 @@ impl Transaction {
             return Err(malformed("bytes after the transaction"));
         }
         let digest = hash(ACTION_HASH_TAG, &bytes[1..end]);
-        verify(&body, &digest, owner, guardian).map_err(decode_error)?;
+        verify(set, &digest, owner, guardian).map_err(decode_error)?;
         Ok(Self {
             body,
             owner: owner.map(<[u8]>::to_vec),
@@ -103,29 +111,41 @@ impl Transaction {
     }
 }
 
+fn assemble(
+    set: SignerSet,
+    body: &[u8],
+    owner: Option<&[u8]>,
+    guardian: Option<&[u8]>,
+) -> Result<Vec<u8>> {
+    verify(set, &hash(ACTION_HASH_TAG, body), owner, guardian)?;
+    let owner = owner.unwrap_or_default();
+    let guardian = guardian.unwrap_or_default();
+    // The role and length checks above bound all three slices.
+    let len = 2 + body.len() + owner.len() + guardian.len();
+    assert!(len <= L1_MAX_TRANSACTION_BYTES);
+    let mut out = Vec::with_capacity(len);
+    out.push(KIND_ACTION);
+    out.extend_from_slice(body);
+    out.push(set.byte());
+    out.extend_from_slice(owner);
+    out.extend_from_slice(guardian);
+    assert_eq!(out.len(), len);
+    Ok(out)
+}
+
 fn verify(
-    body: &ActionBody,
+    set: SignerSet,
     digest: &[u8; 32],
     owner: Option<&[u8]>,
     guardian: Option<&[u8]>,
 ) -> Result<()> {
-    let set = body.signer_set;
     let named = (set != SignerSet::Guardian, set != SignerSet::Owner);
     if (owner.is_some(), guardian.is_some()) != named {
         return Err(invalid("authorizations do not match signer set"));
     }
-    // Every network admits exactly one scheme. Check both lengths and tags
-    // before either signature verification, even without a network profile.
-    let owner_key = owner.map(authorization_parts).transpose()?;
-    let guardian_key = guardian.map(authorization_parts).transpose()?;
-    if matches!((owner_key, guardian_key), (Some((a, _)), Some((b, _))) if a != b) {
-        return Err(invalid("owner and guardian schemes differ"));
-    }
-    if let (Some(declaration), Some((scheme, public))) = (&body.declaration, owner_key) {
-        let key = l1_address(scheme, public);
-        if !declaration.definition.key_hashes().contains(&key) {
-            return Err(invalid("owner key absent from declaration"));
-        }
+    // Reject a malformed second authorization before verifying the first.
+    for authorization in [owner, guardian].into_iter().flatten() {
+        authorization_parts(authorization)?;
     }
     for authorization in [owner, guardian].into_iter().flatten() {
         if !l1_verify_tx(authorization, digest)? {

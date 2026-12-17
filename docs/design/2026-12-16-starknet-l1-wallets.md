@@ -12,7 +12,7 @@ names. Share the key derivation, address, authorization and transfer types.
 Choose the codec using trusted deployment information before reading bytes.
 
 Target the [public devnet at
-669b40a](https://github.com/starkware-libs/starknet-l1/tree/669b40ae36b21ae47023bd763af514fe44862fbe).
+394f72f](https://github.com/starkware-libs/starknet-l1/tree/394f72fa921314a16971de754ad4e30bd4e31fa2).
 The upstream protocol is experimental. Its first byte alone cannot distinguish
 all development formats. Pin the revision in CI, reject unknown fields and
 trailing bytes, and review the wire contract before changing the pin. No
@@ -26,21 +26,25 @@ state and signer identity. Only the devnet test performs network I/O.
 ## Invariants and failure modes
 
 - Keep the BIP-39 and SLIP-0021 derivation and single-key addresses unchanged.
-  A declaration instead commits to the complete canonical definition and a
-  32-byte salt. Changes preserve the original address. At nonce zero, verify
-  the declaration against the sender and its owner against the declared keys.
+  Each account starts with its address as its only key hash. Rotation changes
+  the active key and preserves the address. Check derivation against all 16
+  published wallet vectors. Reject requests containing a declaration.
 - Validate ordered, distinct keys and watchtowers, threshold, delays and
   recovery together. Applying a partial change constructs a new definition.
   A failure leaves the old one untouched. Distinguish structural checks from
   checks against supplied network limits and account state.
-- Follow the reference's action encoding, including its declaration option,
-  signer set and network. Sign exactly the domain-separated body digest.
-  The kind and signatures are outside that digest. Check the expected roles,
-  then signatures. A valid signature alone does not establish key ownership.
+- The body contains the network and signer set. Hash only the body under
+  `SNPQ/TX/ACTION/v0`. Exclude the transaction kind and signatures. Check
+  both lengths and role presence before verifying either signature. Enforce
+  network scheme membership and each role's active keys independently with
+  `NetworkRules`. Without trusted state, even two swapped signatures can
+  both verify on the same digest.
 - Limit lists before traversal or allocation. At most eight keys, eight
   watchtowers, sixteen transfers, two authorizations and 17,121 bytes per
-  authorization. Reject unknown schemes separately from invalid signatures.
-  No signing retries, implicit state, cached secret keys or ambient network.
+  authorization. Bound definitions at 579 bytes, bodies at 855 bytes,
+  transactions at 35,099 bytes and JSON input at 8,192 bytes. Reject unknown
+  schemes separately from invalid signatures. Use no signing retries, cached
+  keys, ambient network or mutable global wallet state.
 - Use the same four primitives across browser and mobile. Check lengths and
   numeric ranges before conversion. Never include secrets in errors. A
   signing failure returns no signature. Document copies the runtime retains.
@@ -70,9 +74,15 @@ Use the workspace's existing optional Rayon dependency under `parallel`.
 The L1 suites distribute independent FORS trees and XMSS layers to native
 workers. A layer of 512 leaves can also split into at most 32 groups.
 Workers borrow one seed and write disjoint slots. Their stacks, like the
-caller's, can retain compiler copies. A join separates each stage. A layer
-signs its predecessor's computed root in the original order. The caller
-controls the Rayon pool. WASM and the existing `pq_account` path stay serial.
+caller's, can retain compiler copies. The caller controls the Rayon pool.
+WASM and the existing `pq_account` path stay serial.
+
+The digest selects the entire hypertree position before any FORS work. Run
+FORS and its first WOTS+ signature alongside the XMSS layers. Each layer
+writes its path and uses the root immediately for the next WOTS+ signature.
+Those outputs are adjacent in the standard encoding. The final chunk has
+only a path. This removes a serial pass and the array of intermediate roots.
+A join completes all writes before the caller verifies or drops the buffer.
 
 FORS opens the chosen leaf in each of at most 33 trees. Its sibling
 subtrees cover every other leaf exactly once. During a left-to-right scan
@@ -84,18 +94,27 @@ hash inputs follow FIPS 205 Algorithm 15. The scan uses at most 12 nodes
 For XMSS save a sibling before reducing each level into its own first half.
 Every parent overwrites only consumed children. Scratch is at most 8 KiB per
 active tree, with at most 7 layers for 128s or 22 for 128f. WOTS digits,
-chain ends and FORS roots use fixed arrays. Hash inputs are borrowed slices.
-Allocate the signature in a wiping buffer from the start, including during
-worker unwinding. Verify before copying to the authorization. Existing
+chain ends and FORS roots use fixed arrays. SHA-256 absorbs the public key
+seed block once per suite. BLAKE2s frames the public prefix on the stack.
+Both use RustCrypto for buffering, compression and finalization. The shared
+finalizer requires `ZeroizeOnDrop` for the core and buffer and writes each
+digest directly into a wiping array.
+
+Allocate one guarded authorization at its final size. Sign into disjoint
+16-byte chunks after the tag and key. Verify the exact encoded bytes against
+a freshly framed message before transferring ownership to the caller. On
+error or unwind, the guard wipes the full allocation. Existing
 `pq_account` vectors guard the shared implementation. The
 [benchmarks](../l1-benchmarks.md) measure the public wallet path.
 Hosts can turn off parallelism without changing outputs.
 
 ## Wallet construction boundary
 
-Expose four signing primitives and four companion functions to address a
-declaration, encode a body, hash it and assemble a signed transaction.
-The latter keep binary encoding in Rust on every platform. A bounded JSON
+Expose four signing primitives and four devnet functions to encode a full
+definition, encode a body, hash it and assemble a signed transaction.
+The portable bindings use `ActionBody::hash_encoded` and
+`Transaction::encode_parts` to check canonical bytes and hash them directly.
+Assembly borrows both authorizations until verification succeeds. A bounded JSON
 object is a construction input only. Wide integers use decimal strings so
 a JS number cannot round the amount. Exact object fields and separate
 present, absent and null cases protect partial changes. One schema in the
@@ -162,8 +181,9 @@ Only test executables depend on the node. They use the published genesis
 accounts, a temporary mining cookie, loopback RPC and public BIP-39 inputs.
 One genesis watchtower installs a test key using the public reference
 implementation. Krusty verifies the change and signs all subsequent alerts.
-Each run checks inclusion, balances, nonces, current and pending keys and
-specific refusal codes. Timeouts and process cleanup bound each scenario.
+Exercise the four single-scheme networks and a four-scheme network where a
+tag 3 owner and tag 4 guardian sign together. Each run checks inclusion,
+balances, nonces, current and pending keys and specific refusal codes. Timeouts and process cleanup bound each scenario.
 
 The fixture check rebuilds independent outputs from the same revision.
 Report changes on the upstream default branch without executing that branch.

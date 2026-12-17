@@ -16,8 +16,8 @@ const MAX_ALLOWED_WATCHTOWERS: usize = 64;
 pub struct NetworkRules {
     /// Expected network identifier.
     pub network: u64,
-    /// Only signature scheme accepted by this network.
-    pub scheme: L1Scheme,
+    /// Nonempty set of distinct schemes accepted for either role, in any order.
+    pub schemes: Vec<L1Scheme>,
     /// Shortest transfer delay for a guarded account, in seconds.
     pub min_transfer_seconds: u64,
     /// Longest transfer delay, in seconds.
@@ -37,17 +37,16 @@ pub struct NetworkRules {
 }
 
 impl NetworkRules {
-    /// Check a definition for the account at `address`.
-    ///
-    /// # Errors
-    ///
-    /// Inconsistent network parameters, forbidden delays, a self-reference
-    /// or a watchtower absent from this network's list.
-    pub fn check_definition(
-        &self,
-        address: [u8; 32],
-        definition: &AccountDefinition,
-    ) -> Result<()> {
+    fn check_parameters(&self) -> Result<()> {
+        if !(1..=L1Scheme::ALL.len()).contains(&self.schemes.len())
+            || self
+                .schemes
+                .iter()
+                .enumerate()
+                .any(|(i, s)| self.schemes[..i].contains(s))
+        {
+            return Err(invalid("invalid network signature schemes"));
+        }
         if self.min_transfer_seconds == 0
             || self.min_transfer_seconds > self.max_transfer_seconds
             || self.max_transfer_seconds > self.max_owner_seconds
@@ -64,6 +63,21 @@ impl NetworkRules {
         {
             return Err(invalid("invalid network watchtower list"));
         }
+        Ok(())
+    }
+
+    /// Check a definition for the account at `address`.
+    ///
+    /// # Errors
+    ///
+    /// Inconsistent network parameters, forbidden delays, a self-reference
+    /// or a watchtower absent from this network's list.
+    pub fn check_definition(
+        &self,
+        address: [u8; 32],
+        definition: &AccountDefinition,
+    ) -> Result<()> {
+        self.check_parameters()?;
         definition.check_address(address)?;
         let transfer = definition.transfer_delay_seconds();
         if (definition.guardian().is_some() && transfer < self.min_transfer_seconds)
@@ -84,8 +98,8 @@ impl NetworkRules {
     }
 
     /// Check the expected sender, active signing policy and resulting configuration
-    /// before signing. Pass `None` only for a first-use declaration. For an account
-    /// with no stored definition use [`AccountDefinition::initial`].
+    /// before signing. Use [`AccountDefinition::initial`] for an account
+    /// with no stored definition.
     ///
     /// # Errors
     ///
@@ -94,26 +108,12 @@ impl NetworkRules {
         &self,
         body: &ActionBody,
         sender: [u8; 32],
-        current: Option<&AccountDefinition>,
+        definition: &AccountDefinition,
     ) -> Result<()> {
-        self.checked_definition(body, sender, current).map(|_| ())
-    }
-
-    fn checked_definition<'a>(
-        &self,
-        body: &'a ActionBody,
-        sender: [u8; 32],
-        current: Option<&'a AccountDefinition>,
-    ) -> Result<&'a AccountDefinition> {
         if body.network != self.network || body.sender != sender {
             return Err(invalid("unexpected network or sender"));
         }
         body.check()?;
-        let definition = match (&body.declaration, current) {
-            (Some(declaration), None) => &declaration.definition,
-            (None, Some(active)) => active,
-            _ => return Err(invalid("expected either declaration or current definition")),
-        };
         self.check_definition(sender, definition)?;
         definition.check_roles(body)?;
         match &body.action {
@@ -135,7 +135,7 @@ impl NetworkRules {
             }
             Action::Transfers(_) => {}
         }
-        Ok(definition)
+        Ok(())
     }
 
     /// Check the body, signer identities, scheme, thresholds and signatures.
@@ -149,10 +149,10 @@ impl NetworkRules {
         &self,
         tx: &Transaction,
         sender: [u8; 32],
-        current: Option<&AccountDefinition>,
+        definition: &AccountDefinition,
         guardian: Option<([u8; 32], &AccountDefinition)>,
     ) -> Result<()> {
-        let definition = self.checked_definition(&tx.body, sender, current)?;
+        self.check_body(&tx.body, sender, definition)?;
         if let Some(owner) = &tx.owner {
             self.check_key(owner, definition)?;
         }
@@ -169,7 +169,10 @@ impl NetworkRules {
 
     fn check_key(&self, auth: &[u8], active: &AccountDefinition) -> Result<()> {
         let (scheme, key) = authorization_key(auth)?;
-        if scheme != self.scheme || active.threshold() != 1 || !active.key_hashes().contains(&key) {
+        if !self.schemes.contains(&scheme)
+            || active.threshold() != 1
+            || !active.key_hashes().contains(&key)
+        {
             return Err(invalid("authorization does not meet account policy"));
         }
         Ok(())
@@ -177,14 +180,14 @@ impl NetworkRules {
 }
 
 impl AccountDefinition {
-    pub(super) fn check_address(&self, address: [u8; 32]) -> Result<()> {
+    fn check_address(&self, address: [u8; 32]) -> Result<()> {
         if self.guardian() == Some(address) || self.watchtowers().contains(&address) {
             return Err(invalid("account names itself as guardian or watchtower"));
         }
         Ok(())
     }
 
-    pub(super) fn check_roles(&self, body: &ActionBody) -> Result<()> {
+    fn check_roles(&self, body: &ActionBody) -> Result<()> {
         let set = body.signer_set;
         if set != SignerSet::Guardian && self.threshold() > 1 {
             return Err(invalid("one owner signature cannot meet the threshold"));

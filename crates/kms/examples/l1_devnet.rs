@@ -1,10 +1,8 @@
 //! Sign the public wallet requests from `bash tools/check.sh l1-devnet`.
 //! All keys are public BIP-39 examples. Never fund these addresses on a real network.
 
-use krusty_kms::l1_devnet::{AccountDeclaration, ActionBody, Transaction};
-use krusty_kms::{
-    l1_address, l1_authorize_tx, l1_devnet::L1_MAX_TRANSACTION_BYTES, l1_public_key, L1Scheme,
-};
+use krusty_kms::l1_devnet::{ActionBody, Transaction, L1_MAX_TRANSACTION_BYTES};
+use krusty_kms::{l1_address, l1_authorize_tx, l1_public_key, L1Scheme};
 use krusty_kms_common::Result as KmsResult;
 use serde_json::{json, Value};
 use std::io::Read;
@@ -20,23 +18,14 @@ fn hex(bytes: impl AsRef<[u8]>) -> String {
     format!("0x{}", hex::encode(bytes))
 }
 
-fn wallet(scheme: L1Scheme) -> KmsResult<Value> {
-    let key =
-        |index| l1_public_key(MNEMONIC, None, scheme, index).map(|k| hex(l1_address(scheme, &k)));
-    let original = key(ORIGINAL)?;
-    let declaration = json!({
-        "definition": {
-            "key_hashes": [original], "threshold": 1,
-            "transfer_delay_seconds": 0, "owner_delay_seconds": 0, "recovery_delay_seconds": null,
-            "watchtowers": [], "guardian": null
-        },
-        "salt": hex([0xa5; 32])
-    });
-    let account = AccountDeclaration::from_wallet_json(&declaration.to_string())?;
+fn wallet(owner: L1Scheme, guardian: L1Scheme) -> KmsResult<Value> {
+    let address = |scheme, index| {
+        l1_public_key(MNEMONIC, None, scheme, index).map(|k| hex(l1_address(scheme, &k)))
+    };
     Ok(json!({
-        "scheme": scheme.name(), "sender": hex(account.address()), "recipient": hex([0x77; 32]),
-        "original": original, "rotated": key(ROTATED)?, "guardian": key(GUARDIAN)?,
-        "declaration": declaration
+        "scheme": owner.name(), "guardian_scheme": guardian.name(),
+        "sender": address(owner, ORIGINAL)?, "recipient": hex([0x77; 32]),
+        "rotated": address(owner, ROTATED)?, "guardian": address(guardian, GUARDIAN)?
     }))
 }
 
@@ -59,7 +48,12 @@ fn verify_setup(scheme: L1Scheme, expected: &ActionBody) -> Result<Vec<u8>, Erro
     Ok(wire)
 }
 
-fn transaction(scheme: L1Scheme, signer: &str, request: &str) -> Result<Value, Error> {
+fn transaction(
+    scheme: L1Scheme,
+    guardian_scheme: L1Scheme,
+    signer: &str,
+    request: &str,
+) -> Result<Value, Error> {
     let body = ActionBody::from_wallet_json(request)?;
     if body.network != 42 {
         return Err("wrong devnet".into());
@@ -76,7 +70,14 @@ fn transaction(scheme: L1Scheme, signer: &str, request: &str) -> Result<Value, E
             "guardian" => (None, Some(GUARDIAN)),
             _ => return Err("unknown public test signer".into()),
         };
-        let sign = |index| l1_authorize_tx(MNEMONIC, None, scheme, index, &digest);
+        let sign = |index| {
+            let role_scheme = if index == GUARDIAN {
+                guardian_scheme
+            } else {
+                scheme
+            };
+            l1_authorize_tx(MNEMONIC, None, role_scheme, index, &digest)
+        };
         Transaction {
             body,
             owner: owner.map(sign).transpose()?,
@@ -90,9 +91,10 @@ fn transaction(scheme: L1Scheme, signer: &str, request: &str) -> Result<Value, E
 fn main() -> Result<(), Error> {
     let mut args = std::env::args().skip(1);
     let scheme = L1Scheme::from_tag(args.next().ok_or("missing scheme")?.parse()?)?;
+    let guardian = L1Scheme::from_tag(args.next().ok_or("missing guardian scheme")?.parse()?)?;
     let result = match (args.next().as_deref(), args.next(), args.next()) {
-        (Some("wallet"), None, None) => wallet(scheme)?,
-        (Some(signer), Some(request), None) => transaction(scheme, signer, &request)?,
+        (Some("wallet"), None, None) => wallet(scheme, guardian)?,
+        (Some(signer), Some(request), None) => transaction(scheme, guardian, signer, &request)?,
         _ => return Err("expected wallet or a test signer and a wallet request".into()),
     };
     println!("{result}");

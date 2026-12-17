@@ -14,10 +14,10 @@ Run signing on a worker thread after checking the network, account, requested
 action and signer policy against trusted state.
 
 ```kotlin
-val body = l1EncodeBody(approvedRequest)
-val hash = l1TransactionHash(body)
+val body = l1DevnetEncodeBody(approvedRequest)
+val hash = l1DevnetTransactionHash(body)
 val owner = authorizeL1Transaction(words, passphrase, tag, index, hash)
-val transaction = l1EncodeTransaction(body, owner, null)
+val transaction = l1DevnetEncodeTransaction(body, owner, null)
 ```
 
 JNI wipes temporary UTF-16 and UTF-8 buffers. The JVM controls the lifetime of

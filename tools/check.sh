@@ -194,7 +194,7 @@ check_wasm_package() (
   run npm install --prefix "$consumer" --offline --ignore-scripts --no-audit --no-fund \
     --no-save --package-lock=false "$consumer"/*.tgz
   cp cross-tests/consumer/verify-l1-wasm{.mjs,-types.ts} "$consumer/"
-  cp crates/kms/tests/fixtures/l1_{wallet,request,devnet}_vectors.json "$consumer/"
+  cp crates/kms/tests/fixtures/l1_{wallet,request,definition,devnet}_vectors.json "$consumer/"
   run npm run check:wasm-types --prefix cross-tests -- "$consumer/verify-l1-wasm-types.ts"
   run node "$consumer/verify-l1-wasm.mjs"
 )
@@ -278,13 +278,14 @@ YAML
 
 check_l1_devnet() {
   local devnet="${SPQ_DEVNET:-spq-devnet}"
-  if ! command -v "$devnet" >/dev/null; then
-    echo 'Set SPQ_DEVNET to the public node binary (see docs/l1-wallets.md).' >&2
+  local miner="${SPQ_MINER:-spq-miner}"
+  if ! command -v "$devnet" >/dev/null || ! command -v "$miner" >/dev/null; then
+    echo 'Set SPQ_DEVNET and SPQ_MINER to the public binaries (see docs/l1-wallets.md).' >&2
     return 1
   fi
   : "${SPQ_WATCHTOWER:?Build the public watchtower example (see docs/l1-wallets.md)}"
   cargo build --locked --release -p krusty-kms --example l1_devnet \
-    --message-format=json-render-diagnostics | python3 tools/l1-devnet.py "$devnet" "$SPQ_WATCHTOWER"
+    --message-format=json-render-diagnostics | python3 tools/l1-devnet.py "$devnet" "$miner" "$SPQ_WATCHTOWER"
 }
 
 check_rust() {

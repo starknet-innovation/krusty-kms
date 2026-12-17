@@ -7,22 +7,29 @@ use ledger_core::{
     NetworkId, Nonce, SignatureScheme, SignerSet, Transaction,
 };
 use starknet_pq_devnet::chain_params::{ChainParams, FundedAccounts};
+use starknet_pq_p2p::scheme_set::SchemeSet;
 use std::io::Write;
 
 fn main() {
     let mut args = std::env::args().skip(1);
-    let name = args.next().unwrap();
-    let scheme = SignatureScheme::ALL
-        .into_iter()
-        .find(|s| s.name() == name)
-        .unwrap();
+    let schemes: Vec<_> = args
+        .next()
+        .unwrap()
+        .split(',')
+        .map(|name| {
+            SignatureScheme::ALL
+                .into_iter()
+                .find(|s| s.name() == name)
+                .unwrap()
+        })
+        .collect();
     let owner: [u8; 32] = serde_json::from_str(&args.next().unwrap()).unwrap();
     let sequence: u64 = args.next().unwrap().parse().unwrap();
     assert!(args.next().is_none());
     let params = ChainParams {
         network: NetworkId(42),
         difficulty: 1_000_000,
-        scheme,
+        schemes: SchemeSet::new(&schemes).unwrap(),
         num_funded_accounts: 5,
         block_interval_secs: 1,
         difficulty_period_blocks: None,
@@ -38,7 +45,6 @@ fn main() {
         price: Amount(2),
         priority: Amount(1),
         signer_set: SignerSet::Owner,
-        declaration: None,
         action: Action::ChangeDefinition(DefinitionChange {
             key_hashes: Some(BoundedVec::new(vec![KeyHash::from(owner)]).unwrap()),
             ..DefinitionChange::default()
