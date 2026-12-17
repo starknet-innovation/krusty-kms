@@ -3,14 +3,27 @@
 
 use super::*;
 
+/// Transfers of `amounts` to the addresses 1, 2 and so on.
 fn transfers(triplet: u8, amounts: &[u128]) -> L1ActionBody {
-    let transfer = |&amount| L1Transfer {
-        recipient: address(1),
+    let transfer = |(i, &amount): (usize, &u128)| L1Transfer {
+        recipient: address((i as u8).wrapping_add(1)),
         amount,
     };
     body(L1Action::Transfers {
         triplet,
-        transfers: amounts.iter().map(transfer).collect(),
+        transfers: amounts.iter().enumerate().map(transfer).collect(),
+    })
+}
+
+/// A transfer of one unit to each of `recipients`, in that order.
+fn paying(recipients: &[u8]) -> L1ActionBody {
+    let transfer = |&byte| L1Transfer {
+        recipient: address(byte),
+        amount: 1,
+    };
+    body(L1Action::Transfers {
+        triplet: 0,
+        transfers: recipients.iter().map(transfer).collect(),
     })
 }
 
@@ -141,6 +154,11 @@ fn bodies_that_break_a_rule_neither_encode_nor_decode() {
         (transfers(0, &[1; 17]), "17 transfers"),
         (transfers(0, &[1, 0]), "no amount"),
         (with_metadata([7; 32], transfers(0, &[0])), "no amount"),
+        // The sender is 0xaa.
+        (paying(&[0xaa]), "to the sender"),
+        (paying(&[2, 1, 0xaa]), "to the sender"),
+        (paying(&[2, 2, 3]), "do not strictly increase"),
+        (paying(&[1, 3, 2]), "do not strictly increase"),
     ];
     for tag in [1, 2, 10, 11] {
         rules.push((alert(tag), "alert level"));
@@ -196,6 +214,36 @@ fn bodies_at_the_edge_of_a_rule_encode() {
         change(0, policy()),
         change(5, policy()),
         transfers(5, &[1; 16]),
+        // Either side of the sender, and the order is of whole addresses,
+        // from the first byte: as little-endian integers the second pair would
+        // descend.
+        paying(&[0xa9, 0xab]),
+        body(L1Action::Transfers {
+            triplet: 0,
+            transfers: [[1, 0xff], [2, 0]]
+                .map(|[first, rest]| {
+                    let mut recipient = address(rest);
+                    recipient[0] = first;
+                    L1Transfer {
+                        recipient,
+                        amount: 1,
+                    }
+                })
+                .to_vec(),
+        }),
+        body(L1Action::Transfers {
+            triplet: 0,
+            transfers: [[0xaa, 0], [0xaa, 1]]
+                .map(|[first, last]| {
+                    let mut recipient = address(first);
+                    recipient[31] = last;
+                    L1Transfer {
+                        recipient,
+                        amount: 1,
+                    }
+                })
+                .to_vec(),
+        }),
         // A policy change may wait any time; a transfer, a week.
         edited(|p| p.transfer_triplets[0] = row(false, 1, 8)),
         edited(|p| p.change_config_triplets[0] = row(false, 1, 11)),

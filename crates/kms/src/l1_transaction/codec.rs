@@ -1,4 +1,4 @@
-//! The network's canonical encoding, as far as a transaction body uses it:
+//! The network's canonical encoding, as far as a transaction uses it:
 //! integers are fixed-width little-endian, a list is a one-byte count then
 //! its items, an optional field is one byte (0 absent, 1 present) then the
 //! value, a flag is one byte (0 or 1), and nothing is padded.
@@ -60,6 +60,16 @@ impl<'a> Reader<'a> {
             .ok_or_else(|| malformed("the bytes end early"))?;
         self.rest = rest;
         Ok(*head)
+    }
+
+    /// The next `len` bytes.
+    pub(super) fn bytes(&mut self, len: usize) -> Result<&'a [u8]> {
+        let (head, rest) = self
+            .rest
+            .split_at_checked(len)
+            .ok_or_else(|| malformed("the bytes end early"))?;
+        self.rest = rest;
+        Ok(head)
     }
 
     pub(super) fn u8(&mut self) -> Result<u8> {
