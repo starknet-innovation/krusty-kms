@@ -52,6 +52,20 @@ fn refuses_documents_the_message_hash_refuses() {
     assert!(compute_typed_data_message_hash(&document.to_string(), &Felt::ZERO).is_err());
     assert!(encode(&document, &["root"]).is_err());
     assert!(encode(&document, &[]).is_err());
+
+    // A name the two parsers read apart (#275), refused before decoding.
+    for revision in ["0", "1"] {
+        let mut document = fixture().documents.remove(revision).unwrap();
+        document["types"]["Leaf"][0]["name"] = json!("who:x");
+        for leg in document["message"]["legs"].as_array_mut().unwrap() {
+            for leaf in leg["tree"].as_array_mut().unwrap() {
+                let who = leaf.as_object_mut().unwrap().remove("who").unwrap();
+                leaf["who:x"] = who;
+            }
+        }
+        assert!(compute_typed_data_message_hash(&document.to_string(), &Felt::ZERO).is_err());
+        assert!(encode(&document, &["root"]).is_err(), "revision {revision}");
+    }
 }
 
 #[test]
