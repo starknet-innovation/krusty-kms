@@ -14,6 +14,17 @@ are not integers JavaScript holds exactly are refused in `typed_data_guard.rs`, 
 are hashed as starknet.js hashes them, which changes the digest of documents
 using `__default__` or `__l1_default__`.
 
+Numeric felt-like strings must also be below the field prime, as in
+starknet.js; the pinned encoder would otherwise reduce them. The check parses
+the value and refuses it unless it prints back as itself, after a length
+check, so no big-integer code is needed. Preset values (`u256`,
+`TokenAmount`, `NftId`) reach the pinned encoder whole, so
+`as_starknet_js_reads` also checks their members by their preset types.
+
+`decode_envelope` refuses a document that declares more than 128 types, as
+hardening for every entry point that shares the decode. Real documents
+declare a handful.
+
 ## Baseline
 
 `crates/kms/src/typed_data_compat.rs` shrinks from 305 to 300 lines because
