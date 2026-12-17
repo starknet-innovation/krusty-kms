@@ -58,6 +58,8 @@ toolchain/profile metadata; neither raw snapshots nor fixture values are saved.
 The backend documents supported operating systems, architectures, cases and
 patterns. Unsupported OS reads, incomplete records and failed controls are
 errors. CI records Linux x86_64 native, macOS aarch64 native, and WASM results.
+Both backends build with one codegen unit; Cargo's default release build uses
+sixteen and is not what CI measures (see the native README's Limits).
 Consumer compilers, optimization settings, stack layouts and inputs can differ.
 Register spills, other secret representations and untested normalization/error
 paths are not proven clean by these measurements.
