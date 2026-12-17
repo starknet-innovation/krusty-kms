@@ -91,6 +91,11 @@ This gives reproducible empirical regression evidence, not a proof that every
 representation of every secret disappears on every consumer build. Seed and
 phrase compatibility remain covered by the independent differential/vector
 tests. CI additionally runs the probes on Linux native, macOS native and WASM.
+The probes build with one codegen unit, so native results are evidence for a
+one-unit build. Cargo's default release build uses sixteen; it was observed
+clean but is not gated, because with sixteen the native control was observed
+to change with unrelated code in the crate (see
+`tools/memory-inspection/native/README.md`).
 
 CodeQL's fixed `"mnemonic"` salt prefix and long-HMAC-key SHA-512 reduction
 are protocol requirements, not replacements for password stretching: see
