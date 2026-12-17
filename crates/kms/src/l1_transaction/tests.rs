@@ -265,7 +265,7 @@ fn a_policy_is_laid_out_field_by_field() {
 }
 
 /// The one body the reference pins in its own tests
-/// (`ledger_core/src/transaction_kinds_test.rs` at `2f9ce4b`): its bytes, and
+/// (`ledger_core/src/transaction_kinds_test.rs` at `817082f`): its bytes, and
 /// its hash on network 42 at two triplet positions.
 #[test]
 fn the_body_the_reference_pins_has_its_bytes_and_hashes() {

@@ -44,9 +44,23 @@ All notable changes to the published Rust crates are documented here.
   `encode`, `decode`, `check` and `tx_hash(network)`, the hash
   `l1_authorize_tx` signs. The network's id is in the hash and not in the
   body's bytes. Encoding and decoding hold a body to the rules the network
-  applies with no state and no network parameter. The format is
-  provisional: it tracks the network's unreleased reference implementation
-  and changes if that does.
+  applies with no state and no network parameter. Among them, no transfer
+  pays the sender and the recipients strictly increase as 32-byte strings,
+  so none repeats. The format is provisional: it tracks the network's
+  unreleased reference implementation and changes if that does.
+- `L1Transaction` in `krusty-kms`: a signed Starknet L1 transaction, a body
+  followed by the authorizations of the sender's keys and those of its
+  guardian's keys, with `encode(network)` and `decode(bytes, network)`. Each
+  list has a one-byte count and at most 12 authorizations, by strictly
+  increasing public key (scheme tag, then key). Both functions verify every
+  authorization on the body's hash for that network: decoding verifies up
+  to 24 signatures, after the bytes are found well-formed. They do not check
+  that the keys are the sender's or the guardian's, that there are as many
+  as the triplet asks for, or that the network has enabled a scheme: those
+  need the network's state or parameters. A broken rule is
+  `SerializationError` on encoding and `DeserializationError` on decoding;
+  an authorization that does not verify is `CryptoError`. Provisional, as
+  the body is.
 
 ### Changed
 

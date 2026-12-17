@@ -62,6 +62,16 @@ impl<'a> Reader<'a> {
         Ok(*head)
     }
 
+    /// The next `len` bytes.
+    pub(super) fn bytes(&mut self, len: usize) -> Result<&'a [u8]> {
+        let (head, rest) = self
+            .rest
+            .split_at_checked(len)
+            .ok_or_else(|| malformed("the bytes end early"))?;
+        self.rest = rest;
+        Ok(head)
+    }
+
     pub(super) fn u8(&mut self) -> Result<u8> {
         Ok(self.array::<1>()?[0])
     }

@@ -1,5 +1,5 @@
-//! The body of a Starknet L1 transaction: its fields, its canonical encoding
-//! and the hash an account signs.
+//! A Starknet L1 transaction: its body, the hash an account signs, and the
+//! signed bytes a node takes.
 //!
 //! A transaction is an *action* an account sends: transfers, a new policy
 //! for the account, or an alert. Its body is what the signers approve.
@@ -49,6 +49,8 @@
 //!   [`L1_MAX_TRIPLETS`];
 //! - transfers name at least one recipient and at most
 //!   [`L1_MAX_TRANSFERS`], and each moves a positive amount;
+//! - no transfer pays the sender, and the recipients strictly increase as
+//!   byte strings, so none is paid twice;
 //! - an alert's level is zero or from two hours to two weeks;
 //! - a policy keeps the rules on the fields of [`L1AccountPolicy`] and
 //!   [`L1LogicalKey`]. Each of its triplets has someone sign, asks for no
@@ -67,6 +69,12 @@
 //! balance, whether the account's policy has a triplet at the position
 //! named, and whether the signatures meet it.
 //!
+//! # Signed transaction
+//!
+//! [`L1Transaction`] is a body followed by two lists of authorizations,
+//! the sender's then the guardian's. Its documentation gives the layout
+//! and the rules.
+//!
 //! # Provisional
 //!
 //! The format tracks the network's reference implementation, the
@@ -76,6 +84,7 @@
 
 mod codec;
 mod policy;
+mod signed;
 mod triplet;
 
 #[cfg(test)]
@@ -85,6 +94,7 @@ use ::blake2::{Blake2s256, Digest};
 use codec::{malformed, over_cap, write_list, write_option, Reader};
 use krusty_kms_common::{KmsError, Result};
 pub use policy::{L1AccountPolicy, L1LogicalKey, L1PublicKey};
+pub use signed::L1Transaction;
 pub use triplet::{L1Delay, L1Triplet};
 
 /// Bytes of an address and a transaction hash.
@@ -126,7 +136,8 @@ pub enum L1Action {
         /// the one the signers meet. It is signed, so the signatures cannot
         /// be counted against another.
         triplet: u8,
-        /// At least one, and at most [`L1_MAX_TRANSFERS`].
+        /// At least one, and at most [`L1_MAX_TRANSFERS`], by strictly
+        /// increasing recipient, none of them the sender.
         transfers: Vec<L1Transfer>,
     },
     /// Replaces the sender's policy.
@@ -169,23 +180,35 @@ fn triplet_out_of_range(triplet: u8) -> Option<String> {
         .then(|| format!("triplet {triplet}, at or above the {L1_MAX_TRIPLETS} a policy holds"))
 }
 
+/// The first rule the transfers of `sender` break.
+fn transfers_broken_rule(sender: &[u8; 32], transfers: &[L1Transfer]) -> Option<String> {
+    if transfers.is_empty() {
+        return Some("transfers that name no recipient".into());
+    }
+    if let Some(rule) = over_cap(transfers.len(), "transfers", L1_MAX_TRANSFERS) {
+        return Some(rule);
+    }
+    if transfers.iter().any(|transfer| transfer.amount == 0) {
+        return Some("a transfer of no amount".into());
+    }
+    if transfers
+        .iter()
+        .any(|transfer| transfer.recipient == *sender)
+    {
+        return Some("a transfer to the sender".into());
+    }
+    transfers
+        .windows(2)
+        .any(|pair| pair[0].recipient >= pair[1].recipient)
+        .then(|| "recipients that do not strictly increase".into())
+}
+
 impl L1ActionBody {
     /// The first rule of the module documentation that the body breaks.
     fn broken_rule(&self) -> Option<String> {
         match &self.action {
-            L1Action::Transfers { triplet, transfers } => {
-                triplet_out_of_range(*triplet).or_else(|| {
-                    if transfers.is_empty() {
-                        return Some("transfers that name no recipient".into());
-                    }
-                    over_cap(transfers.len(), "transfers", L1_MAX_TRANSFERS).or_else(|| {
-                        transfers
-                            .iter()
-                            .any(|transfer| transfer.amount == 0)
-                            .then(|| "a transfer of no amount".into())
-                    })
-                })
-            }
+            L1Action::Transfers { triplet, transfers } => triplet_out_of_range(*triplet)
+                .or_else(|| transfers_broken_rule(&self.sender, transfers)),
             L1Action::ChangePolicy { triplet, policy } => {
                 triplet_out_of_range(*triplet).or_else(|| policy.broken_rule(&self.sender))
             }
