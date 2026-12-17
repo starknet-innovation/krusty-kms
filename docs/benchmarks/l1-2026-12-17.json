@@ -233,5 +233,22 @@
     "crates/kms/examples/l1_benchmark.rs": "aff5000807cc61d6417bf22829237db45dcf6345",
     "crates/wasm/src/l1.rs": "a906eb0ce9019424c6917e245f9433b72beae332",
     "tools/l1-benchmark": "b1a10db6f5207fdfdbd4447bfed456299aacaa31"
+  },
+  "serial_process_instructions_retired": {
+    "9e06d86d53a6708310a98c9d86fbbfdb5919200b": [
+      93254292458,
+      93287304160,
+      93258051783
+    ],
+    "cb2d8aab58ad4fa055673599a09dec8b2a366f55": [
+      75437635943,
+      75437437248,
+      75446274571
+    ],
+    "4e892b22145c17ff7e4fb309c3fe76538a64cbd9": [
+      68948611728,
+      68950409532,
+      68956043277
+    ]
   }
 }

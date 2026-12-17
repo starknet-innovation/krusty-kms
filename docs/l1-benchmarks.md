@@ -34,6 +34,20 @@ on the same Mac. A phone measurement is still needed for each row of #326.
   Machine load, browser timer resolution and runtime optimization all
   affect these measurements.
 
+## CPU work
+
+The serial benchmark retired a median of 93.26 billion instructions on
+`9e06d86`, 75.44 billion on `cb2d8aa` and 68.95 billion on `4e892b2`.
+That is 26.1% less work by this measure than on `9e06d86`. The comparison
+uses the same four-scheme runner and locked release builds at each revision.
+Copy the example from `4e892b2` when measuring `9e06d86`.
+
+On macOS, run `/usr/bin/time -l target/release/examples/l1_benchmark`
+after building the serial example below. Rotate the order of the three
+executables across three rounds. The instruction count covers the entire
+process, including warmups and the extra verification. It helps separate
+CPU work from time spent waiting to run on a busy host.
+
 ## Allocation cost from a seed
 
 Each entry gives **allocator calls / cumulative bytes requested** per

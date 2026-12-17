@@ -10,10 +10,13 @@ different genesis blocks. The transaction digest binds only the numeric ID.
 
 The separate [`l1_transaction` API](design/2026-12-14-starknet-l1-transactions.md)
 takes a network ID at hashing time and encodes a policy and optional metadata.
-Both formats use version 1. Choose the format before decoding. Never guess
-from the first byte or retry with another format. When upgrading a wallet
-from an earlier devnet, discard stale unsigned requests, read fresh state
-and obtain new approval before signing.
+Both formats use version 1 and the hash tag `SNPQ/TX/ACTION/v0`. The policy
+format hashes the network ID before the version byte. The devnet places it
+immediately after the version byte in the body. Choose the format from
+trusted deployment information before decoding. Never guess from the tag
+or first byte. Never retry with another format. When upgrading from an
+earlier devnet, discard stale unsigned requests, read fresh state and
+obtain new approval before signing.
 
 ## From a wallet to the node
 

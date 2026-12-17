@@ -1,8 +1,10 @@
 # Starknet L1 transaction signers
 
-Status: draft for discussion. This note describes the design as it stands
-once every step below has landed. It arrives with the first step, so at any
-commit before the last, part of it is not built yet:
+This note records the original 128s signer design at the reference
+revision `3de81e7`. The [wallet guide](../l1-wallets.md) describes the
+current public devnet and the checks required of a wallet.
+
+The original implementation proceeded in eight steps.
 
 1. The SLH-DSA engine moves out of `pq_account` into `crate::slh`, unchanged.
 2. The engine takes the parameter set as an input.
@@ -79,8 +81,8 @@ seed = HMAC-SHA512(K, "<scheme name> keygen")[0..48]
 - The scheme name is in the path, so no secret is used under two hash
   functions. An address already commits to its scheme
   (below), so one key per scheme costs nothing.
-- No network is in the path: one mnemonic gives the same keys on every
-  Starknet L1 network, and recovery needs the mnemonic alone.
+- The network is absent from the path. To recover a key on any Starknet
+  L1 network, use the same mnemonic, BIP-39 passphrase, scheme and index.
 - The root label differs from `"Starknet post-quantum account"`, so these
   keys share nothing with the post-quantum account keys or the Stark keys of
   the same mnemonic.
@@ -143,10 +145,10 @@ pub fn l1_verify_tx(authorization: &[u8], tx_hash: &[u8; 32]) -> Result<bool>;
 a third variant would otherwise be a breaking change. `name` is the display
 name and the derivation label at once, so it never changes.
 
-WASM: `l1PublicKey`, `l1Address`, `authorizeL1Transaction`,
+WASM exposes `l1PublicKey`, `l1Address`, `authorizeL1Transaction` and
 `verifyL1Authorization`. Byte strings cross the boundary as `0x` and lowercase
-hex, the form the node's JSON-RPC API uses. Lengths are checked in JS before
-anything is copied into WASM.
+hex, the form the node's JSON-RPC API uses. The bindings check the length
+of each JavaScript string before copying it into WASM.
 
 Failure modes: an unknown tag, an out-of-range index, a seed that is not 64
 bytes, a hash that is not 32 bytes or an invalid mnemonic is an error.
@@ -164,14 +166,16 @@ any hashing. It returns `Ok(false)` for an empty input, a wrong length for
 the tag or a signature that does not verify, and an error when it cannot
 judge: a tag no scheme here has. "Cannot check" must not read as "invalid",
 or a wallet would call a valid authorization under a scheme Krusty does not
-know forged. Only `Ok(true)` is acceptance. `Ok(true)` says the key in the
-authorization signed the hash, not whose key it is: the caller compares its
-address with the sender.
+know forged. Only `Ok(true)` confirms that the embedded key signed the hash.
+The caller also checks the key hash against the active keys and threshold
+of the account for that role. A rotated owner or a guardian may have a key
+hash different from the sender address. The public devnet's
+`NetworkRules::verify_transaction` performs these checks with trusted state.
 
-Every authorization is verified before it is returned. A signature that fails
-that check is never returned, and the signature is wiped on every way out;
-the engine's intermediate copies of it are not, which is the memory limit
-`pq_account` documents.
+Every authorization is verified before it is returned. The guard wipes the
+output buffer on failure or unwind. On success the caller takes ownership
+of the verified bytes. The guard cannot wipe compiler copies. See the
+[memory design](2026-12-16-starknet-l1-wallets.md#compute-and-memory-decision).
 
 The check does not stop every fault. A fault in computing the FORS signature,
 or a tree below the top layer off the signing leaf's own path, gives a
@@ -237,11 +241,10 @@ BLAKE2s scheme.
   one.
 - The engine, before any L1 code: `pq_account`'s recorded vectors pass byte
   for byte at every step.
-- Still to do, with the WASM exports: the WASM build reproduces every vector
-  byte for byte.
-- Still to do: signing time, measured natively and in WASM for both schemes.
-  128s makes millions of hash calls per signature, and this figure shapes
-  the wallet's signing flow.
+- The [installed WASM consumer](../../cross-tests/consumer/verify-l1-wasm.mjs)
+  compares keys, addresses, authorizations and transactions with the public
+  wallet fixtures across all four schemes.
+- The [signing benchmarks](../l1-benchmarks.md) cover native and WASM paths.
 
 ## Open questions
 

@@ -5,10 +5,13 @@
 Issues #319–327 need a wallet path that a live node can exercise. Keep the
 [transaction API](2026-12-14-starknet-l1-transactions.md) from #316 intact.
 It uses policy changes and optional metadata and takes the network as an
-argument to hashing. The public node puts the network in the body, accepts
-partial definition changes and uses its own hash domain. Both use version 1.
-Give that wire format an explicit `l1_devnet` module and dedicated binding
-names. Share the key derivation, address, authorization and transfer types.
+argument to hashing. The public node puts the network in the body and accepts
+partial definition changes. Both formats use version 1 and the same framed
+`SNPQ/TX/ACTION/v0` tag. After the tag, the policy format hashes the network
+ID followed by the version byte. The public devnet hashes the version byte
+followed by the network ID. The remaining fields also differ.
+Give the public devnet its own `l1_devnet` module and dedicated binding names.
+Share the key derivation, address, authorization and transfer types.
 Choose the codec using trusted deployment information before reading bytes.
 
 Target the [public devnet at

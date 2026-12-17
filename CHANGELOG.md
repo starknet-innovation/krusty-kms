@@ -45,9 +45,9 @@ All notable changes to the published Rust crates are documented here.
   `l1_authorize_tx` signs. The network's id is in the hash and not in the
   body's bytes. Encoding and decoding hold a body to the rules the network
   applies with no state and no network parameter. The format is
-  provisional. Select this format explicitly. The public devnet below uses
-  a different layout and hash domain with the same version byte.
-
+  provisional. Select this format explicitly. The public devnet below
+  shares its version byte and hash tag but places the network ID after
+  the version byte in the hash input.
 - `krusty_kms::l1_devnet` builds and validates account definitions, partial
   changes, transfers, recovery, alerts and signed transactions for the
   [public devnet](docs/l1-wallets.md) at `394f72f`. This format includes

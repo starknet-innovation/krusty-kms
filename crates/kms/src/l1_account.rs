@@ -176,12 +176,11 @@ fn checked_authorization(
     mut authorization: Zeroizing<Vec<u8>>,
     tx_hash: &[u8; L1_TX_HASH_BYTES],
 ) -> Result<Vec<u8>> {
-    // A faulty signature is what a fault attack collects. It is wiped on
-    // every way out of here, and returned only once it has verified. The
-    // check does not stop every fault: one in computing the FORS signature,
-    // or a tree below the top layer, off the signing leaf's own path, leaves
-    // a signature that verifies, as what the layer above signs is computed
-    // from the faulty value.
+    // The guard wipes the buffer on error or unwind. A successful check
+    // transfers ownership of the verified bytes to the caller.
+    // Some faults can survive verification. A fault in FORS or off the
+    // signing leaf's path in a lower tree can affect the value signed by
+    // the next layer, leaving an internally consistent signature.
     // Check the exact bytes the caller will receive, including the tag and
     // key, and reconstruct the signed message independently of signing.
     if !l1_verify_tx(&authorization, tx_hash)? {
