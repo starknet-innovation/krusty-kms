@@ -2,8 +2,16 @@
 
 ## Decision and scope
 
-Issues #319–327 need one signer and one codec that wallets can test against a
-live node. Target the [public devnet at
+Issues #319–327 need a wallet path that a live node can exercise. Keep the
+[transaction API](2026-12-14-starknet-l1-transactions.md) from #316 intact.
+It uses policy changes and optional metadata and takes the network as an
+argument to hashing. The public node puts the network in the body, accepts
+partial definition changes and uses its own hash domain. Both use version 1.
+Give that wire format an explicit `l1_devnet` module and dedicated binding
+names. Share the key derivation, address, authorization and transfer types.
+Choose the codec using trusted deployment information before reading bytes.
+
+Target the [public devnet at
 669b40a](https://github.com/starkware-libs/starknet-l1/tree/669b40ae36b21ae47023bd763af514fe44862fbe).
 The upstream protocol is experimental. Its first byte alone cannot distinguish
 all development formats. Pin the revision in CI, reject unknown fields and

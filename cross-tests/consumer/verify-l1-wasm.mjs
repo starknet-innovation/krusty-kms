@@ -13,7 +13,7 @@ const { memory } = initSync({ module: readFileSync(wasm) });
 const fixture = (key) => JSON.parse(readFileSync(new URL('l1_' + key + '_vectors.json', import.meta.url)));
 const wallets = fixture('wallet');
 const requests = fixture('request');
-const transactions = fixture('transaction');
+const transactions = fixture('devnet');
 assert.deepEqual(wallets.map((row) => row.tag), [1, 2, 3, 4]);
 assert.equal(transactions.length, 11);
 assert.deepEqual(transactions.map((row) => row.name).sort(), Object.keys(requests).sort());

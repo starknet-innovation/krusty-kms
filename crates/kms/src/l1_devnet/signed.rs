@@ -1,7 +1,7 @@
 //! A transaction as the public node takes it.
 
 use super::codec::{decode_error, hash, invalid, malformed, Reader};
-use super::{L1ActionBody, L1SignerSet, ACTION_HASH_TAG, L1_MAX_TRANSACTION_BYTES};
+use super::{ActionBody, SignerSet, ACTION_HASH_TAG, L1_MAX_TRANSACTION_BYTES};
 use crate::l1_account::{l1_address, l1_verify_tx, L1Scheme, L1_PUBLIC_KEY_BYTES};
 use krusty_kms_common::{KmsError, Result};
 
@@ -17,23 +17,23 @@ const KIND_ACTION: u8 = 0;
 /// ```
 ///
 /// An authorization is what [`l1_authorize_tx`](crate::l1_authorize_tx)
-/// returns for the body's [`tx_hash`](L1ActionBody::tx_hash).
+/// returns for the body's [`tx_hash`](ActionBody::tx_hash).
 ///
 /// Encoding and decoding require a common scheme for both roles, verify
 /// every signature and check a declared owner's key. For other owners and
 /// all guardians, establish membership with trusted state using
-/// [`super::L1NetworkRules::verify_transaction`].
+/// [`super::NetworkRules::verify_transaction`].
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct L1Transaction {
+pub struct Transaction {
     /// What the signers approved.
-    pub body: L1ActionBody,
+    pub body: ActionBody,
     /// The owner's authorization, present unless the guardian signs alone.
     pub owner: Option<Vec<u8>>,
     /// The guardian's authorization, present unless the owner signs alone.
     pub guardian: Option<Vec<u8>>,
 }
 
-impl L1Transaction {
+impl Transaction {
     pub(super) fn verify(&self, digest: &[u8; 32]) -> Result<()> {
         verify(
             &self.body,
@@ -81,15 +81,15 @@ impl L1Transaction {
         if kind != KIND_ACTION {
             return Err(malformed(format!("kind byte {kind}")));
         }
-        let body = L1ActionBody::read(&mut reader)?;
+        let body = ActionBody::read(&mut reader)?;
         let end = bytes.len() - reader.remaining();
-        let set = L1SignerSet::from_byte(reader.u8()?)?;
+        let set = SignerSet::from_byte(reader.u8()?)?;
         if set != body.signer_set {
             return Err(malformed("signer set mismatch"));
         }
         let mut authorization = |named: bool| named.then(|| read_authorization(&mut reader));
-        let owner = authorization(set != L1SignerSet::Guardian).transpose()?;
-        let guardian = authorization(set != L1SignerSet::Owner).transpose()?;
+        let owner = authorization(set != SignerSet::Guardian).transpose()?;
+        let guardian = authorization(set != SignerSet::Owner).transpose()?;
         if reader.remaining() != 0 {
             return Err(malformed("bytes after the transaction"));
         }
@@ -104,13 +104,13 @@ impl L1Transaction {
 }
 
 fn verify(
-    body: &L1ActionBody,
+    body: &ActionBody,
     digest: &[u8; 32],
     owner: Option<&[u8]>,
     guardian: Option<&[u8]>,
 ) -> Result<()> {
     let set = body.signer_set;
-    let named = (set != L1SignerSet::Guardian, set != L1SignerSet::Owner);
+    let named = (set != SignerSet::Guardian, set != SignerSet::Owner);
     if (owner.is_some(), guardian.is_some()) != named {
         return Err(invalid("authorizations do not match signer set"));
     }

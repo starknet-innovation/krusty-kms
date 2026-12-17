@@ -5,9 +5,8 @@ mod fields;
 
 use super::codec::malformed;
 use super::{
-    L1AccountDeclaration, L1AccountDefinition, L1Action, L1ActionBody, L1DefinitionChange,
-    L1GuardianChange, L1RecoveryDelay, L1SignerSet, L1Transfer, L1_MAX_KEYS, L1_MAX_TRANSFERS,
-    L1_MAX_WATCHTOWERS,
+    AccountDeclaration, AccountDefinition, Action, ActionBody, DefinitionChange, GuardianChange,
+    L1Transfer, RecoveryDelay, SignerSet, L1_MAX_KEYS, L1_MAX_TRANSFERS, L1_MAX_WATCHTOWERS,
 };
 use fields::{decimal, present, Address, List, Object};
 use krusty_kms_common::Result;
@@ -47,14 +46,14 @@ struct Declaration {
     salt: Address,
 }
 
-fn recovery(seconds: Option<u64>) -> L1RecoveryDelay {
-    seconds.map_or(L1RecoveryDelay::Never, L1RecoveryDelay::After)
+fn recovery(seconds: Option<u64>) -> RecoveryDelay {
+    seconds.map_or(RecoveryDelay::Never, RecoveryDelay::After)
 }
 
 impl Declaration {
-    fn checked(self) -> Result<L1AccountDeclaration> {
+    fn checked(self) -> Result<AccountDeclaration> {
         let def = self.definition.0;
-        let definition = L1AccountDefinition::new(
+        let definition = AccountDefinition::new(
             def.key_hashes.addresses(),
             def.threshold,
             def.transfer_delay_seconds,
@@ -63,14 +62,14 @@ impl Declaration {
             def.watchtowers.addresses(),
             def.guardian.map(|address| address.0),
         )?;
-        Ok(L1AccountDeclaration {
+        Ok(AccountDeclaration {
             definition,
             salt: self.salt.0,
         })
     }
 }
 
-impl L1AccountDeclaration {
+impl AccountDeclaration {
     /// Parse a wallet declaration with `definition` and `salt`. The definition
     /// requires all seven fields, including nullable `recovery_delay_seconds` and
     /// `guardian`. See the schema in `docs/l1-wallets.md`.
@@ -102,7 +101,7 @@ struct Change {
     guardian: Option<Option<Address>>,
 }
 
-impl From<Change> for L1DefinitionChange {
+impl From<Change> for DefinitionChange {
     fn from(change: Change) -> Self {
         Self {
             key_hashes: change.key_hashes.map(List::addresses),
@@ -112,9 +111,9 @@ impl From<Change> for L1DefinitionChange {
             recovery_delay: change.recovery_delay_seconds.map(recovery),
             watchtowers: change.watchtowers.map(List::addresses),
             guardian: match change.guardian {
-                None => L1GuardianChange::Keep,
-                Some(None) => L1GuardianChange::Clear,
-                Some(Some(address)) => L1GuardianChange::Set(address.0),
+                None => GuardianChange::Keep,
+                Some(None) => GuardianChange::Clear,
+                Some(Some(address)) => GuardianChange::Set(address.0),
             },
         }
     }
@@ -130,16 +129,16 @@ struct Transfer {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
-enum Action {
+enum WalletAction {
     Transfers(List<Object<Transfer>, L1_MAX_TRANSFERS>),
     ChangeDefinition(Object<Change>),
     Alert(u8),
 }
 
-impl From<Action> for L1Action {
-    fn from(value: Action) -> Self {
+impl From<WalletAction> for Action {
+    fn from(value: WalletAction) -> Self {
         match value {
-            Action::Transfers(list) => Self::Transfers(
+            WalletAction::Transfers(list) => Self::Transfers(
                 list.0
                     .into_iter()
                     .map(|Object(item)| L1Transfer {
@@ -148,8 +147,8 @@ impl From<Action> for L1Action {
                     })
                     .collect(),
             ),
-            Action::ChangeDefinition(Object(change)) => Self::ChangeDefinition(change.into()),
-            Action::Alert(level) => Self::Alert(level),
+            WalletAction::ChangeDefinition(Object(change)) => Self::ChangeDefinition(change.into()),
+            WalletAction::Alert(level) => Self::Alert(level),
         }
     }
 }
@@ -169,10 +168,10 @@ struct Body {
     signer_set: String,
     #[serde(default, deserialize_with = "present")]
     declaration: Option<Object<Declaration>>,
-    action: Action,
+    action: WalletAction,
 }
 
-impl L1ActionBody {
+impl ActionBody {
     /// Build a checked body from wallet JSON. Use canonical unsigned decimal
     /// strings for `network`, `nonce`, `price`, `priority` and `amount`. Addresses,
     /// key hashes and salts are `0x` plus 64 lowercase hex digits. The action
@@ -191,9 +190,9 @@ impl L1ActionBody {
             price: input.price,
             priority: input.priority,
             signer_set: match input.signer_set.as_str() {
-                "owner" => L1SignerSet::Owner,
-                "both" => L1SignerSet::Both,
-                "guardian" => L1SignerSet::Guardian,
+                "owner" => SignerSet::Owner,
+                "both" => SignerSet::Both,
+                "guardian" => SignerSet::Guardian,
                 _ => return Err(malformed("invalid signer set")),
             },
             declaration: input.declaration.map(|Object(d)| d.checked()).transpose()?,

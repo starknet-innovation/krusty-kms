@@ -18,7 +18,7 @@ const GUARDIAN_SET: u8 = 2;
 /// How long the guardian alone waits before it changes the account's keys.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum L1RecoveryDelay {
+pub enum RecoveryDelay {
     /// The guardian alone changes nothing.
     Never,
     /// The guardian alone waits this many seconds of block time.
@@ -28,7 +28,7 @@ pub enum L1RecoveryDelay {
 /// What a definition change does to the account's guardian.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[non_exhaustive]
-pub enum L1GuardianChange {
+pub enum GuardianChange {
     /// The guardian stays as it is.
     #[default]
     Keep,
@@ -45,10 +45,10 @@ pub enum L1GuardianChange {
 /// The default requests this cancellation without changing any fields.
 ///
 /// Encoding checks constraints on the fields supplied here. Call
-/// [`L1AccountDefinition::with_change`](super::L1AccountDefinition::with_change)
+/// [`AccountDefinition::with_change`](super::AccountDefinition::with_change)
 /// to check the resulting configuration against the unchanged fields too.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
-pub struct L1DefinitionChange {
+pub struct DefinitionChange {
     /// The hashes of the keys that sign from the change on: for a key alone,
     /// [`l1_address`](crate::l1_address) of it. At most [`L1_MAX_KEYS`].
     pub key_hashes: Option<Vec<[u8; 32]>>,
@@ -59,15 +59,15 @@ pub struct L1DefinitionChange {
     /// How long a change the owner signs alone waits, in seconds.
     pub owner_delay_seconds: Option<u64>,
     /// How long a change the guardian signs alone waits.
-    pub recovery_delay: Option<L1RecoveryDelay>,
+    pub recovery_delay: Option<RecoveryDelay>,
     /// The addresses of the watchtowers the account follows. At most
     /// [`L1_MAX_WATCHTOWERS`].
     pub watchtowers: Option<Vec<[u8; 32]>>,
     /// What becomes of the guardian.
-    pub guardian: L1GuardianChange,
+    pub guardian: GuardianChange,
 }
 
-impl L1DefinitionChange {
+impl DefinitionChange {
     /// Whether the change names no field but the key hashes and the
     /// threshold: all a recovery may change.
     pub(super) fn names_owner_keys_alone(&self) -> bool {
@@ -86,7 +86,7 @@ impl L1DefinitionChange {
             && owner_delay_seconds.is_none()
             && recovery_delay.is_none()
             && watchtowers.is_none()
-            && *guardian == L1GuardianChange::Keep
+            && *guardian == GuardianChange::Keep
     }
 
     /// Check everything a change determines by itself.
@@ -103,8 +103,8 @@ impl L1DefinitionChange {
         }
         // The smallest compatible missing delays expose every impossible order.
         let transfer = self.transfer_delay_seconds.unwrap_or(0);
-        let recovery = self.recovery_delay.unwrap_or(L1RecoveryDelay::Never);
-        if self.guardian == L1GuardianChange::Clear && recovery != L1RecoveryDelay::Never {
+        let recovery = self.recovery_delay.unwrap_or(RecoveryDelay::Never);
+        if self.guardian == GuardianChange::Clear && recovery != RecoveryDelay::Never {
             return Err(invalid("recovery requires a guardian"));
         }
         check_delays(
@@ -161,9 +161,9 @@ impl L1DefinitionChange {
             write_hashes(out, list)
         });
         match &self.guardian {
-            L1GuardianChange::Keep => out.push(GUARDIAN_KEPT),
-            L1GuardianChange::Clear => out.push(GUARDIAN_CLEARED),
-            L1GuardianChange::Set(guardian) => {
+            GuardianChange::Keep => out.push(GUARDIAN_KEPT),
+            GuardianChange::Clear => out.push(GUARDIAN_CLEARED),
+            GuardianChange::Set(guardian) => {
                 out.push(GUARDIAN_SET);
                 out.extend_from_slice(guardian);
             }
@@ -178,21 +178,21 @@ impl L1DefinitionChange {
             threshold: reader.option("threshold", Reader::u8)?,
             transfer_delay_seconds: reader.option("transfer delay", Reader::u64)?,
             owner_delay_seconds: reader.option("owner delay", Reader::u64)?,
-            recovery_delay: reader.option("recovery delay", L1RecoveryDelay::read)?,
+            recovery_delay: reader.option("recovery delay", RecoveryDelay::read)?,
             watchtowers: reader.option("watchtowers", |reader| {
                 reader.hashes("watchtowers", L1_MAX_WATCHTOWERS)
             })?,
             guardian: match reader.u8()? {
-                GUARDIAN_KEPT => L1GuardianChange::Keep,
-                GUARDIAN_CLEARED => L1GuardianChange::Clear,
-                GUARDIAN_SET => L1GuardianChange::Set(reader.array()?),
+                GUARDIAN_KEPT => GuardianChange::Keep,
+                GUARDIAN_CLEARED => GuardianChange::Clear,
+                GUARDIAN_SET => GuardianChange::Set(reader.array()?),
                 byte => return Err(malformed(format!("guardian change byte {byte}"))),
             },
         })
     }
 }
 
-impl L1RecoveryDelay {
+impl RecoveryDelay {
     pub(super) fn read(reader: &mut Reader<'_>) -> Result<Self> {
         match reader.u8()? {
             RECOVERY_NEVER => Ok(Self::Never),

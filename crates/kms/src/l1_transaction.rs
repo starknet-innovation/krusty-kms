@@ -1,104 +1,111 @@
-//! The public Starknet L1 development network at
-//! [669b40a](https://github.com/starkware-libs/starknet-l1/tree/669b40ae36b21ae47023bd763af514fe44862fbe).
-//! Pin the network revision in a wallet. Development formats can change
-//! even when the version byte stays the same.
+//! The body of a Starknet L1 transaction: its fields, its canonical encoding
+//! and the hash an account signs.
+//!
+//! A transaction is an *action* an account sends: transfers, a new policy
+//! for the account, or an alert. Its body is what the signers approve.
+//! [`L1ActionBody::tx_hash`] is the 32-byte hash that
+//! [`l1_authorize_tx`](crate::l1_authorize_tx) signs, and the hash the
+//! network knows the transaction by.
+//!
+//! # Encoding
+//!
+//! Integers are fixed-width little-endian, a list is a one-byte count then
+//! its items, an optional field is one byte (0 absent, 1 present) then the
+//! value, and nothing is padded:
 //!
 //! ```text
-//! action body = version (1) || network (u64) || sender (32) || nonce (u64)
-//!             || price (u128) || priority (u128) || signer set
-//!             || optional declaration || action
-//! action      = 0 || count (u32) || count * (recipient (32) || amount (u128))
-//!             | 1 || definition change
-//!             | 2 || alert level (u8)
-//! tx_hash     = BLAKE2s-256(u32le(14) || "SNPQ/ACTION/v0" || action body)
-//! transaction = kind (0) || action body || signer set || authorizations
+//! body    = version (1 byte, 1) || sender (32) || nonce (u64)
+//!        || price (u128) || priority (u128) || action
+//!        || metadata (0 | 1 || 32 bytes)
+//! action  = 0 || triplet (1 byte) || count || count * (recipient (32) || amount (u128))
+//!         | 1 || triplet (1 byte) || policy
+//!         | 2 || alert level (a delay)
+//! policy  = count || count * key
+//!        || count || count * triplet row      (for transfers)
+//!        || count || count * triplet row      (for policy changes)
+//!        || guardian (0 | 1 || address (32))
+//!        || count || count * watcher address (32)
+//!        || threshold as guardian (0 | 1 || 1 byte)
+//!        || threshold as watcher (0 | 1 || 1 byte)
+//! key     = 1 || public key | 2 || public key || public key
+//! public key  = scheme tag (1 byte, 1 to 4) || 32 bytes
+//! triplet row = guardian required (0 | 1) || owner threshold (1 byte) || delay
+//! delay   = 1 byte, 0 to 11
+//! tx_hash = BLAKE2s-256(u32le(17) || "SNPQ/TX/ACTION/v0" || network (u64) || body)
 //! ```
 //!
-//! Integers are little-endian. An optional field starts with 0 for absent
-//! or 1 followed by its value. Signer sets are 0 (owner), 1 (both, owner
-//! first) or 2 (guardian). [`L1ActionBody::tx_hash`] is the ID a node
-//! returns. It commits to the network and roles, excluding signatures.
+//! The network's id is not in the body. It is in the hash, so a signature
+//! for one network is not valid on another, but the body's bytes do not say
+//! which network they are for: the caller gives it to
+//! [`L1ActionBody::tx_hash`].
 //!
-//! Encoding and decoding reject the same structural errors. A transaction
-//! also requires correct signatures, including owner membership in any
-//! declaration. Use [`L1NetworkRules`] with trusted account state to check
-//! additional network, role and configuration constraints. Nonce freshness,
-//! balances, active alerts and pending changes remain the node's decision.
+//! # What is checked
+//!
+//! [`L1ActionBody::encode`] and [`L1ActionBody::decode`] hold a body to the
+//! same rules, so a body that encodes is one that decodes, and the reverse.
+//! These are rules that need no state and no parameter of the network:
+//!
+//! - a transfer or a policy change names a triplet by a position below
+//!   [`L1_MAX_TRIPLETS`];
+//! - transfers name at least one recipient and at most
+//!   [`L1_MAX_TRANSFERS`], and each moves a positive amount;
+//! - an alert's level is zero or from two hours to two weeks;
+//! - a policy keeps the rules on the fields of [`L1AccountPolicy`] and
+//!   [`L1LogicalKey`]. Each of its triplets has someone sign, asks for no
+//!   more owners than the policy has keys, and asks for a guardian only if
+//!   the policy names one.
+//!
+//! Decoding takes untrusted bytes: no input makes it panic, a count is held
+//! to its cap before anything is allocated, and trailing bytes are an error.
+//!
+//! A node also refuses a policy with a key none of whose schemes the network
+//! has enabled, and, for a policy change or an alert, a priority above the
+//! network's cap. Those need the network's parameters, which this module
+//! does not have.
+//!
+//! Everything that reads the state is the network's to judge: the nonce, the
+//! balance, whether the account's policy has a triplet at the position
+//! named, and whether the signatures meet it.
+//!
+//! # Provisional
+//!
+//! The format tracks the network's reference implementation, the
+//! `ledger_core` crate, which is not released. It has changed several times
+//! without a change of its version byte or its hash tag. If it changes
+//! again, so does this module.
 
-mod change;
 mod codec;
-mod definition;
-mod rules;
-mod signed;
-mod wallet;
+mod policy;
+mod triplet;
 
-use crate::l1_account::L1_MAX_AUTHORIZATION_BYTES;
-pub use change::{L1DefinitionChange, L1GuardianChange, L1RecoveryDelay};
-use codec::{hash, invalid, malformed, write_option, Reader};
-pub use definition::{L1AccountDeclaration, L1AccountDefinition};
-use krusty_kms_common::Result;
-pub use rules::L1NetworkRules;
-pub use signed::L1Transaction;
-pub use wallet::L1_MAX_JSON_BYTES;
+#[cfg(test)]
+mod tests;
 
-/// Bytes of an address, a key hash and a transaction hash.
+use ::blake2::{Blake2s256, Digest};
+use codec::{malformed, over_cap, write_list, write_option, Reader};
+use krusty_kms_common::{KmsError, Result};
+pub use policy::{L1AccountPolicy, L1LogicalKey, L1PublicKey};
+pub use triplet::{L1Delay, L1Triplet};
+
+/// Bytes of an address and a transaction hash.
 pub(crate) const L1_HASH_BYTES: usize = 32;
 /// Most transfers in one transaction.
 pub const L1_MAX_TRANSFERS: usize = 16;
-/// Most key hashes in a definition change.
-pub const L1_MAX_KEYS: usize = 8;
-/// Most watchtowers in a definition change.
-pub const L1_MAX_WATCHTOWERS: usize = 8;
-/// Highest alert level.
-pub const L1_MAX_ALERT_LEVEL: u8 = 3;
-
-/// Longest action body, with a declaration and the full transfer list.
-pub const L1_MAX_BODY_BYTES: usize =
-    84 + definition::MAX_DECLARATION_BYTES + 4 + L1_MAX_TRANSFERS * (32 + 16);
-/// Longest signed action, including the kind and repeated signer set.
-pub const L1_MAX_TRANSACTION_BYTES: usize = 2 + L1_MAX_BODY_BYTES + 2 * L1_MAX_AUTHORIZATION_BYTES;
-const _: () = assert!(change::MAX_CHANGE_BYTES <= 4 + L1_MAX_TRANSFERS * (32 + 16));
+/// Most keys in a policy.
+pub const L1_MAX_LOGICAL_KEYS: usize = 12;
+/// Most triplets a policy lists for transfers, and for policy changes.
+pub const L1_MAX_TRIPLETS: usize = 6;
+/// Most watchers in a policy.
+pub const L1_MAX_WATCHERS: usize = 6;
 
 /// The version of the format, a body's first byte.
 const VERSION: u8 = 1;
 /// Domain tag of a body's hash, framed by its length as the network's hash
 /// does.
-const ACTION_HASH_TAG: &[u8; 14] = b"SNPQ/ACTION/v0";
+const ACTION_HASH_TAG: &[u8; 17] = b"SNPQ/TX/ACTION/v0";
 const ACTION_TRANSFERS: u8 = 0;
-const ACTION_CHANGE_DEFINITION: u8 = 1;
+const ACTION_CHANGE_POLICY: u8 = 1;
 const ACTION_ALERT: u8 = 2;
-
-/// Which of an account's signers sign a transaction. It is part of the body,
-/// so a signature cannot be added to a transaction or stripped from it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum L1SignerSet {
-    /// The account's own keys.
-    Owner,
-    /// The account's own keys, and its guardian's.
-    Both,
-    /// The guardian's keys alone, which sign a recovery and nothing else.
-    Guardian,
-}
-
-impl L1SignerSet {
-    const fn byte(self) -> u8 {
-        match self {
-            Self::Owner => 0,
-            Self::Both => 1,
-            Self::Guardian => 2,
-        }
-    }
-
-    fn from_byte(byte: u8) -> Result<Self> {
-        match byte {
-            0 => Ok(Self::Owner),
-            1 => Ok(Self::Both),
-            2 => Ok(Self::Guardian),
-            _ => Err(malformed(format!("signer set byte {byte}"))),
-        }
-    }
-}
 
 /// One transfer of a transaction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,23 +120,32 @@ pub struct L1Transfer {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum L1Action {
-    /// Pays the recipients, in order: at least one, and at most
-    /// [`L1_MAX_TRANSFERS`].
-    Transfers(Vec<L1Transfer>),
-    /// Changes some fields of the sender's definition.
-    ChangeDefinition(L1DefinitionChange),
-    /// Sets the sender's alert level, 0 (none) to [`L1_MAX_ALERT_LEVEL`].
-    /// Only a network watchtower can raise an alert. Accounts that follow
-    /// this sender wait while the alert lasts.
-    Alert(u8),
+    /// Pays the recipients, in order.
+    Transfers {
+        /// The position, in the transfer triplets of the sender's policy, of
+        /// the one the signers meet. It is signed, so the signatures cannot
+        /// be counted against another.
+        triplet: u8,
+        /// At least one, and at most [`L1_MAX_TRANSFERS`].
+        transfers: Vec<L1Transfer>,
+    },
+    /// Replaces the sender's policy.
+    ChangePolicy {
+        /// The position of the triplet the signers meet, in the policy
+        /// change triplets of the policy in force.
+        triplet: u8,
+        /// The whole new policy.
+        policy: L1AccountPolicy,
+    },
+    /// Sets the sender's alert level. The accounts that name the sender as a
+    /// watcher wait at least this long. [`L1Delay::Zero`] clears it.
+    Alert(L1Delay),
 }
 
 /// What an account signs to send an action. See the module documentation for
 /// the encoding and the rules a body is held to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct L1ActionBody {
-    /// The id of the network the transaction is for.
-    pub network: u64,
     /// The account that pays, and whose nonce the transaction uses.
     pub sender: [u8; 32],
     /// The sender's nonce this transaction expects.
@@ -139,109 +155,106 @@ pub struct L1ActionBody {
     /// The most of `price`, per unit of gas, that goes to the block's
     /// producer.
     pub priority: u128,
-    /// Who signs.
-    pub signer_set: L1SignerSet,
-    /// Optional initial definition, bound to this sender at nonce zero.
-    pub declaration: Option<L1AccountDeclaration>,
     /// What the transaction does.
     pub action: L1Action,
+    /// 32 bytes the sender chooses, or none. The network gives them no
+    /// meaning: they are signed with the body and nothing reads them.
+    /// `Some` of zeros is not `None`.
+    pub metadata: Option<[u8; 32]>,
+}
+
+/// The rule a triplet position breaks if no policy has that many triplets.
+fn triplet_out_of_range(triplet: u8) -> Option<String> {
+    (usize::from(triplet) >= L1_MAX_TRIPLETS)
+        .then(|| format!("triplet {triplet}, at or above the {L1_MAX_TRIPLETS} a policy holds"))
 }
 
 impl L1ActionBody {
-    /// Check the body without chain state. A declaration supplies its own
-    /// definition. Otherwise use [`L1NetworkRules::check_body`] for stateful checks.
-    ///
-    /// # Errors
-    ///
-    /// A structural error, invalid declaration or forbidden signer set.
-    pub fn check(&self) -> Result<()> {
-        if let Some(declaration) = &self.declaration {
-            if self.nonce != 0 || self.sender != declaration.address() {
-                return Err(invalid("declaration must match sender at nonce zero"));
+    /// The first rule of the module documentation that the body breaks.
+    fn broken_rule(&self) -> Option<String> {
+        match &self.action {
+            L1Action::Transfers { triplet, transfers } => {
+                triplet_out_of_range(*triplet).or_else(|| {
+                    if transfers.is_empty() {
+                        return Some("transfers that name no recipient".into());
+                    }
+                    over_cap(transfers.len(), "transfers", L1_MAX_TRANSFERS).or_else(|| {
+                        transfers
+                            .iter()
+                            .any(|transfer| transfer.amount == 0)
+                            .then(|| "a transfer of no amount".into())
+                    })
+                })
             }
-            if self.signer_set == L1SignerSet::Guardian {
-                return Err(invalid("a recovery cannot declare an account"));
+            L1Action::ChangePolicy { triplet, policy } => {
+                triplet_out_of_range(*triplet).or_else(|| policy.broken_rule(&self.sender))
             }
-            declaration.definition.check_address(self.sender)?;
-            declaration.definition.check_roles(self)?;
-        }
-        match (&self.action, self.signer_set) {
-            (L1Action::ChangeDefinition(change), set) => {
-                change.check()?;
-                if change.guardian == L1GuardianChange::Set(self.sender)
-                    || change
-                        .watchtowers
-                        .as_ref()
-                        .is_some_and(|w| w.contains(&self.sender))
-                {
-                    return Err(invalid("account names itself as guardian or watchtower"));
-                }
-                if set == L1SignerSet::Guardian && !change.names_owner_keys_alone() {
-                    return Err(invalid("a recovery changes only keys and threshold"));
-                }
-                if let Some(declaration) = &self.declaration {
-                    declaration
-                        .definition
-                        .with_change(change)?
-                        .check_address(self.sender)?;
-                }
-                Ok(())
-            }
-            (_, L1SignerSet::Guardian) => Err(invalid("guardian alone signs only a recovery")),
-            (L1Action::Alert(level), L1SignerSet::Owner) if *level <= L1_MAX_ALERT_LEVEL => Ok(()),
-            (L1Action::Alert(_), _) => Err(invalid("invalid alert level or signer set")),
-            (L1Action::Transfers(transfers), _) => check_transfers(transfers),
+            L1Action::Alert(level) => (!level.is_alert_level())
+                .then(|| "an alert level that is not zero or two hours to two weeks".into()),
         }
     }
 
-    /// The body's canonical encoding.
+    /// Whether the body keeps the rules the module documentation lists.
+    ///
+    /// # Errors
+    ///
+    /// [`KmsError::SerializationError`] naming the first rule broken.
+    pub fn check(&self) -> Result<()> {
+        match self.broken_rule() {
+            None => Ok(()),
+            Some(rule) => Err(KmsError::SerializationError(format!(
+                "Starknet L1 transaction: {rule}"
+            ))),
+        }
+    }
+
+    /// The body's canonical encoding. The network's id is not part of it.
     ///
     /// # Errors
     ///
     /// As [`Self::check`].
     pub fn encode(&self) -> Result<Vec<u8>> {
         self.check()?;
-        let mut out = Vec::with_capacity(L1_MAX_BODY_BYTES);
+        Ok(self.write())
+    }
+
+    /// The encoding, whatever rule the body breaks. A list longer than 255
+    /// items would not be written whole: [`Self::encode`] checks first.
+    fn write(&self) -> Vec<u8> {
+        let mut out = Vec::with_capacity(128);
         out.push(VERSION);
-        out.extend_from_slice(&self.network.to_le_bytes());
         out.extend_from_slice(&self.sender);
         out.extend_from_slice(&self.nonce.to_le_bytes());
         out.extend_from_slice(&self.price.to_le_bytes());
         out.extend_from_slice(&self.priority.to_le_bytes());
-        out.push(self.signer_set.byte());
-        write_option(&mut out, self.declaration.as_ref(), |out, declaration| {
-            declaration.write(out);
-        });
         match &self.action {
-            L1Action::Transfers(transfers) => {
-                out.push(ACTION_TRANSFERS);
-                out.extend_from_slice(&(transfers.len() as u32).to_le_bytes());
-                for transfer in transfers {
+            L1Action::Transfers { triplet, transfers } => {
+                out.extend_from_slice(&[ACTION_TRANSFERS, *triplet]);
+                write_list(&mut out, transfers, |out, transfer| {
                     out.extend_from_slice(&transfer.recipient);
                     out.extend_from_slice(&transfer.amount.to_le_bytes());
-                }
+                });
             }
-            L1Action::ChangeDefinition(change) => {
-                out.push(ACTION_CHANGE_DEFINITION);
-                change.write(&mut out);
+            L1Action::ChangePolicy { triplet, policy } => {
+                out.extend_from_slice(&[ACTION_CHANGE_POLICY, *triplet]);
+                policy.write(&mut out);
             }
-            L1Action::Alert(level) => out.extend_from_slice(&[ACTION_ALERT, *level]),
+            L1Action::Alert(level) => out.extend_from_slice(&[ACTION_ALERT, level.tag()]),
         }
-        assert!(out.len() <= L1_MAX_BODY_BYTES);
-        Ok(out)
+        write_option(&mut out, self.metadata.as_ref(), |out, metadata| {
+            out.extend_from_slice(metadata);
+        });
+        out
     }
 
     /// The body that `bytes` encode: all of them, in canonical form. Takes
-    /// untrusted bytes.
+    /// untrusted bytes. The bytes do not say which network the body is for.
     ///
     /// # Errors
     ///
-    /// [`krusty_kms_common::KmsError::DeserializationError`] for bytes that are no body's
+    /// [`KmsError::DeserializationError`] for bytes that are no body's
     /// encoding, or that encode a body that breaks a rule.
     pub fn decode(bytes: &[u8]) -> Result<Self> {
-        if bytes.len() > L1_MAX_BODY_BYTES {
-            return Err(malformed("oversized body"));
-        }
         let mut reader = Reader::new(bytes);
         let body = Self::read(&mut reader)?;
         if reader.remaining() != 0 {
@@ -257,60 +270,56 @@ impl L1ActionBody {
             return Err(malformed(format!("version {version}, not {VERSION}")));
         }
         let body = Self {
-            network: reader.u64()?,
             sender: reader.array()?,
             nonce: reader.u64()?,
             price: reader.u128()?,
             priority: reader.u128()?,
-            signer_set: L1SignerSet::from_byte(reader.u8()?)?,
-            declaration: reader.option("declaration", L1AccountDeclaration::read)?,
             action: read_action(reader)?,
+            metadata: reader.option("metadata", Reader::array)?,
         };
-        body.check().map_err(codec::decode_error)?;
-        Ok(body)
+        match body.broken_rule() {
+            None => Ok(body),
+            Some(rule) => Err(malformed(rule)),
+        }
     }
 
-    /// The transaction's hash: what its signers sign, and what the network
-    /// knows it by. It covers the whole body and no signature.
+    /// The transaction's hash on the network with the id `network`: what its
+    /// signers sign, and what that network knows it by. It covers the
+    /// network's id and the whole body, and no signature.
+    ///
+    /// The same body has another hash on another network, so a wallet must
+    /// pass the id of the network it sends to.
     ///
     /// # Errors
     ///
     /// As [`Self::check`].
-    pub fn tx_hash(&self) -> Result<[u8; 32]> {
-        Ok(hash(ACTION_HASH_TAG, &self.encode()?))
+    pub fn tx_hash(&self, network: u64) -> Result<[u8; 32]> {
+        Ok(Blake2s256::new()
+            .chain_update((ACTION_HASH_TAG.len() as u32).to_le_bytes())
+            .chain_update(ACTION_HASH_TAG)
+            .chain_update(network.to_le_bytes())
+            .chain_update(self.encode()?)
+            .finalize()
+            .into())
     }
-}
-
-fn check_transfers(transfers: &[L1Transfer]) -> Result<()> {
-    if !(1..=L1_MAX_TRANSFERS).contains(&transfers.len()) {
-        return Err(invalid("transfer list out of range"));
-    }
-    let mut total = 0u128;
-    for transfer in transfers {
-        if transfer.amount == 0 {
-            return Err(invalid("transfer amount must be positive"));
-        }
-        total = total
-            .checked_add(transfer.amount)
-            .ok_or_else(|| invalid("transfer sum overflow"))?;
-    }
-    Ok(())
 }
 
 fn read_action(reader: &mut Reader<'_>) -> Result<L1Action> {
     Ok(match reader.u8()? {
-        ACTION_TRANSFERS => {
-            let count = reader.count("transfers", L1_MAX_TRANSFERS)?;
-            let transfer = |_| {
+        ACTION_TRANSFERS => L1Action::Transfers {
+            triplet: reader.u8()?,
+            transfers: reader.list("transfers", L1_MAX_TRANSFERS, |reader| {
                 Ok(L1Transfer {
                     recipient: reader.array()?,
                     amount: reader.u128()?,
                 })
-            };
-            L1Action::Transfers((0..count).map(transfer).collect::<Result<_>>()?)
-        }
-        ACTION_CHANGE_DEFINITION => L1Action::ChangeDefinition(L1DefinitionChange::read(reader)?),
-        ACTION_ALERT => L1Action::Alert(reader.u8()?),
+            })?,
+        },
+        ACTION_CHANGE_POLICY => L1Action::ChangePolicy {
+            triplet: reader.u8()?,
+            policy: L1AccountPolicy::read(reader)?,
+        },
+        ACTION_ALERT => L1Action::Alert(L1Delay::read(reader)?),
         byte => return Err(malformed(format!("action byte {byte}"))),
     })
 }

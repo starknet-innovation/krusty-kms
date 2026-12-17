@@ -46,7 +46,7 @@ jobs:
           mkdir -p crates/{ledger_core,starknet-pq-devnet}/examples
           cp ../krusty/tools/l1-watchtower.rs crates/starknet-pq-devnet/examples/l1_watchtower.rs
           cp ../krusty/tools/l1-account-vectors.rs crates/ledger_core/examples/l1_vectors.rs
-          cp ../krusty/tools/l1-transaction-vectors.rs crates/ledger_core/examples/l1_transactions.rs
+          cp ../krusty/tools/l1-devnet-vectors.rs crates/ledger_core/examples/l1_transactions.rs
           cargo +stable build --release --locked -p starknet-pq-devnet -p ledger_core \
             --bin spq-devnet --example l1_watchtower --example l1_vectors --example l1_transactions
       - name: Compare fixtures with the pinned ledger_core

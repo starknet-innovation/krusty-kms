@@ -12,8 +12,9 @@ mod tests;
 
 use buffers::{bytes, fixed, guard, text, Failure, Output, Result};
 use krusty_kms::l1_account::{L1_MAX_AUTHORIZATION_BYTES, L1_MAX_TEXT_BYTES, L1_PUBLIC_KEY_BYTES};
-use krusty_kms::l1_transaction::{L1_MAX_BODY_BYTES, L1_MAX_JSON_BYTES};
-use krusty_kms::{L1AccountDeclaration, L1ActionBody, L1Scheme, L1Transaction};
+use krusty_kms::l1_devnet::{AccountDeclaration, ActionBody, Transaction};
+use krusty_kms::l1_devnet::{L1_MAX_BODY_BYTES, L1_MAX_JSON_BYTES};
+use krusty_kms::L1Scheme;
 
 fn scheme(tag: u32) -> Result<L1Scheme> {
     Ok(L1Scheme::from_tag(
@@ -120,7 +121,7 @@ pub unsafe extern "C" fn kms_l1_declared_address(
         let output = Output::new(out, out_len, out_written)?;
         let request = text(json, json_len, L1_MAX_JSON_BYTES)?;
         let declaration =
-            L1AccountDeclaration::from_wallet_json(request).map_err(|_| Failure::Json)?;
+            AccountDeclaration::from_wallet_json(request).map_err(|_| Failure::Json)?;
         output.copy(&declaration.address())
     })
 }
@@ -138,7 +139,7 @@ pub unsafe extern "C" fn kms_l1_encode_body(
     guard(|| unsafe {
         let output = Output::new(out, out_len, out_written)?;
         let request = text(json, json_len, L1_MAX_JSON_BYTES)?;
-        let body = L1ActionBody::from_wallet_json(request).map_err(|_| Failure::Json)?;
+        let body = ActionBody::from_wallet_json(request).map_err(|_| Failure::Json)?;
         output.copy(&body.encode()?)
     })
 }
@@ -155,7 +156,7 @@ pub unsafe extern "C" fn kms_l1_transaction_hash(
     // SAFETY: the caller meets the module's input and output contracts.
     guard(|| unsafe {
         let output = Output::new(out, out_len, out_written)?;
-        let body = L1ActionBody::decode(bytes(body, body_len, L1_MAX_BODY_BYTES)?)?;
+        let body = ActionBody::decode(bytes(body, body_len, L1_MAX_BODY_BYTES)?)?;
         output.copy(&body.tx_hash()?)
     })
 }
@@ -238,10 +239,10 @@ pub unsafe extern "C" fn kms_l1_encode_transaction(
     // SAFETY: the caller meets the module's input and output contracts.
     guard(|| unsafe {
         let output = Output::new(out, out_len, out_written)?;
-        let body = L1ActionBody::decode(bytes(body, body_len, L1_MAX_BODY_BYTES)?)?;
+        let body = ActionBody::decode(bytes(body, body_len, L1_MAX_BODY_BYTES)?)?;
         let owner = bytes(owner, owner_len, L1_MAX_AUTHORIZATION_BYTES)?;
         let guardian = bytes(guardian, guardian_len, L1_MAX_AUTHORIZATION_BYTES)?;
-        let tx = L1Transaction {
+        let tx = Transaction {
             body,
             owner: (!owner.is_empty()).then(|| owner.to_vec()),
             guardian: (!guardian.is_empty()).then(|| guardian.to_vec()),

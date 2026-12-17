@@ -1,9 +1,9 @@
 //! Sign the public wallet requests from `bash tools/check.sh l1-devnet`.
 //! All keys are public BIP-39 examples. Never fund these addresses on a real network.
 
+use krusty_kms::l1_devnet::{AccountDeclaration, ActionBody, Transaction};
 use krusty_kms::{
-    l1_address, l1_authorize_tx, l1_public_key, l1_transaction::L1_MAX_TRANSACTION_BYTES,
-    L1AccountDeclaration, L1ActionBody, L1Scheme, L1Transaction,
+    l1_address, l1_authorize_tx, l1_devnet::L1_MAX_TRANSACTION_BYTES, l1_public_key, L1Scheme,
 };
 use krusty_kms_common::Result as KmsResult;
 use serde_json::{json, Value};
@@ -32,7 +32,7 @@ fn wallet(scheme: L1Scheme) -> KmsResult<Value> {
         },
         "salt": hex([0xa5; 32])
     });
-    let account = L1AccountDeclaration::from_wallet_json(&declaration.to_string())?;
+    let account = AccountDeclaration::from_wallet_json(&declaration.to_string())?;
     Ok(json!({
         "scheme": scheme.name(), "sender": hex(account.address()), "recipient": hex([0x77; 32]),
         "original": original, "rotated": key(ROTATED)?, "guardian": key(GUARDIAN)?,
@@ -42,13 +42,13 @@ fn wallet(scheme: L1Scheme) -> KmsResult<Value> {
 
 // Only the setup uses the public node's genesis key. Check its signature,
 // the implicit owner's address and the entire requested body.
-fn verify_setup(scheme: L1Scheme, expected: &L1ActionBody) -> Result<Vec<u8>, Error> {
+fn verify_setup(scheme: L1Scheme, expected: &ActionBody) -> Result<Vec<u8>, Error> {
     let mut wire = Vec::new();
     std::io::stdin()
         .lock()
         .take((L1_MAX_TRANSACTION_BYTES + 1) as u64)
         .read_to_end(&mut wire)?;
-    let tx = L1Transaction::decode(&wire)?;
+    let tx = Transaction::decode(&wire)?;
     let owner = tx.owner.as_deref().ok_or("missing genesis owner")?;
     let (&tag, rest) = owner.split_first().ok_or("missing scheme")?;
     let public = rest.first_chunk().ok_or("missing genesis public key")?;
@@ -60,7 +60,7 @@ fn verify_setup(scheme: L1Scheme, expected: &L1ActionBody) -> Result<Vec<u8>, Er
 }
 
 fn transaction(scheme: L1Scheme, signer: &str, request: &str) -> Result<Value, Error> {
-    let body = L1ActionBody::from_wallet_json(request)?;
+    let body = ActionBody::from_wallet_json(request)?;
     if body.network != 42 {
         return Err("wrong devnet".into());
     }
@@ -77,7 +77,7 @@ fn transaction(scheme: L1Scheme, signer: &str, request: &str) -> Result<Value, E
             _ => return Err("unknown public test signer".into()),
         };
         let sign = |index| l1_authorize_tx(MNEMONIC, None, scheme, index, &digest);
-        L1Transaction {
+        Transaction {
             body,
             owner: owner.map(sign).transpose()?,
             guardian: guardian.map(sign).transpose()?,

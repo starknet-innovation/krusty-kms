@@ -59,7 +59,7 @@ final class L1Tests: XCTestCase {
     }
 
     func testTransactionsAgainstPublicLedger() throws {
-        let rows = try JSONDecoder().decode([Vector].self, from: fixture("transaction"))
+        let rows = try JSONDecoder().decode([Vector].self, from: fixture("devnet"))
         let inputs = try XCTUnwrap(JSONSerialization.jsonObject(with: fixture("request")) as? [String: Any])
         let words = try JSONDecoder().decode([Wallet].self, from: fixture("wallet"))[2].mnemonic
         XCTAssertEqual(rows.count, 11)

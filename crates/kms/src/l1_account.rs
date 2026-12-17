@@ -38,8 +38,8 @@
 //!
 //! The [public devnet](https://github.com/starkware-libs/starknet-l1/tree/669b40ae36b21ae47023bd763af514fe44862fbe)
 //! uses [`l1_address`] as the key hash and the implicit single-key address.
-//! For a declared account use [`L1AccountDeclaration::address`]. Its original
-//! definition and salt determine the address even after a key rotation.
+//! Retain the account address after key rotation. A new key has its own
+//! hash and signs for the existing address.
 //! These development network rules may change before launch.
 //!
 //! # Signing
@@ -58,7 +58,7 @@
 //! every Starknet L1 network and the context is fixed. An authorization is
 //! valid wherever the same transaction hash is, so whether it can be replayed
 //! on another network depends only on what the hash commits to, which the
-//! caller computes. [`crate::L1ActionBody::tx_hash`] commits to the network.
+//! caller computes. [`crate::l1_devnet::ActionBody::tx_hash`] commits to the network.
 //!
 //! # Memory
 //!
@@ -81,7 +81,6 @@ mod acvp_tests;
 #[path = "../tests/unit/l1_account/signer.rs"]
 mod tests;
 
-pub use crate::l1_transaction::{L1AccountDeclaration, L1AccountDefinition};
 use crate::mnemonic::mnemonic_to_seed;
 use crate::slh::{N, SEED_LEN};
 use crate::zeroizing_hmac::{hmac, slip21_key};
@@ -208,7 +207,7 @@ pub fn l1_public_key_from_seed(
 /// account definition: `BLAKE2s-256(u32le(15) || "SNPQ/ADDRESS/v0" || tag ||
 /// public_key)`. An address commits to its scheme. Takes no secret.
 ///
-/// Use [`L1AccountDeclaration::address`] for a declared account.
+/// Key rotation leaves the original account address unchanged.
 pub fn l1_address(
     scheme: L1Scheme,
     public_key: &[u8; L1_PUBLIC_KEY_BYTES],
@@ -282,7 +281,7 @@ pub fn l1_authorize_tx(
 ///
 /// Only `Ok(true)` is acceptance, so read the value: `l1_verify_tx(..)?;`
 /// alone accepts a forgery. `Ok(true)` says the key in the authorization
-/// signed this hash. Use [`crate::L1NetworkRules::verify_transaction`] to
+/// signed this hash. Use [`crate::l1_devnet::NetworkRules::verify_transaction`] to
 /// check membership against trusted account state. `Ok(false)` means an invalid
 /// authorization of this hash, empty, of the wrong length for its tag, or
 /// carrying a signature that does not verify.

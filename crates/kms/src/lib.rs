@@ -12,6 +12,7 @@ pub mod encryption;
 pub mod eth_signer;
 pub mod keystore;
 pub mod l1_account;
+pub mod l1_devnet;
 pub mod l1_transaction;
 pub mod mnemonic;
 pub mod multisig;
@@ -68,8 +69,8 @@ pub use l1_account::{
     l1_verify_tx, L1Scheme,
 };
 pub use l1_transaction::{
-    L1AccountDeclaration, L1AccountDefinition, L1Action, L1ActionBody, L1DefinitionChange,
-    L1GuardianChange, L1NetworkRules, L1RecoveryDelay, L1SignerSet, L1Transaction, L1Transfer,
+    L1AccountPolicy, L1Action, L1ActionBody, L1Delay, L1LogicalKey, L1PublicKey, L1Transfer,
+    L1Triplet, L1_MAX_LOGICAL_KEYS, L1_MAX_TRANSFERS, L1_MAX_TRIPLETS, L1_MAX_WATCHERS,
 };
 pub use mnemonic::{generate_mnemonic, mnemonic_from_entropy, mnemonic_to_seed, validate_mnemonic};
 pub use multisig::{OpenZeppelinMultisig, OzMultisigDeploymentDescriptor};

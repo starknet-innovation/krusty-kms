@@ -3,8 +3,9 @@
 use crate::numeric_input;
 use js_sys::JsString;
 use krusty_kms::l1_account::{L1_MAX_AUTHORIZATION_BYTES, L1_MAX_TEXT_BYTES};
-use krusty_kms::l1_transaction::{L1_MAX_BODY_BYTES, L1_MAX_JSON_BYTES};
-use krusty_kms::{L1AccountDeclaration, L1ActionBody, L1Scheme, L1Transaction};
+use krusty_kms::l1_devnet::{AccountDeclaration, ActionBody, Transaction};
+use krusty_kms::l1_devnet::{L1_MAX_BODY_BYTES, L1_MAX_JSON_BYTES};
+use krusty_kms::L1Scheme;
 use wasm_bindgen::prelude::*;
 use zeroize::Zeroizing;
 
@@ -85,8 +86,8 @@ fn fixed(text: &JsString) -> Result<[u8; 32], JsValue> {
         .map_err(|_| error("Expected 32 bytes"))
 }
 
-fn body(text: &JsString) -> Result<L1ActionBody, JsValue> {
-    L1ActionBody::decode(&decode(text, 1, L1_MAX_BODY_BYTES)?)
+fn body(text: &JsString) -> Result<ActionBody, JsValue> {
+    ActionBody::decode(&decode(text, 1, L1_MAX_BODY_BYTES)?)
         .map_err(|_| error("Invalid L1 action body"))
 }
 
@@ -130,7 +131,7 @@ pub fn l1_address(
 pub fn l1_declared_address(
     #[wasm_bindgen(unchecked_param_type = "string")] declaration_json: JsString,
 ) -> Result<String, JsValue> {
-    let declaration = L1AccountDeclaration::from_wallet_json(&json(&declaration_json)?)
+    let declaration = AccountDeclaration::from_wallet_json(&json(&declaration_json)?)
         .map_err(|_| error("Invalid L1 declaration"))?;
     Ok(hex(&declaration.address()))
 }
@@ -140,7 +141,7 @@ pub fn l1_declared_address(
 pub fn l1_encode_body(
     #[wasm_bindgen(unchecked_param_type = "string")] body_json: JsString,
 ) -> Result<String, JsValue> {
-    let bytes = L1ActionBody::from_wallet_json(&json(&body_json)?)
+    let bytes = ActionBody::from_wallet_json(&json(&body_json)?)
         .and_then(|body| body.encode())
         .map_err(|_| error("Invalid L1 body request"))?;
     Ok(hex(&bytes))
@@ -201,7 +202,7 @@ pub fn l1_encode_transaction(
     #[wasm_bindgen(unchecked_param_type = "string | null | undefined")] guardian: Option<JsString>,
 ) -> Result<String, JsValue> {
     let authorization = |value: JsString| decode(&value, 1, L1_MAX_AUTHORIZATION_BYTES);
-    let transaction = L1Transaction {
+    let transaction = Transaction {
         body: body(&body_hex)?,
         owner: owner.map(authorization).transpose()?,
         guardian: guardian.map(authorization).transpose()?,

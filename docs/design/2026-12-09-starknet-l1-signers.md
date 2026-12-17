@@ -14,8 +14,10 @@ commit before the last, part of it is not built yet:
 8. `l1_account`: the SLH-BLAKE2s-128s scheme.
 
 The [128f note](2026-12-14-starknet-l1-128f-signers.md) adds two schemes.
+The [transaction design](2026-12-14-starknet-l1-transactions.md) covers the
+body and its hash in `l1_transaction`. It takes the network separately.
 The [wallet design](2026-12-16-starknet-l1-wallets.md) covers the newer
-public format, declared addresses, native and WASM interfaces and memory
+public format, addressing, native and WASM interfaces and memory
 bounds. In that format the action hash commits to the network ID. The
 open questions below describe the original revision.
 
@@ -228,7 +230,7 @@ BLAKE2s scheme.
   OpenSSL 4.1.1 reproduces the key, and an authorization from the test
   mnemonic. For current commands see `openssl_authorization` in
   [the generator](../../tools/l1-wallet-vectors.py) and the
-  [fixture guide](../../crates/kms/tests/fixtures/README.md#starknet-l1).
+  [fixture guide](../../crates/kms/tests/fixtures/README.md#starknet-l1-devnet).
 - Derivation: fixed vectors from the BIP-39 test mnemonic, reproduced in full
   outside Krusty: Python for the derivation, then OpenSSL 4.1.1 for the SHA-2 key
   generation and an independent Python implementation for the BLAKE2s

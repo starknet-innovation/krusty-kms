@@ -1,5 +1,5 @@
 use super::support::{body, signed, vectors};
-use krusty_kms::l1_transaction::*;
+use krusty_kms::l1_devnet::*;
 use krusty_kms_common::KmsError;
 use sha2::{Digest, Sha256};
 
@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256};
 fn actions_and_signatures_match_public_ledger_core() {
     for case in vectors() {
         let bytes = hex::decode(case.body).unwrap();
-        let action = L1ActionBody::decode(&bytes).unwrap();
+        let action = ActionBody::decode(&bytes).unwrap();
         assert_eq!(action.encode().unwrap(), bytes, "{}", case.name);
         assert_eq!(hex::encode(action.tx_hash().unwrap()), case.hash);
         let declaration = action.declaration.as_ref();
@@ -24,7 +24,7 @@ fn actions_and_signatures_match_public_ledger_core() {
             "{}",
             case.name
         );
-        assert_eq!(L1Transaction::decode(&encoded).unwrap(), tx);
+        assert_eq!(Transaction::decode(&encoded).unwrap(), tx);
     }
 }
 
@@ -34,7 +34,7 @@ fn every_truncation_fails_and_only_canonical_bytes_round_trip() {
         let mut bytes = hex::decode(case.body).unwrap();
         for end in 0..bytes.len() {
             assert!(
-                L1ActionBody::decode(&bytes[..end]).is_err(),
+                ActionBody::decode(&bytes[..end]).is_err(),
                 "{} {end}",
                 case.name
             );
@@ -43,7 +43,7 @@ fn every_truncation_fails_and_only_canonical_bytes_round_trip() {
             let original = bytes[at];
             for byte in [0, 1, 2, 0x80, 0xff] {
                 bytes[at] = byte;
-                match L1ActionBody::decode(&bytes) {
+                match ActionBody::decode(&bytes) {
                     Ok(body) => assert_eq!(body.encode().unwrap(), bytes),
                     Err(KmsError::DeserializationError(_)) => {}
                     Err(error) => panic!("{} {at} {error}", case.name),
@@ -52,7 +52,7 @@ fn every_truncation_fails_and_only_canonical_bytes_round_trip() {
             bytes[at] = original;
         }
         bytes.push(0);
-        assert!(L1ActionBody::decode(&bytes).is_err());
+        assert!(ActionBody::decode(&bytes).is_err());
     }
 }
 
@@ -66,14 +66,14 @@ fn every_fixed_field_and_transfer_is_signed() {
         recipient: [1; 32],
         amount: (1 << 100) + 1,
     };
-    assert_eq!(transfer.action, L1Action::Transfers(vec![expected]));
+    assert_eq!(transfer.action, Action::Transfers(vec![expected]));
     let bytes = transfer.encode().unwrap();
     let original = transfer.tx_hash().unwrap();
     // Network, sender, nonce, price, priority, signer set, recipient and amount.
     for at in [1, 9, 41, 49, 65, 81, 88, 120] {
         let mut changed = bytes.clone();
         changed[at] ^= 1;
-        let other = L1ActionBody::decode(&changed).unwrap();
+        let other = ActionBody::decode(&changed).unwrap();
         assert_ne!(other.tx_hash().unwrap(), original, "offset {at}");
     }
     let mut tx = signed(transfer);
@@ -88,11 +88,11 @@ fn transfer_bounds_and_discriminants_are_checked_before_hashing() {
     for (at, value) in [(0, 0), (0, 2), (81, 3), (82, 2), (83, 3), (84, 0), (84, 17)] {
         let mut altered = valid.clone();
         altered[at] = value;
-        assert!(L1ActionBody::decode(&altered).is_err());
+        assert!(ActionBody::decode(&altered).is_err());
     }
     let mut count = valid.clone();
     count[84..88].fill(255);
-    assert!(L1ActionBody::decode(&count).is_err());
+    assert!(ActionBody::decode(&count).is_err());
     let transfer = |amount| L1Transfer {
         recipient: [0; 32],
         amount,
@@ -103,14 +103,14 @@ fn transfer_bounds_and_discriminants_are_checked_before_hashing() {
         vec![transfer(0)],
         vec![transfer(u128::MAX), transfer(1)],
     ] {
-        tx.action = L1Action::Transfers(list);
+        tx.action = Action::Transfers(list);
         assert!(tx.encode().is_err());
         assert!(tx.tx_hash().is_err());
     }
-    tx.action = L1Action::Alert(4);
+    tx.action = Action::Alert(4);
     assert!(tx.encode().is_err());
-    for role in [L1SignerSet::Both, L1SignerSet::Guardian] {
-        tx.action = L1Action::Alert(0);
+    for role in [SignerSet::Both, SignerSet::Guardian] {
+        tx.action = Action::Alert(0);
         tx.signer_set = role;
         assert!(tx.encode().is_err());
     }
@@ -130,8 +130,8 @@ fn declaration_binds_nonce_sender_and_owner() {
     assert_eq!(tx.encode().unwrap().len(), L1_MAX_TRANSACTION_BYTES);
     std::mem::swap(&mut tx.owner, &mut tx.guardian);
     assert!(tx.encode().is_err());
-    declared.signer_set = L1SignerSet::Guardian;
-    declared.action = L1Action::ChangeDefinition(Default::default());
+    declared.signer_set = SignerSet::Guardian;
+    declared.action = Action::ChangeDefinition(Default::default());
     assert!(declared.encode().is_err());
 }
 
@@ -144,12 +144,12 @@ fn malformed_and_mismatched_signatures_are_refused() {
         for i in [0, 1, set, set + 1, valid.len() - 1] {
             let mut bytes = valid.clone();
             bytes[i] ^= 0xff;
-            assert!(L1Transaction::decode(&bytes).is_err());
-            assert!(L1Transaction::decode(&valid[..i]).is_err());
+            assert!(Transaction::decode(&bytes).is_err());
+            assert!(Transaction::decode(&valid[..i]).is_err());
         }
         let mut extra = valid;
         extra.push(0);
-        assert!(L1Transaction::decode(&extra).is_err());
+        assert!(Transaction::decode(&extra).is_err());
         for owner in [true, false] {
             let mut wrong = tx.clone();
             let field = if owner {
@@ -189,7 +189,7 @@ fn two_valid_signatures_must_use_one_network_scheme() {
     tx.guardian = Some(other);
     assert!(matches!(tx.encode(), Err(KmsError::SerializationError(_))));
     assert!(matches!(
-        L1Transaction::decode(&bytes),
+        Transaction::decode(&bytes),
         Err(KmsError::DeserializationError(_))
     ));
 }

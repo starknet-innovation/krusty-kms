@@ -1,5 +1,5 @@
 use super::support::vectors;
-use krusty_kms::l1_transaction::{L1AccountDeclaration, L1ActionBody, L1_MAX_JSON_BYTES};
+use krusty_kms::l1_devnet::{AccountDeclaration, ActionBody, L1_MAX_JSON_BYTES};
 use serde_json::{json, Value};
 
 fn requests() -> Value {
@@ -12,11 +12,11 @@ fn portable_wallet_inputs_reproduce_every_public_ledger_body() {
     assert_eq!(inputs.as_object().unwrap().len(), vectors().len());
     for vector in vectors() {
         let input = &inputs[&vector.name];
-        let body = L1ActionBody::from_wallet_json(&input.to_string()).unwrap();
+        let body = ActionBody::from_wallet_json(&input.to_string()).unwrap();
         assert_eq!(hex::encode(body.encode().unwrap()), vector.body);
         if let Some(address) = vector.address {
             let raw = input["declaration"].to_string();
-            let declaration = L1AccountDeclaration::from_wallet_json(&raw).unwrap();
+            let declaration = AccountDeclaration::from_wallet_json(&raw).unwrap();
             assert_eq!(hex::encode(declaration.address()), address);
         }
     }
@@ -44,7 +44,7 @@ fn transaction_input_rejects_ambiguity_and_precision_loss() {
         " ".repeat(L1_MAX_JSON_BYTES + 1) + &raw,
     ] {
         assert_ne!(bad, raw);
-        assert!(L1ActionBody::from_wallet_json(&bad).is_err());
+        assert!(ActionBody::from_wallet_json(&bad).is_err());
     }
 }
 
@@ -65,12 +65,12 @@ fn field_presence_is_part_of_the_action() {
         json!({"transfers":vec![requests()["transfer"]["action"]["transfers"][0].clone(); 17]}),
     ] {
         input["action"] = invalid;
-        assert!(L1ActionBody::from_wallet_json(&input.to_string()).is_err());
+        assert!(ActionBody::from_wallet_json(&input.to_string()).is_err());
     }
     let mut declaration = requests()["minimal"]["declaration"].clone();
     declaration["definition"]
         .as_object_mut()
         .unwrap()
         .remove("guardian");
-    assert!(L1AccountDeclaration::from_wallet_json(&declaration.to_string()).is_err());
+    assert!(AccountDeclaration::from_wallet_json(&declaration.to_string()).is_err());
 }

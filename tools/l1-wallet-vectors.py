@@ -148,7 +148,7 @@ def cases(oracle, transactions, check_node):
     actions = json.loads(subprocess.check_output([transactions], input=seeds, timeout=30))
     guardian = vector(oracle, 3, seeds[48:], bytes(32))["address"]
     requests = wallet_requests("0x" + wallets[2]["address"], "0x" + guardian, actions)
-    return dict(account=raw, wallet=wallets, transaction=actions, request=requests)
+    return dict(account=raw, wallet=wallets, devnet=actions, request=requests)
 
 
 def main():

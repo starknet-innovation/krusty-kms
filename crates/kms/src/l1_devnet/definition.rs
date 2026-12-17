@@ -1,9 +1,7 @@
 //! Account definitions and salted first-use declarations from ledger_core.
 
 use super::codec::{decode_error, hash, invalid, malformed, write_hashes, write_option, Reader};
-use super::{
-    L1DefinitionChange, L1GuardianChange, L1RecoveryDelay, L1_MAX_KEYS, L1_MAX_WATCHTOWERS,
-};
+use super::{DefinitionChange, GuardianChange, RecoveryDelay, L1_MAX_KEYS, L1_MAX_WATCHTOWERS};
 use krusty_kms_common::Result;
 
 pub(super) const MAX_DELAY_SECONDS: u64 = 365 * 24 * 60 * 60;
@@ -16,17 +14,17 @@ pub(super) const MAX_DECLARATION_BYTES: usize = MAX_DEFINITION_BYTES + 32;
 /// tighter limits on delays and watchtowers. The current devnet can carry
 /// only one signature per role, even though definitions support higher thresholds.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct L1AccountDefinition {
+pub struct AccountDefinition {
     key_hashes: Vec<[u8; 32]>,
     threshold: u8,
     transfer_delay_seconds: u64,
     owner_delay_seconds: u64,
-    recovery_delay: L1RecoveryDelay,
+    recovery_delay: RecoveryDelay,
     watchtowers: Vec<[u8; 32]>,
     guardian: Option<[u8; 32]>,
 }
 
-impl L1AccountDefinition {
+impl AccountDefinition {
     /// Build a canonical definition without silently sorting or deduplicating keys.
     ///
     /// # Errors
@@ -39,14 +37,14 @@ impl L1AccountDefinition {
         threshold: u8,
         transfer_delay_seconds: u64,
         owner_delay_seconds: u64,
-        recovery_delay: L1RecoveryDelay,
+        recovery_delay: RecoveryDelay,
         watchtowers: Vec<[u8; 32]>,
         guardian: Option<[u8; 32]>,
     ) -> Result<Self> {
         check_keys(&key_hashes, threshold)?;
         check_delays(transfer_delay_seconds, owner_delay_seconds, recovery_delay)?;
         check_watchtowers(&watchtowers)?;
-        if guardian.is_none() && recovery_delay != L1RecoveryDelay::Never {
+        if guardian.is_none() && recovery_delay != RecoveryDelay::Never {
             return Err(invalid("recovery requires a guardian"));
         }
         Ok(Self {
@@ -62,7 +60,7 @@ impl L1AccountDefinition {
 
     /// An account without a configuration row has one key hash equal to its address.
     pub fn initial(address: [u8; 32]) -> Self {
-        Self::new(vec![address], 1, 0, 0, L1RecoveryDelay::Never, vec![], None)
+        Self::new(vec![address], 1, 0, 0, RecoveryDelay::Never, vec![], None)
             .expect("the initial definition is valid for every address")
     }
 
@@ -71,13 +69,13 @@ impl L1AccountDefinition {
     /// # Errors
     ///
     /// As [`Self::new`] for the resulting complete definition.
-    pub fn with_change(&self, change: &L1DefinitionChange) -> Result<Self> {
+    pub fn with_change(&self, change: &DefinitionChange) -> Result<Self> {
         // Refuse oversized caller-owned lists before cloning either one.
         change.check()?;
         let guardian = match change.guardian {
-            L1GuardianChange::Keep => self.guardian,
-            L1GuardianChange::Set(address) => Some(address),
-            L1GuardianChange::Clear => None,
+            GuardianChange::Keep => self.guardian,
+            GuardianChange::Set(address) => Some(address),
+            GuardianChange::Clear => None,
         };
         Self::new(
             change
@@ -119,7 +117,7 @@ impl L1AccountDefinition {
         self.owner_delay_seconds
     }
     /// Delay when the guardian alone requests recovery.
-    pub fn recovery_delay(&self) -> L1RecoveryDelay {
+    pub fn recovery_delay(&self) -> RecoveryDelay {
         self.recovery_delay
     }
     /// Sorted, distinct watchtower addresses.
@@ -157,7 +155,7 @@ impl L1AccountDefinition {
             reader.u8()?,
             reader.u64()?,
             reader.u64()?,
-            L1RecoveryDelay::read(reader)?,
+            RecoveryDelay::read(reader)?,
             reader.hashes("watchtowers", L1_MAX_WATCHTOWERS)?,
             reader.option("guardian", Reader::array)?,
         )
@@ -182,14 +180,14 @@ impl L1AccountDefinition {
 /// A first-use declaration. Its salt is part of the address. Retain the
 /// original declaration even after the account changes its configuration.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct L1AccountDeclaration {
+pub struct AccountDeclaration {
     /// The initial account configuration.
-    pub definition: L1AccountDefinition,
+    pub definition: AccountDefinition,
     /// Public salt chosen by the wallet.
     pub salt: [u8; 32],
 }
 
-impl L1AccountDeclaration {
+impl AccountDeclaration {
     /// Hash the initial definition and salt under the declaration domain.
     /// The resulting address survives later configuration changes.
     pub fn address(&self) -> [u8; 32] {
@@ -225,7 +223,7 @@ impl L1AccountDeclaration {
 
     pub(super) fn read(reader: &mut Reader<'_>) -> Result<Self> {
         Ok(Self {
-            definition: L1AccountDefinition::read(reader)?,
+            definition: AccountDefinition::read(reader)?,
             salt: reader.array()?,
         })
     }
@@ -250,10 +248,10 @@ pub(super) fn check_watchtowers(watchtowers: &[[u8; 32]]) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn check_delays(transfer: u64, owner: u64, recovery: L1RecoveryDelay) -> Result<()> {
+pub(super) fn check_delays(transfer: u64, owner: u64, recovery: RecoveryDelay) -> Result<()> {
     let upper = match recovery {
-        L1RecoveryDelay::Never => MAX_DELAY_SECONDS,
-        L1RecoveryDelay::After(seconds) => seconds,
+        RecoveryDelay::Never => MAX_DELAY_SECONDS,
+        RecoveryDelay::After(seconds) => seconds,
     };
     if transfer > owner || owner > upper || upper > MAX_DELAY_SECONDS {
         return Err(invalid("expected transfer ≤ owner ≤ recovery ≤ 365 days"));

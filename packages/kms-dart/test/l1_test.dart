@@ -47,7 +47,7 @@ void main() {
     test('all actions and signature roles match the public node', () {
       final kms = Kms.instance;
       final requests = fixture('request');
-      final vectors = fixture('transaction') as List;
+      final vectors = fixture('devnet') as List;
       expect(vectors, hasLength(11));
       for (final vector in vectors) {
         final input = requests[vector['name']];

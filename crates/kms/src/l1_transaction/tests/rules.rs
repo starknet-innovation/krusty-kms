@@ -1,0 +1,219 @@
+//! Each rule, both ways: a body that breaks it does not encode, and its
+//! encoding as the reference would write it does not decode.
+
+use super::*;
+
+fn transfers(triplet: u8, amounts: &[u128]) -> L1ActionBody {
+    let transfer = |&amount| L1Transfer {
+        recipient: address(1),
+        amount,
+    };
+    body(L1Action::Transfers {
+        triplet,
+        transfers: amounts.iter().map(transfer).collect(),
+    })
+}
+
+/// Two keys, a guardian and two watchers: room to break each rule alone.
+fn policy() -> L1AccountPolicy {
+    L1AccountPolicy {
+        keys: vec![
+            key(public_key(1, 1), Some(public_key(2, 5))),
+            key(public_key(1, 2), None),
+        ],
+        transfer_triplets: vec![row(false, 1, 0), row(true, 2, 8)],
+        change_config_triplets: vec![row(false, 2, 11)],
+        guardian: Some(address(0x20)),
+        watchers: vec![address(0x10), address(0x11)],
+        threshold_as_guardian: Some(2),
+        threshold_as_watcher: Some(1),
+    }
+}
+
+/// `policy()` after `edit`, as a policy change.
+fn edited(edit: impl FnOnce(&mut L1AccountPolicy)) -> L1ActionBody {
+    let mut policy = policy();
+    edit(&mut policy);
+    change(0, policy)
+}
+
+fn broken_keys() -> Vec<(L1ActionBody, &'static str)> {
+    let thirteen = (1..=13).map(|i| key(public_key(1, i), None)).collect();
+    vec![
+        (edited(|p| p.keys.clear()), "no key"),
+        (edited(|p| p.keys = thirteen), "13 keys"),
+        (
+            edited(|p| p.keys[0].second = Some(public_key(4, 5))),
+            "hash with the same function",
+        ),
+        (
+            edited(|p| p.keys[1] = key(public_key(2, 2), Some(public_key(3, 6)))),
+            "hash with the same function",
+        ),
+        (edited(|p| p.keys.swap(0, 1)), "not in increasing order"),
+        (
+            edited(|p| p.keys[1].first = public_key(1, 1)),
+            "not in increasing order",
+        ),
+        (
+            edited(|p| p.keys[1].second = Some(public_key(2, 5))),
+            "in the policy twice",
+        ),
+    ]
+}
+
+fn broken_triplets_and_roles() -> Vec<(L1ActionBody, &'static str)> {
+    vec![
+        (
+            edited(|p| p.transfer_triplets.clear()),
+            "no transfer triplet",
+        ),
+        (
+            edited(|p| p.change_config_triplets.clear()),
+            "no policy change triplet",
+        ),
+        (
+            edited(|p| p.transfer_triplets = (0..7).map(|i| row(false, 1, i)).collect()),
+            "7 transfer triplets",
+        ),
+        (
+            edited(|p| p.change_config_triplets = (0..7).map(|i| row(false, 1, i)).collect()),
+            "7 policy change triplets",
+        ),
+        (
+            edited(|p| p.transfer_triplets[0] = row(false, 0, 0)),
+            "no one signs",
+        ),
+        (
+            edited(|p| p.transfer_triplets.push(row(false, 1, 0))),
+            "listed twice",
+        ),
+        (
+            edited(|p| p.change_config_triplets[0] = row(false, 3, 0)),
+            "3 owners, above the policy's 2 keys",
+        ),
+        (
+            edited(|p| p.guardian = None),
+            "a guardian the policy does not name",
+        ),
+        (
+            edited(|p| p.transfer_triplets[0] = row(false, 1, 9)),
+            "more than a week",
+        ),
+        (
+            edited(|p| p.watchers = (1..=7).map(address).collect()),
+            "7 watchers",
+        ),
+        (edited(|p| p.watchers.swap(0, 1)), "watchers that are not"),
+        (
+            edited(|p| p.watchers[1] = address(0x10)),
+            "watchers that are not",
+        ),
+        (
+            edited(|p| p.threshold_as_guardian = Some(0)),
+            "role threshold of 0",
+        ),
+        (
+            edited(|p| p.threshold_as_guardian = Some(3)),
+            "role threshold of 3",
+        ),
+        (
+            edited(|p| p.threshold_as_watcher = Some(0)),
+            "role threshold of 0",
+        ),
+        (
+            edited(|p| p.threshold_as_watcher = Some(3)),
+            "role threshold of 3",
+        ),
+        (
+            edited(|p| p.guardian = Some(address(0xaa))),
+            "its own guardian",
+        ),
+        (change(6, policy()), "triplet 6"),
+    ]
+}
+
+#[test]
+fn bodies_that_break_a_rule_neither_encode_nor_decode() {
+    let mut rules = vec![
+        (transfers(6, &[1]), "triplet 6"),
+        (transfers(0, &[]), "no recipient"),
+        (transfers(0, &[1; 17]), "17 transfers"),
+        (transfers(0, &[1, 0]), "no amount"),
+        (with_metadata([7; 32], transfers(0, &[0])), "no amount"),
+    ];
+    for tag in [1, 2, 10, 11] {
+        rules.push((alert(tag), "alert level"));
+    }
+    rules.extend(broken_keys());
+    rules.extend(broken_triplets_and_roles());
+    for (body, why) in rules {
+        let error = body.check().unwrap_err();
+        assert!(matches!(error, KmsError::SerializationError(_)), "{why}");
+        assert!(error.to_string().contains(why), "{error}");
+        assert_eq!(body.encode().unwrap_err().to_string(), error.to_string());
+        assert_eq!(body.tx_hash(1).unwrap_err().to_string(), error.to_string());
+
+        let error = L1ActionBody::decode(&body.write()).unwrap_err();
+        assert!(
+            matches!(error, KmsError::DeserializationError(_)),
+            "{error}"
+        );
+        assert!(error.to_string().contains(why), "{error}");
+    }
+}
+
+/// A list too long for its one-byte count is refused, not written with a
+/// count that wraps.
+#[test]
+fn lists_past_a_one_byte_count_do_not_encode() {
+    let long = [
+        (transfers(0, &[1; 256]), "256 transfers"),
+        (transfers(0, &[1; 257]), "257 transfers"),
+        (
+            edited(|p| p.watchers = vec![address(1); 256]),
+            "256 watchers",
+        ),
+        (
+            edited(|p| p.transfer_triplets = vec![row(false, 1, 0); 256]),
+            "256 transfer triplets",
+        ),
+        (
+            edited(|p| p.keys = vec![key(public_key(1, 1), None); 256]),
+            "256 keys",
+        ),
+    ];
+    for (body, why) in long {
+        let error = body.tx_hash(1).unwrap_err().to_string();
+        assert!(error.contains(why), "{error}");
+    }
+}
+
+/// What sits next to each rule and keeps it.
+#[test]
+fn bodies_at_the_edge_of_a_rule_encode() {
+    let kept = [
+        change(0, policy()),
+        change(5, policy()),
+        transfers(5, &[1; 16]),
+        // A policy change may wait any time; a transfer, a week.
+        edited(|p| p.transfer_triplets[0] = row(false, 1, 8)),
+        edited(|p| p.change_config_triplets[0] = row(false, 1, 11)),
+        // The guardian alone, and the same row for both actions.
+        edited(|p| p.transfer_triplets[0] = row(true, 0, 0)),
+        edited(|p| p.change_config_triplets[0] = row(false, 1, 0)),
+        // The sender watches itself, and the guardian is a watcher too.
+        edited(|p| p.watchers = vec![address(0x20), address(0xaa)]),
+        // The same bytes under another scheme are another public key.
+        edited(|p| p.keys[1].second = Some(public_key(3, 5))),
+        // No guardian, when no triplet asks for one.
+        edited(|p| {
+            p.guardian = None;
+            p.transfer_triplets.pop();
+        }),
+    ];
+    for body in kept {
+        let encoding = body.encode().unwrap();
+        assert_eq!(L1ActionBody::decode(&encoding).unwrap(), body);
+    }
+}

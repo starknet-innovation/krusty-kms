@@ -48,7 +48,7 @@ class L1Test {
     @Test
     fun actionsAndRolesMatchThePublicNode() {
         val requests = fixture("request") as Map<*, *>
-        val vectors = fixture("transaction") as List<*>
+        val vectors = fixture("devnet") as List<*>
         assertEquals(11, vectors.size)
         for (item in vectors) {
             val vector = item as Map<*, *>

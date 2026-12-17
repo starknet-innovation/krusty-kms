@@ -1,7 +1,7 @@
 use crate::error::*;
 use crate::l1::*;
 use krusty_kms::l1_account::{L1_MAX_AUTHORIZATION_BYTES, L1_MAX_TEXT_BYTES};
-use krusty_kms::l1_transaction::{L1_MAX_BODY_BYTES, L1_MAX_JSON_BYTES, L1_MAX_TRANSACTION_BYTES};
+use krusty_kms::l1_devnet::{L1_MAX_BODY_BYTES, L1_MAX_JSON_BYTES, L1_MAX_TRANSACTION_BYTES};
 use std::ptr::{null, null_mut};
 
 const WORDS: &[u8] =
@@ -281,7 +281,7 @@ fn assembly_checks_every_role_before_copying_a_transaction() {
     );
     assert_eq!(written, out.len());
     assert_eq!(
-        krusty_kms::L1Transaction::decode(&out)
+        krusty_kms::l1_devnet::Transaction::decode(&out)
             .unwrap()
             .body
             .tx_hash()
