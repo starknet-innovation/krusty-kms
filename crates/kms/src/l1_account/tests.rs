@@ -195,7 +195,7 @@ fn an_authorization_from_the_test_mnemonic_is_pinned() {
     );
     assert_eq!(
         hex::encode(Sha256::digest(&authorization)),
-        "590b1358b8604a6a2e8cb6b3465c745daa88647d59a981080ca2b3e1e0722036"
+        "c0313cf55a3eb0a953dcf896ddfd56cacf1fcba0ec7716cf1609810049639afc"
     );
     assert!(l1_verify_tx(&authorization, &tx_hash).unwrap());
     assert!(l1_authorize_tx("not a mnemonic", None, SCHEME, 0, &tx_hash).is_err());
@@ -250,25 +250,42 @@ fn an_address_commits_to_its_scheme() {
 }
 
 /// An account's label, byte for byte: the prefix, the scheme name, a slash,
-/// then the index as 4 bytes, big-endian, with nothing before or after.
+/// then the index in decimal with no leading zero, and nothing before or
+/// after. Every byte is printable ASCII, so none is the zero that would end
+/// a label taken as text.
 #[test]
-fn an_account_label_is_the_prefix_the_scheme_a_slash_and_four_index_bytes() {
+fn an_account_label_is_the_prefix_the_scheme_a_slash_and_the_decimal_index() {
+    let label = |scheme, index| String::from_utf8(account_label(scheme, index)).unwrap();
     assert_eq!(
-        account_label(L1Scheme::SlhDsaSha2_128s, 0),
-        b"Starknet L1 account/SLH-DSA-SHA2-128s/\x00\x00\x00\x00"
+        label(L1Scheme::SlhDsaSha2_128s, 0),
+        "Starknet L1 account/SLH-DSA-SHA2-128s/0"
     );
     assert_eq!(
-        account_label(L1Scheme::SlhBlake2s128s, MAX_ACCOUNT_INDEX),
-        b"Starknet L1 account/SLH-BLAKE2s-128s/\x7f\xff\xff\xff"
+        label(L1Scheme::SlhDsaSha2_128f, 1),
+        "Starknet L1 account/SLH-DSA-SHA2-128f/1"
     );
     assert_eq!(
-        account_label(L1Scheme::SlhBlake2s128f, 0x0102_0304),
-        b"Starknet L1 account/SLH-BLAKE2s-128f/\x01\x02\x03\x04"
+        label(L1Scheme::SlhBlake2s128f, 10),
+        "Starknet L1 account/SLH-BLAKE2s-128f/10"
+    );
+    // 0x0102_0304: the digits are the number's, not its bytes'.
+    assert_eq!(
+        label(L1Scheme::SlhBlake2s128f, 0x0102_0304),
+        "Starknet L1 account/SLH-BLAKE2s-128f/16909060"
     );
     assert_eq!(
-        account_label(L1Scheme::SlhDsaSha2_128f, 1),
-        b"Starknet L1 account/SLH-DSA-SHA2-128f/\x00\x00\x00\x01"
+        label(L1Scheme::SlhBlake2s128s, MAX_ACCOUNT_INDEX),
+        "Starknet L1 account/SLH-BLAKE2s-128s/2147483647"
     );
+    for scheme in SCHEMES {
+        for index in [0, 9, 10, 255, 256, 1 << 24, MAX_ACCOUNT_INDEX] {
+            let unprintable = account_label(scheme, index)
+                .into_iter()
+                .filter(|byte| !(0x20..=0x7e).contains(byte))
+                .count();
+            assert_eq!(unprintable, 0, "{scheme:?} index {index}");
+        }
+    }
     // The slash after a scheme name ends it only if no name holds one.
     let with_a_slash = SCHEMES
         .map(L1Scheme::name)
@@ -278,14 +295,23 @@ fn an_account_label_is_the_prefix_the_scheme_a_slash_and_four_index_bytes() {
     assert_eq!(with_a_slash, 0);
 }
 
-/// The account's node is a child of the master node at one label. The same
-/// three parts as three labels are another node, with another key.
+/// The account's node is a child of the master node at one label. The index
+/// as 4 bytes in place of its digits, or the same three parts as three
+/// labels, are other nodes, with other keys.
 #[test]
 fn an_account_node_is_one_label_under_the_master_node() {
     let seed = mnemonic_to_seed(MNEMONIC, "").unwrap();
     let key = |labels: &[&[u8]]| hex::encode(slip21_key(&seed, labels).unwrap());
     assert_eq!(
+        account_label(SCHEME, 1),
+        b"Starknet L1 account/SLH-DSA-SHA2-128s/1"
+    );
+    assert_eq!(
         key(&[&account_label(SCHEME, 1)]),
+        "6cc316a3ed1c5e64fdbf919fe78dad8a5a3388cadfcde1b41bf97ca1275e7827"
+    );
+    assert_eq!(
+        key(&[b"Starknet L1 account/SLH-DSA-SHA2-128s/\x00\x00\x00\x01"]),
         "0cad8536403262eae9dc1d1f246c58e0a4e8961de321fd66423b2b1d6c8c544a"
     );
     assert_eq!(
@@ -309,33 +335,33 @@ fn derivation_from_the_test_mnemonic_is_pinned() {
         (
             L1Scheme::SlhDsaSha2_128s,
             [
-                "ce9d1e75928e0e8aea392e78feb82ccb8f7be8b5c966dd5d18f78f60e8b018eb",
-                "003f229b220a68cee47b54991acebb32fe6851f052823036b63aee951e425d79",
-                "54b003aa7e2f7f4c8299ea632706a6f8b0a62e4e960e9e44feb3b1a8672b33e9",
+                "a0d26247c5390f181276bcefb18db3f90dbe842b834e8b2e1c790611a1cab257",
+                "e9bf64cf8beb1fa1d63835571fa602672c8f642d65ea3c31e6b66fd39150d4c6",
+                "679b38178e37a144185ee31e4ddd6fef71ca44c4dbf2eb7b709699435613f726",
             ],
         ),
         (
             L1Scheme::SlhBlake2s128s,
             [
-                "7aea5d8f9d46461aff16cd31e1d03386a7c3dac902ae68a2e3f1b2a77ce2b6a0",
-                "192c0f208842b47162cefa80d88c8f6d0c0400f7bb5ca5df9fb15832947f27e7",
-                "64192c6b696f36647bfc0999cec0c040d5c19d17f290231aa2084cd4b7982805",
+                "2fd8bfd4f2b161690c215b3bec29c99e851cfbdb54ce212cd3759acb8726edeb",
+                "d008f1ac66213870b952587110689fb9488d464ef37355f14813bd3346969e91",
+                "332cc10a484b7926276d11c2aba6180140dc717aa47adfc2d6fd1016d85493c6",
             ],
         ),
         (
             L1Scheme::SlhBlake2s128f,
             [
-                "498a5ba0f5fc12ddafe5e2f97cd7bda80d33cc5589059212aae6df5d02c57e31",
-                "0604b71885b56c62134d466c01f568333f0391518f470f4cac1338b40117ae21",
-                "ccbbef06151e7c45f9fa9c6fbab5dca5e24749fe775604ca2d124c84ee9fae73",
+                "b73d437bbd6041f0a6574c602fc347bfebc7d3d0e8df655647f93fd099261a4c",
+                "c962eb2a3c26765468bddc750267c8cd24b24e0f0ec057fbb2e9994d722f2233",
+                "ea1bb16cb89e7ac861e7524b7633387813db9d91951af6e77b07fffef181f6d8",
             ],
         ),
         (
             L1Scheme::SlhDsaSha2_128f,
             [
-                "c80893b3b2d9c2fd934b1c036cf373770fe86a4eaa1aa64b46b17732178ce44c",
-                "f91243833a6bc62e23456214278cb0505a05aaec05e0630507ade619852ddc85",
-                "3823f0d722c14afcfe82178870f778064cfbe66945bfa9b44077bf0b105febeb",
+                "dd7c2522801a3ececfeef102cd06ad8c00746819f6781160d7433ac2049ca2ab",
+                "5bad75bfe12bc709aeaa44b7594b5dfde6977fa0c0fb98ad8b4fbb35a58cd6fd",
+                "4d36afc40ebc6dcf68daade5e651d844bd29cb7f25f7f361c973e7311ef70bdc",
             ],
         ),
     ];

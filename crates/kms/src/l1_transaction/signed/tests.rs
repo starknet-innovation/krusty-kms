@@ -115,9 +115,9 @@ fn transactions_are_the_body_then_two_lists_and_decode() {
 /// alone, and with the guardian's alone. The reference's own derivation,
 /// moved to one label the same way, gives the same four keys, and its signer
 /// the same four authorizations: see the design note.
-const PIN_BOTH: &str = "ab0b871e914002eb3cc5586043e6d746624d6472d2d323e9ce9b52584cde7c5a";
-const PIN_SENDER: &str = "660edc93c3f41b9007aa5aae4100606fa0649f1867ce5984ad4e3e86e450facf";
-const PIN_GUARDIAN: &str = "298b263755cc817f5d90787c7802f6f1d5731a67e2e4a06f2f0dce0d86b8fef6";
+const PIN_BOTH: &str = "3a6e100d1e6ce73fe3cc761d2f215ebc974710a073f72b1841cabd584c64b9bb";
+const PIN_SENDER: &str = "7c7f5eb0300d6f621b96151b8158d7ae29922c201418c078eb4f6e903217a639";
+const PIN_GUARDIAN: &str = "92bb96c655fefa33c4ebe859ebe8d989b74539b4422a8e148e3cdf782bab4505";
 
 /// `count` well-formed entries by increasing key, with made-up keys.
 fn many(list: &mut Vec<Vec<u8>>, count: u8) {

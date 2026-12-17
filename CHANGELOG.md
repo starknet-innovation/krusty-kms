@@ -26,7 +26,8 @@ All notable changes to the published Rust crates are documented here.
   instantiation of SLH-DSA at the same two parameter sets. `l1_public_key` and
   `l1_public_key_from_seed` derive the key of a scheme and account index, and
   `l1_address` gives the address of a key. A key's SLIP-0021 path is one
-  label, `"Starknet L1 account/" || <scheme name> || "/" || u32be(index)`, so
+  label, `"Starknet L1 account/" || <scheme name> || "/" || decimal(index)`,
+  all printable ASCII, so
   a signer that exposes only the key of a child of the master node derives
   the same accounts. The derivation mapping is a
   compatibility contract from this release on. The address is provisional:

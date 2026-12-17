@@ -70,7 +70,7 @@ SLIP-0021, as for the post-quantum account signers, under a label of its own:
 ```text
 S    = BIP-39 seed of (mnemonic, passphrase)
 K    = SLIP-0021 node m/<label> of S
-       label = "Starknet L1 account/" || <scheme name> || "/" || u32be(i)
+       label = "Starknet L1 account/" || <scheme name> || "/" || decimal(i)
 seed = HMAC-SHA512(K, "<scheme name> keygen")[0..48]
      = SK.seed || SK.prf || PK.seed            (FIPS 205 Algorithm 18)
 ```
@@ -85,9 +85,15 @@ seed = HMAC-SHA512(K, "<scheme name> keygen")[0..48]
   half of a node that children are derived from. An earlier draft of this
   note used three labels (`"Starknet L1 account"`, the scheme name, the
   index) and was changed for that reason before any release.
+- The index is in decimal ASCII with no leading zero, no sign and no
+  separator: index 0 is `"0"`, and the largest is `"2147483647"`. Every byte
+  of a label is then printable ASCII and none is zero. As 4 raw bytes, every
+  index below 2^24 would put a zero byte in the label, and a signer that
+  takes the label as a string might end it there, giving every account one
+  key.
 - The label reads one way: the prefix is fixed, no scheme name holds a `/`,
-  and the index is the last 4 bytes. It does not hold the `0x00` SLIP-0021
-  puts before a label, and it can hold bytes that are not text.
+  and an index has one way to be written. It does not hold the `0x00`
+  SLIP-0021 puts before a label.
 - The scheme name is in the label, so no secret is used under two hash
   functions. An address already commits to its scheme
   (below), so one key per scheme costs nothing.

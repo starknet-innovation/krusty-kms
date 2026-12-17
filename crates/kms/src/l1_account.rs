@@ -21,7 +21,7 @@
 //! ```text
 //! S    = BIP-39 seed of (mnemonic, passphrase)
 //! K    = SLIP-0021 node m/<label> of S
-//!        label = "Starknet L1 account/" || <scheme name> || "/" || u32be(i)
+//!        label = "Starknet L1 account/" || <scheme name> || "/" || decimal(i)
 //! seed = HMAC-SHA512(K, "<scheme name> keygen")[0..48]
 //!      = SK.seed || SK.prf || PK.seed            (FIPS 205 Algorithm 18)
 //! ```
@@ -29,8 +29,11 @@
 //! The path is one label, so the node is a child of the master node: a
 //! signer that gives an application the key of such a child and nothing else
 //! of the tree, as a hardware wallet may, derives the same accounts. The
-//! label reads one way: no scheme name holds a `/`, and the index is its last
-//! 4 bytes. It does not hold the `0x00` SLIP-0021 puts before a label.
+//! index is in decimal ASCII with no leading zero, so index 0 is `"0"` and
+//! every byte of a label is printable: a signer that takes a label as text,
+//! or that a zero byte would end, reads it whole. The label reads one way: no
+//! scheme name holds a `/`, and an index has one way to be written. It does
+//! not hold the `0x00` SLIP-0021 puts before a label.
 //!
 //! The scheme name is in the label, so no secret is ever used under two hash
 //! functions or two parameter sets. No network is in the label: one mnemonic
@@ -132,13 +135,14 @@ const ADDRESS_TAG: &[u8; 15] = b"SNPQ/ADDRESS/v0";
 const MAX_ACCOUNT_INDEX: u32 = 0x7fff_ffff;
 
 /// The SLIP-0021 label of account `account_index` under `scheme`: the prefix,
-/// the scheme name, the separator, then the index as 4 bytes, big-endian.
+/// the scheme name, the separator, then the index in decimal ASCII with no
+/// leading zero.
 fn account_label(scheme: L1Scheme, account_index: u32) -> Vec<u8> {
     [
         SLIP21_LABEL_PREFIX,
         scheme.name().as_bytes(),
         &[SLIP21_LABEL_SEPARATOR],
-        &account_index.to_be_bytes(),
+        account_index.to_string().as_bytes(),
     ]
     .concat()
 }
