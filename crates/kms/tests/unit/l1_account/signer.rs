@@ -1,4 +1,4 @@
-//! Raw seeds exercised against ledger_core (tags 1–3) and OpenSSL (tags 1, 4).
+//! Raw seeds exercised against ledger_core (tags 1–4) and OpenSSL (tags 1, 4).
 //! See tools/l1-wallet-vectors.py for the inputs and reference implementations.
 
 use super::*;
@@ -299,4 +299,22 @@ fn derivation_from_the_test_mnemonic_is_pinned() {
         }
     }
     assert!(l1_public_key("not a mnemonic", None, SCHEME, 0).is_err());
+}
+
+#[test]
+fn only_a_verified_envelope_leaves_the_wiping_buffer() {
+    let scheme = L1Scheme::SlhBlake2s128f;
+    let key = scheme.keygen(&[7; SEED_LEN]).unwrap();
+    let hash = [17; 32];
+    let auth = key.sign(&pure_message(&hash)).unwrap();
+    for i in [0, 1, 1 + N, 1 + L1_PUBLIC_KEY_BYTES, auth.len() - 1] {
+        let mut faulty = auth.clone();
+        faulty[i] ^= 0x80;
+        assert!(checked_authorization(faulty, &hash).is_err(), "offset {i}");
+    }
+    assert!(checked_authorization(auth.clone(), &[0; 32]).is_err());
+    let ptr = auth.as_ptr();
+    let verified = checked_authorization(auth, &hash).unwrap();
+    assert_eq!(ptr, verified.as_ptr(), "verified output was copied");
+    assert!(l1_verify_tx(&verified, &hash).unwrap());
 }

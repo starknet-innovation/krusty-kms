@@ -36,7 +36,7 @@
 //!
 //! # Addresses
 //!
-//! The [public devnet](https://github.com/starkware-libs/starknet-l1/tree/669b40ae36b21ae47023bd763af514fe44862fbe)
+//! The [public devnet](https://github.com/starkware-libs/starknet-l1/tree/394f72fa921314a16971de754ad4e30bd4e31fa2)
 //! uses [`l1_address`] as the key hash and the implicit single-key address.
 //! Retain the account address after key rotation. A new key has its own
 //! hash and signs for the existing address.
@@ -166,26 +166,28 @@ fn pure_message(tx_hash: &[u8; L1_TX_HASH_BYTES]) -> [u8; PURE_MESSAGE_BYTES] {
 
 /// The authorization of `tx_hash` under `key`, verified before it is returned.
 fn authorize(key: &L1Key, tx_hash: &[u8; L1_TX_HASH_BYTES]) -> Result<Vec<u8>> {
-    let scheme = key.scheme();
-    let message = pure_message(tx_hash);
-    let public_key = key.public_key();
+    let authorization = key.sign(&pure_message(tx_hash))?;
+    checked_authorization(authorization, tx_hash)
+}
+
+fn checked_authorization(
+    mut authorization: Zeroizing<Vec<u8>>,
+    tx_hash: &[u8; L1_TX_HASH_BYTES],
+) -> Result<Vec<u8>> {
     // A faulty signature is what a fault attack collects. It is wiped on
     // every way out of here, and returned only once it has verified. The
     // check does not stop every fault: one in computing the FORS signature,
     // or a tree below the top layer, off the signing leaf's own path, leaves
     // a signature that verifies, as what the layer above signs is computed
     // from the faulty value.
-    let signature = key.sign(&message)?;
-    if !scheme.verify(&public_key, &message, &signature)? {
+    // Check the exact bytes the caller will receive, including the tag and
+    // key, and reconstruct the signed message independently of signing.
+    if !l1_verify_tx(&authorization, tx_hash)? {
         return Err(KmsError::CryptoError(
             "Starknet L1 signature failed its own verification".to_string(),
         ));
     }
-    let mut authorization = Vec::with_capacity(scheme.authorization_bytes());
-    authorization.push(scheme.tag());
-    authorization.extend_from_slice(&public_key);
-    authorization.extend_from_slice(signature.as_flattened());
-    Ok(authorization)
+    Ok(std::mem::take(&mut *authorization))
 }
 
 /// The public key `PK.seed || PK.root` of `scheme` for account

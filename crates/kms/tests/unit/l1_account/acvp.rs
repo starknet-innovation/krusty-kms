@@ -102,9 +102,10 @@ fn deterministic_signatures_match_acvp() {
             let key = scheme.keygen(&bytes(&case.seed)).unwrap();
             assert_eq!(hex::encode(key.public_key()), case.public_key);
             let message = hex::decode(&case.message).unwrap();
-            let signature = key.sign(&message).unwrap();
+            let authorization = key.sign(&message).unwrap();
+            let signature = &authorization[1 + super::L1_PUBLIC_KEY_BYTES..];
             assert_eq!(
-                hex::encode(Sha256::digest(signature.as_flattened())),
+                hex::encode(Sha256::digest(signature)),
                 case.signature_sha256,
                 "tcId {}",
                 case.tc_id

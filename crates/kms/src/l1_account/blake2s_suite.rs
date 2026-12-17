@@ -61,6 +61,7 @@ pub(super) struct L1Blake2s {
 
 impl L1Blake2s {
     /// `H(tag, parts...)`.
+    #[inline]
     fn hash<'a>(
         &self,
         tag: Tag,
@@ -70,17 +71,22 @@ impl L1Blake2s {
         blake2s_from(self.core.clone(), frame.into_iter().chain(parts))
     }
 
-    /// Keep the framing and tweak as borrowed slices. Neither concatenation
-    /// nor a heap allocation belongs in the millions of F calls per signature.
+    /// Assemble just the public prefix, so F and PRF each fill one 64-byte
+    /// block. Keep the potentially secret suffix borrowed and wipe the digest.
+    #[inline]
     fn tweak<const K: usize>(
         &self,
         tag: Tag,
         adrs: &Address,
         parts: [&[u8]; K],
     ) -> Zeroizing<Node> {
-        let adrs = adrs.l1_bytes();
-        let prefix = [self.pk_seed.as_slice(), adrs.as_slice()];
-        truncate(&self.hash(tag, prefix.into_iter().chain(parts)))
+        let mut prefix = [0; 4 + 8 + N + 20];
+        prefix[..4].copy_from_slice(&TAG_LEN);
+        prefix[4..12].copy_from_slice(tag);
+        prefix[12..28].copy_from_slice(&self.pk_seed);
+        prefix[28..].copy_from_slice(&adrs.l1_bytes());
+        let input = std::iter::once(prefix.as_slice()).chain(parts);
+        truncate(&blake2s_from(self.core.clone(), input))
     }
 }
 

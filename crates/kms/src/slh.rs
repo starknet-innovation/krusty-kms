@@ -20,7 +20,23 @@ mod wots;
 use address::Address;
 use core::marker::PhantomData;
 use krusty_kms_common::Result;
-use zeroize::Zeroizing;
+use sha2::digest::block_api::{Buffer, VariableOutputCore};
+use sha2::digest::typenum::U32;
+use zeroize::{ZeroizeOnDrop, Zeroizing};
+
+/// Finish a SHA-256 or BLAKE2s-256 tweak directly in a wiping buffer.
+/// Both hash state and input buffer must still wipe after dependency or
+/// feature changes. This also guards partial results during unwinding.
+#[inline]
+pub(crate) fn finish_256<C>(core: &mut C, buffer: &mut Buffer<C>) -> Zeroizing<[u8; 32]>
+where
+    C: VariableOutputCore<OutputSize = U32> + ZeroizeOnDrop,
+    Buffer<C>: ZeroizeOnDrop,
+{
+    let mut digest = Zeroizing::new([0u8; 32]);
+    core.finalize_variable_core(buffer, (&mut *digest).into());
+    digest
+}
 
 /// Security parameter `n`: bytes per hash value.
 pub(crate) const N: usize = 16;
@@ -224,21 +240,45 @@ impl<S: HashSuite> SecretKey<S> {
     /// `slh_sign_internal` (Algorithm 19) with `opt_rand = PK.seed`, under
     /// the suite and the set the key was made with.
     pub(crate) fn sign(&self, message: &[u8]) -> Result<Zeroizing<Vec<Node>>> {
+        let mut sig = Zeroizing::new(vec![[0; N]; self.params.signature_nodes()]);
+        self.sign_into(message, &mut sig)?;
+        Ok(sig)
+    }
+
+    /// Sign directly after a caller-supplied envelope. The prefix and
+    /// signature share one wiping allocation, including during unwinding.
+    pub(crate) fn sign_prefixed<const HEADER: usize>(
+        &self,
+        message: &[u8],
+        prefix: &[u8; HEADER],
+    ) -> Result<Zeroizing<Vec<u8>>> {
+        let mut bytes = Zeroizing::new(vec![0; HEADER + self.params.signature_nodes() * N]);
+        let (header, signature) = bytes.split_at_mut(HEADER);
+        header.copy_from_slice(prefix);
+        let (nodes, rest) = signature.as_chunks_mut::<N>();
+        assert!(rest.is_empty());
+        self.sign_into(message, nodes)?;
+        Ok(bytes)
+    }
+
+    // Private so every call above supplies an exactly sized, guarded buffer.
+    fn sign_into(&self, message: &[u8], sig: &mut [Node]) -> Result<()> {
         let params = self.params;
+        assert_eq!(sig.len(), params.signature_nodes());
         let suite = S::new(&self.pk_seed)?;
         let r = suite.prf_msg(&self.sk_prf, &self.pk_seed, message)?;
         let mut indices = [0; MAX_FORS_TREES];
         let indices = &mut indices[..params.k];
         let position = select(params, &suite, &r, &self.pk_root, message, indices);
         let adrs = fors::fors_address(position.0, position.1);
-        // Wipe incomplete signatures too, including during worker unwinding.
-        let mut sig = Zeroizing::new(vec![[0; N]; params.signature_nodes()]);
         sig[0] = r;
         let (fors, ht) = sig[1..].split_at_mut(params.fors_sig_nodes());
-        fors::fors_sign(params, &suite, indices, &self.sk_seed, &adrs, fors);
-        let fors_pk = fors::fors_pk_from_sig(params, &suite, fors, indices, &adrs);
-        tree::ht_sign(params, &suite, &fors_pk, &self.sk_seed, position, ht);
-        Ok(sig)
+        let sign_fors = || {
+            fors::fors_sign(params, &suite, indices, &self.sk_seed, &adrs, fors);
+            fors::fors_pk_from_sig(params, &suite, fors, indices, &adrs)
+        };
+        tree::ht_sign(params, &suite, sign_fors, &self.sk_seed, position, ht);
+        Ok(())
     }
 }
 

@@ -10,15 +10,17 @@
 //! `ADRSc` is the 22-byte compressed address. `PK.seed || 0^48` is one SHA-256
 //! block, absorbed once per key and cloned.
 //!
-//! `sha2`'s `zeroize` feature wipes a hasher's state on drop; a digest that
-//! is secret (a `PRF` output) is wiped here after it is copied out.
+//! Only the public prefix state is reused. The `sha2` core, input buffer
+//! and digest of each tweak wipe on drop, including during unwinding.
 
 use crate::slh::address::Address;
 use crate::slh::{HashSuite, MsgDigest, Node, MAX_DIGEST_LEN, N};
 use crate::zeroizing_hmac::hmac;
-use krusty_kms_common::Result;
+use krusty_kms_common::{KmsError, Result};
+use sha2::block_api::Sha256VarCore;
+use sha2::digest::block_api::{Buffer, UpdateCore, VariableOutputCore};
 use sha2::{Digest, Sha256};
-use zeroize::{Zeroize, Zeroizing};
+use zeroize::Zeroizing;
 
 const BLOCK_LEN: usize = 64;
 const DIGEST_LEN: usize = 32;
@@ -26,21 +28,21 @@ const DIGEST_LEN: usize = 32;
 pub(super) struct Sha2Suite {
     pk_seed: Node,
     /// SHA-256 after absorbing `PK.seed || 0^48`.
-    seeded: Sha256,
+    seeded: Sha256VarCore,
 }
 
 impl Sha2Suite {
     /// `Trunc_n(SHA-256(PK.seed || 0^48 || ADRSc || parts...))`, wiped on drop.
-    fn tweak(&self, adrs: &Address, parts: &[&[u8]]) -> Zeroizing<Node> {
-        let mut hasher = self.seeded.clone();
-        hasher.update(adrs.compressed_bytes());
+    #[inline]
+    fn tweak<const K: usize>(&self, adrs: &Address, parts: [&[u8]; K]) -> Zeroizing<Node> {
+        let mut core = self.seeded.clone();
+        let mut buffer = Buffer::<Sha256VarCore>::new(&adrs.compressed_bytes());
         for part in parts {
-            hasher.update(part);
+            buffer.digest_blocks(part, |blocks| core.update_blocks(blocks));
         }
-        let mut digest = hasher.finalize();
+        let digest = crate::slh::finish_256(&mut core, &mut buffer);
         let mut node = Zeroizing::new([0u8; N]);
         node.copy_from_slice(&digest[..N]);
-        digest.as_mut_slice().zeroize();
         node
     }
 }
@@ -52,26 +54,29 @@ impl HashSuite for Sha2Suite {
     fn new(pk_seed: &Node) -> Result<Self> {
         let mut block = [0u8; BLOCK_LEN];
         block[..N].copy_from_slice(pk_seed);
+        let mut seeded = Sha256VarCore::new(DIGEST_LEN)
+            .map_err(|_| KmsError::CryptoError("SHA-256 output size".into()))?;
+        seeded.update_blocks(&[block.into()]);
         Ok(Self {
             pk_seed: *pk_seed,
-            seeded: Sha256::new_with_prefix(block),
+            seeded,
         })
     }
 
     fn f(&self, adrs: &Address, m: &Node) -> Node {
-        *self.tweak(adrs, &[m])
+        *self.tweak(adrs, [m])
     }
 
     fn h(&self, adrs: &Address, left: &Node, right: &Node) -> Node {
-        *self.tweak(adrs, &[left, right])
+        *self.tweak(adrs, [left, right])
     }
 
     fn t(&self, adrs: &Address, nodes: &[Node]) -> Node {
-        *self.tweak(adrs, &[nodes.as_flattened()])
+        *self.tweak(adrs, [nodes.as_flattened()])
     }
 
     fn prf(&self, adrs: &Address, sk_seed: &Node) -> Zeroizing<Node> {
-        self.tweak(adrs, &[sk_seed])
+        self.tweak(adrs, [sk_seed])
     }
 
     fn prf_msg(&self, sk_prf: &Node, opt_rand: &Node, message: &[u8]) -> Result<Node> {
@@ -102,3 +107,7 @@ impl HashSuite for Sha2Suite {
         digest
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/l1_account/sha2.rs"]
+mod tests;

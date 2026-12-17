@@ -142,16 +142,26 @@ pub(super) fn hypertree_path(
 struct Layer {
     address: Address,
     leaf: u32,
-    root: Node,
 }
 
-/// `ht_sign` (Algorithm 12). The selected paths depend only on the
-/// hypertree position. Build those first. Each layer signs the root of
-/// its predecessor, except layer zero which signs the FORS public key.
+impl Layer {
+    fn wots_address(&self) -> Address {
+        let mut adrs = self.address;
+        adrs.set_type_and_clear(AddressType::WotsHash);
+        adrs.set_key_pair(self.leaf);
+        adrs
+    }
+}
+
+/// `ht_sign` (Algorithm 12). The wire layout is WOTS₀, path₀, WOTS₁,
+/// path₁, …, WOTSₙ, pathₙ. Only WOTS₀ signs the FORS public key. For
+/// every i after that, WOTSᵢ signs the root computed alongside pathᵢ₋₁.
+/// Give those adjacent outputs to the same worker. The last chunk is
+/// just the top path. No root array or serial pass over all layers.
 pub(super) fn ht_sign<S: HashSuite>(
     params: &Params,
     suite: &S,
-    message: &Node,
+    sign_fors: impl FnOnce() -> Node + Send,
     sk_seed: &Node,
     position: (u64, u32),
     sig: &mut [Node],
@@ -166,48 +176,36 @@ pub(super) fn ht_sign<S: HashSuite>(
         layer.address.set_tree(tree);
         layer.leaf = leaf;
     }
-    build_paths(suite, sk_seed, layers, sig, width);
-    let mut signed = message;
-    for (layer, output) in layers.iter().zip(sig.chunks_exact_mut(width)) {
-        let mut adrs = layer.address;
-        adrs.set_type_and_clear(AddressType::WotsHash);
-        adrs.set_key_pair(layer.leaf);
-        wots_sign(suite, signed, sk_seed, &adrs, &mut output[..LEN]);
-        signed = &layer.root;
-    }
-}
-
-/// Fill only the authentication path of each layer. The WOTS+ part is
-/// written after all roots are available. Each worker owns its whole tree.
-fn build_paths<S: HashSuite>(
-    suite: &S,
-    sk_seed: &Node,
-    layers: &mut [Layer],
-    sig: &mut [Node],
-    width: usize,
-) {
-    let build = |(layer, chunk): (&mut Layer, &mut [Node])| {
-        layer.root = xmss_root(
+    let (first, rest) = sig.split_at_mut(LEN);
+    // Once the message digest has chosen the position, all path work
+    // is independent of the FORS signature which feeds the first WOTS.
+    let sign_first = || {
+        wots_sign(
             suite,
+            &sign_fors(),
             sk_seed,
-            &layer.address,
-            layer.leaf,
-            &mut chunk[LEN..],
-        );
+            &layers[0].wots_address(),
+            first,
+        )
+    };
+    let build = |(i, chunk): (usize, &mut [Node])| {
+        let layer = &layers[i];
+        let (path, signature) = chunk.split_at_mut(params.hp as usize);
+        let root = xmss_root(suite, sk_seed, &layer.address, layer.leaf, path);
+        if let Some(next) = layers.get(i + 1) {
+            wots_sign(suite, &root, sk_seed, &next.wots_address(), signature);
+        }
     };
     #[cfg(all(feature = "parallel", not(target_family = "wasm")))]
     if S::PARALLEL_TREES {
         use rayon::prelude::*;
-        layers
-            .par_iter_mut()
-            .zip(sig.par_chunks_exact_mut(width))
-            .for_each(build);
+        rayon::join(sign_first, || {
+            rest.par_chunks_mut(width).enumerate().for_each(build)
+        });
         return;
     }
-    layers
-        .iter_mut()
-        .zip(sig.chunks_exact_mut(width))
-        .for_each(build);
+    sign_first();
+    rest.chunks_mut(width).enumerate().for_each(build);
 }
 
 /// `ht_verify` (Algorithm 13).

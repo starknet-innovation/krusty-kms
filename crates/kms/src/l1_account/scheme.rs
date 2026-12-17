@@ -27,7 +27,7 @@ pub enum L1Scheme {
 
 impl L1Scheme {
     /// Every scheme, in tag order.
-    pub(super) const ALL: [Self; 4] = [
+    pub(crate) const ALL: [Self; 4] = [
         Self::SlhDsaSha2_128s,
         Self::SlhBlake2s128s,
         Self::SlhBlake2s128f,
@@ -156,11 +156,14 @@ impl L1Key {
         public_key
     }
 
-    /// The signature of `message`, under the suite the key was made with.
-    pub(super) fn sign(&self, message: &[u8]) -> Result<Zeroizing<Vec<Node>>> {
+    /// Unverified authorization bytes. Keep them guarded until verification.
+    pub(super) fn sign(&self, message: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
+        let mut header = [0; 1 + L1_PUBLIC_KEY_BYTES];
+        header[0] = self.scheme().tag();
+        header[1..].copy_from_slice(&self.public_key());
         match &self.key {
-            SuiteKey::Sha2(key) => key.sign(message),
-            SuiteKey::Blake2s(key) => key.sign(message),
+            SuiteKey::Sha2(key) => key.sign_prefixed(message, &header),
+            SuiteKey::Blake2s(key) => key.sign_prefixed(message, &header),
         }
     }
 }
