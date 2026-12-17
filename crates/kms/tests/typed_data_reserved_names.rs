@@ -192,3 +192,27 @@ fn rejects_padded_enum_variant_types() {
         )
     );
 }
+
+#[test]
+fn rejects_field_names_holding_signature_delimiters() {
+    let account = Felt::from_hex_unchecked("0x1234");
+    // Rename the `Name` field in the type and the message alike, so only the
+    // name itself can be refused.
+    let renamed = |revision: &str, name: &str| {
+        let mut typed_data = vector(revision).typed_data;
+        typed_data["types"]["Example Message"][0]["name"] = serde_json::json!(name);
+        let message = typed_data["message"].as_object_mut().unwrap();
+        let value = message.remove("Name").unwrap();
+        message.insert(name.to_owned(), value);
+        typed_data.to_string()
+    };
+    for revision in ["revision_0_struct", "revision_1_struct"] {
+        assert!(compute_typed_data_message_hash(&renamed(revision, "Label"), &account).is_ok());
+        for name in ["a:b", "a(b", "a)b", "a,b"] {
+            assert!(
+                compute_typed_data_message_hash(&renamed(revision, name), &account).is_err(),
+                "{revision} {name}"
+            );
+        }
+    }
+}

@@ -84,7 +84,7 @@ pub(super) fn names_parse_alike(
     let fields = || types.values().filter_map(Value::as_array).flatten();
     if !types.keys().all(|name| is_plain_custom_type_name(name))
         || fields().any(|field| {
-            str_of(field, "name").is_some_and(|name| !is_portable_name(name))
+            str_of(field, "name").is_some_and(|name| !is_plain_field_name(name))
                 || str_of(field, "type").is_some_and(has_padded_variant_type)
         })
     {
@@ -122,6 +122,12 @@ fn is_plain_custom_type_name(name: &str) -> bool {
         && !name.contains(['(', ')', ','])
         && name.trim() == name
         && is_portable_name(name)
+}
+
+/// Field names may not hold the type-signature delimiters `:`, `(`, `)` or
+/// `,`, in either revision, so a signature has only one reading.
+fn is_plain_field_name(name: &str) -> bool {
+    !name.contains([':', '(', ')', ',']) && is_portable_name(name)
 }
 
 /// Revision 1 escapes `"`, `\` and control characters in type signatures

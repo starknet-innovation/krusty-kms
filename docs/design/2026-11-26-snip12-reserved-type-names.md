@@ -18,3 +18,7 @@ declared, even in a type the message never reaches; for characters above
 U+FFFF, in a field name; and, in revision 0, for `"`, `\` and control
 characters, which neither side escapes there. In those cases the two would
 happen to agree.
+
+Field names holding `:`, `(`, `)` or `,` are also refused, in both revisions,
+as hardening: they are the delimiters of a type signature, and a name holding
+one leaves the signature open to more than one reading.

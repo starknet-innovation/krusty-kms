@@ -115,6 +115,7 @@ All notable changes to the published Rust crates are documented here.
     surrounding whitespace;
   - a type or field name containing `"`, `\`, a control character or a
     character above U+FFFF;
+  - a field name containing `:`, `(`, `)` or `,` (hardening);
   - an enum variant type with spaces around its parts, such as `(felt, felt)`;
   - on revision 0, a reference to `u256`, `TokenAmount`, `NftId` or `enum`, or
     an enum definition, all of which exist only in revision 1.
