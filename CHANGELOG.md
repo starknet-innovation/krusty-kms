@@ -129,8 +129,12 @@ All notable changes to the published Rust crates are documented here.
   10.8.0 encodes differently, and JSON numbers that are not integers of at
   most 2^53 - 1 in magnitude, instead of hashing them. A `selector` value of
   `__default__` or `__l1_default__` is now hashed from its name, as
-  starknet.js does, instead of as zero. Digests of other documents that are
-  still accepted are unchanged.
+  starknet.js does, instead of as zero. Numeric felt and shortstring values
+  and hex `selector` values must be below the field prime; `ContractAddress`
+  and `ClassHash` values must be plain decimal or `0x` hex below it. The
+  members of `u256`, `TokenAmount` and `NftId` values are checked the same
+  way. A document may declare at most 128 types. Digests of other documents
+  that are still accepted are unchanged.
 
 ## [4.2.0] - 2026-12-09
 

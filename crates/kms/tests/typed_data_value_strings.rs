@@ -181,3 +181,122 @@ fn json_integers_javascript_rounds_are_refused() {
     preset["message"]["a"] = json!({"low": 9_007_199_254_740_993_u64, "high": 0});
     assert!(hash(&preset).is_err());
 }
+
+#[test]
+fn values_at_or_above_the_prime_are_refused() {
+    // P = 2^251 + 17 * 2^192 + 1. Numeric felt-like values must be below P.
+    const P_HEX: &str = "0x800000000000011000000000000000000000000000000000000000000000001";
+    const P_DEC: &str =
+        "3618502788666131213697322783095070105623107215331596699973092056135872020481";
+    const P_PLUS_5: &str =
+        "3618502788666131213697322783095070105623107215331596699973092056135872020486";
+    const TWO_P_PLUS_5: &str =
+        "7237005577332262427394645566190140211246214430663193399946184112271744040967";
+    for revision in [0, 1] {
+        for (field_type, value) in [
+            ("felt", P_PLUS_5),
+            ("felt", TWO_P_PLUS_5),
+            ("felt", P_HEX),
+            (
+                "felt",
+                "0X800000000000011000000000000000000000000000000000000000000000001",
+            ),
+            ("shortstring", P_DEC),
+            (
+                "felt",
+                "0x10000000000000000000000000000000000000000000000000000000000000005",
+            ),
+            ("ContractAddress", "-5"),
+            ("ContractAddress", P_PLUS_5),
+            ("ClassHash", P_HEX),
+            ("selector", P_HEX),
+            (
+                "felt",
+                "115792089237316195423570985008687907853269984665640564039457584007913129639936",
+            ),
+        ] {
+            assert!(
+                hash(&document(revision, field_type, value)).is_err(),
+                "revision {revision} {field_type} {value}"
+            );
+        }
+    }
+    // Control: P - 1 is a felt and still hashes.
+    let p_minus_1 = "0x800000000000011000000000000000000000000000000000000000000000000";
+    for field_type in ["felt", "ContractAddress", "ClassHash", "selector"] {
+        assert!(
+            hash(&document(1, field_type, p_minus_1)).is_ok(),
+            "{field_type}"
+        );
+    }
+}
+
+#[test]
+fn preset_members_are_checked() {
+    let with_preset = |field_type: &str, value: Value| {
+        let mut document = document(1, field_type, "0x0");
+        document["message"]["a"] = value;
+        document
+    };
+    let u256 = json!({"low": "0x5", "high": "0x0"});
+    assert!(hash(&with_preset("u256", u256.clone())).is_ok());
+    assert!(hash(&with_preset(
+        "TokenAmount",
+        json!({"token_address": "0x5", "amount": u256})
+    ))
+    .is_ok());
+    for (field_type, value) in [
+        ("u256", json!({"low": "0x+5", "high": "0x0"})),
+        (
+            "TokenAmount",
+            json!({"token_address": "-5", "amount": u256}),
+        ),
+        (
+            "NftId",
+            json!({"collection_address": "0x5", "token_id": {"low": "+5", "high": "0"}}),
+        ),
+    ] {
+        assert!(
+            hash(&with_preset(field_type, value.clone())).is_err(),
+            "{value}"
+        );
+    }
+}
+
+/// A revision 1 document whose primary type `T0` depends on `T1`, ..., `Tn`
+/// in a chain. Each member is an array, so the message is just `{"x": []}`
+/// and is still valid, but hashing `T0`'s type walks the whole chain.
+fn type_chain(n: usize) -> String {
+    let mut document = document(1, "felt", "0x0");
+    let types = document["types"].as_object_mut().unwrap();
+    types.remove("Msg");
+    for i in 0..n {
+        types.insert(
+            format!("T{i}"),
+            json!([{"name": "x", "type": format!("T{}*", i + 1)}]),
+        );
+    }
+    types.insert(format!("T{n}"), json!([{"name": "v", "type": "felt"}]));
+    document["primaryType"] = json!("T0");
+    document["message"] = json!({"x": []});
+    document.to_string()
+}
+
+#[test]
+fn declared_type_count_is_capped() {
+    // On a 512 KiB thread, as on some mobile platforms.
+    let run = |document: String| {
+        std::thread::Builder::new()
+            .stack_size(512 * 1024)
+            .spawn(move || {
+                compute_typed_data_message_hash(&document, &Felt::from_hex_unchecked("0x123"))
+            })
+            .unwrap()
+            .join()
+            .unwrap()
+    };
+    // The domain plus T0..T126 is 128 types, the most accepted.
+    assert!(run(type_chain(126)).is_ok());
+    assert!(run(type_chain(127)).is_err());
+    assert!(run(type_chain(6_000)).is_err());
+}
