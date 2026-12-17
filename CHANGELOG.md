@@ -38,6 +38,15 @@ All notable changes to the published Rust crates are documented here.
   `Ok(true)` is acceptance. `L1Scheme::signature_bytes`,
   `L1Scheme::authorization_bytes`, `L1_TX_HASH_BYTES` and
   `L1_MAX_AUTHORIZATION_BYTES` give the sizes.
+- `l1_transaction` in `krusty-kms`: the body of a Starknet L1 transaction
+  (`L1ActionBody`: transfers, a new policy for the account
+  (`L1AccountPolicy`), or an alert, and 32 optional bytes of metadata), with
+  `encode`, `decode`, `check` and `tx_hash(network)`, the hash
+  `l1_authorize_tx` signs. The network's id is in the hash and not in the
+  body's bytes. Encoding and decoding hold a body to the rules the network
+  applies with no state and no network parameter. The format is
+  provisional: it tracks the network's unreleased reference implementation
+  and changes if that does.
 
 ### Changed
 

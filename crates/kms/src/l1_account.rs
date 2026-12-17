@@ -58,8 +58,8 @@
 //! Nothing here binds a signature to one network: the keys are the same on
 //! every Starknet L1 network and the context is fixed. An authorization is
 //! valid wherever the same transaction hash is, so whether it can be replayed
-//! on another network depends only on what the hash commits to, which the
-//! caller computes.
+//! on another network depends only on what the hash commits to. The hash of
+//! [`l1_transaction`](crate::l1_transaction) commits to the network.
 //!
 //! # Memory
 //!

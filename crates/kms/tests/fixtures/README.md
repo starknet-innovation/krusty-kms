@@ -45,3 +45,12 @@ interface with the signature stored as its SHA-256, and one verification case
 per outcome. NIST is the source of these vectors; each file is a subset of
 them with fields renamed. Regenerate them with `tools/l1-acvp-vectors.py`,
 not by hand.
+
+`l1_transaction_vectors.json` holds bodies of Starknet L1 transactions with
+their canonical encoding and hash. It is the output of
+`tools/l1-transaction-vectors.py`, an implementation written from the source
+of the network's reference implementation and apart from Krusty's. The
+reference, the `ledger_core` crate of `starknet-innovation/starknet-pq` at
+commit `2f9ce4b`, reproduced it: it decodes each encoding, encodes it back
+to the same bytes and gives the same hash. Regenerate the file with that
+tool, not by hand.
