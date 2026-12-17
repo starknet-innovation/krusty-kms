@@ -116,7 +116,8 @@ JNIEXPORT jbyteArray JNICALL Java_io_krustykms_KmsNative_l1PublicKey(
 }
 
 JNIEXPORT jbyteArray JNICALL Java_io_krustykms_KmsNative_authorizeL1Transaction(
-        JNIEnv *env, jclass cls, jstring words, jstring pass, jint tag, jint index, jbyteArray hash) {
+        JNIEnv *env, jclass cls, jstring words, jstring pass, jint tag, jint index,
+        jbyteArray hash) {
     (void)cls;
     return l1_wallet(env, words, pass, tag, index, JNI_TRUE, hash);
 }
@@ -127,7 +128,9 @@ JNIEXPORT jbyteArray JNICALL Java_io_krustykms_KmsNative_l1Address(
     uint8_t key[32], out[32];
     size_t written = 0;
     int32_t rc = l1_fixed(env, public_key, key);
-    if (rc == KMS_OK) rc = kms_l1_address((uint32_t)tag, key, sizeof(key), out, sizeof(out), &written);
+    if (rc == KMS_OK) {
+        rc = kms_l1_address((uint32_t)tag, key, sizeof(key), out, sizeof(out), &written);
+    }
     return l1_result(env, rc, out, written, sizeof(out));
 }
 
@@ -138,7 +141,9 @@ JNIEXPORT jbyteArray JNICALL Java_io_krustykms_KmsNative_l1DevnetEncodeDefinitio
     uint8_t out[KMS_L1_MAX_DEFINITION_BYTES];
     size_t written = 0;
     int32_t rc = l1_text(env, definition, KMS_L1_MAX_JSON_BYTES, &json);
-    if (rc == KMS_OK) rc = kms_l1_devnet_encode_definition(json.data, json.len, out, sizeof(out), &written);
+    if (rc == KMS_OK) {
+        rc = kms_l1_devnet_encode_definition(json.data, json.len, out, sizeof(out), &written);
+    }
     secure_free(json.data, json.len);
     return l1_result(env, rc, out, written, sizeof(out));
 }
@@ -150,7 +155,9 @@ JNIEXPORT jbyteArray JNICALL Java_io_krustykms_KmsNative_l1DevnetEncodeBody(
     uint8_t out[KMS_L1_MAX_BODY_BYTES];
     size_t written = 0;
     int32_t rc = l1_text(env, request, KMS_L1_MAX_JSON_BYTES, &json);
-    if (rc == KMS_OK) rc = kms_l1_devnet_encode_body(json.data, json.len, out, sizeof(out), &written);
+    if (rc == KMS_OK) {
+        rc = kms_l1_devnet_encode_body(json.data, json.len, out, sizeof(out), &written);
+    }
     secure_free(json.data, json.len);
     return l1_result(env, rc, out, written, sizeof(out));
 }
@@ -162,7 +169,9 @@ JNIEXPORT jbyteArray JNICALL Java_io_krustykms_KmsNative_l1DevnetTransactionHash
     uint8_t out[32];
     size_t written = 0;
     int32_t rc = l1_bytes(env, body, 1, KMS_L1_MAX_BODY_BYTES, &input);
-    if (rc == KMS_OK) rc = kms_l1_devnet_transaction_hash(input.data, input.len, out, sizeof(out), &written);
+    if (rc == KMS_OK) {
+        rc = kms_l1_devnet_transaction_hash(input.data, input.len, out, sizeof(out), &written);
+    }
     free(input.data);
     return l1_result(env, rc, out, written, sizeof(out));
 }
@@ -174,7 +183,9 @@ JNIEXPORT jboolean JNICALL Java_io_krustykms_KmsNative_verifyL1Authorization(
     uint8_t digest[32], valid = 0;
     int32_t rc = l1_fixed(env, hash, digest);
     if (rc == KMS_OK) rc = l1_bytes(env, authorization, 0, KMS_L1_MAX_AUTHORIZATION_BYTES, &auth);
-    if (rc == KMS_OK) rc = kms_verify_l1_authorization(auth.data, auth.len, digest, sizeof(digest), &valid);
+    if (rc == KMS_OK) {
+        rc = kms_verify_l1_authorization(auth.data, auth.len, digest, sizeof(digest), &valid);
+    }
     free(auth.data);
     if (rc != KMS_OK && !(*env)->ExceptionCheck(env)) throw_kms_error(env, rc);
     return rc == KMS_OK && valid == 1 ? JNI_TRUE : JNI_FALSE;

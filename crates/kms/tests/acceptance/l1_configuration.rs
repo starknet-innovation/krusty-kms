@@ -1,38 +1,9 @@
-use super::support::{body, definitions, signed, signed_with_guardian, MNEMONIC, SCHEME};
+use super::support::{body, change, definitions, guarded, rules};
 use krusty_kms::l1_devnet::*;
-use krusty_kms::L1Scheme;
 use GuardianChange::{Clear, Set};
 use RecoveryDelay::{After, Never};
 
 const YEAR: u64 = 365 * 24 * 60 * 60;
-
-fn rules() -> NetworkRules {
-    NetworkRules {
-        network: body("transfer").network,
-        schemes: vec![SCHEME],
-        min_transfer_seconds: 180,
-        max_transfer_seconds: 200,
-        max_owner_seconds: 300,
-        max_recovery_seconds: 3600,
-        max_config_change_tip: 2,
-        max_alert_tip: 2,
-        alert_steps: 3,
-        watchtowers: (10..=17).map(|v| [v; 32]).collect(),
-    }
-}
-
-fn guarded() -> AccountDefinition {
-    let [_, maximal] = definitions();
-    assert_eq!(maximal.name, "maximal");
-    AccountDefinition::decode(&hex::decode(maximal.encoded).unwrap()).unwrap()
-}
-
-fn change(name: &str) -> DefinitionChange {
-    let Action::ChangeDefinition(change) = body(name).action else {
-        panic!()
-    };
-    change
-}
 
 #[test]
 fn complete_and_partial_configuration_codecs_use_the_ledger_bytes() {
@@ -93,6 +64,11 @@ fn definitions_reject_noncanonical_lists_and_unreachable_thresholds() {
     for threshold in [0, 2, 9, 255] {
         assert!(build(vec![key], threshold, vec![]).is_err());
         let mut update = change("recover");
+        update.threshold = Some(threshold);
+        assert!(update.encode().is_err());
+    }
+    let mut update = DefinitionChange::default();
+    for threshold in [0, 9, 255] {
         update.threshold = Some(threshold);
         assert!(update.encode().is_err());
     }
@@ -202,6 +178,10 @@ fn account_and_network_checks_precede_signing() {
             ..rules()
         },
         NetworkRules {
+            alert_steps: L1_MAX_ALERT_LEVEL + 1,
+            ..rules()
+        },
+        NetworkRules {
             watchtowers: vec![],
             ..rules()
         },
@@ -229,72 +209,6 @@ fn account_and_network_checks_precede_signing() {
     assert!(tx.encode().is_err());
     assert!(rules().check_definition(sender, &bad).is_err());
     assert!(rules().check_definition([10; 32], &guarded()).is_err());
-}
-
-#[test]
-fn owner_and_guardian_must_sign_with_their_own_active_keys() {
-    let mut body = body("max_transfers");
-    let sender = body.sender;
-    let guardian = guarded().guardian().unwrap();
-    let custody = AccountDefinition::initial(guardian);
-    let owner = guarded();
-    let rules = NetworkRules {
-        network: body.network,
-        ..rules()
-    };
-    let tx = signed(body.clone());
-    let check = |account, guardian| rules.verify_transaction(&tx, sender, account, guardian);
-    check(&owner, Some((guardian, &custody))).unwrap();
-    assert!(check(&custody, Some((guardian, &custody))).is_err());
-    assert!(check(&owner, None).is_err());
-    assert!(check(&owner, Some(([0; 32], &custody))).is_err());
-    assert!(check(&owner, Some((guardian, &owner))).is_err());
-
-    let mut swapped = tx;
-    std::mem::swap(&mut swapped.owner, &mut swapped.guardian);
-    // Both signatures are valid over this digest. The state determines their roles.
-    assert!(swapped.encode().is_ok());
-    assert!(rules
-        .verify_transaction(&swapped, sender, &owner, Some((guardian, &custody)))
-        .is_err());
-    body.signer_set = SignerSet::Owner;
-    assert!(rules.check_body(&body, sender, &owner).is_err());
-}
-
-#[test]
-fn a_mixed_pair_requires_two_allowed_schemes_and_the_right_keys() {
-    use krusty_kms::{l1_address, l1_public_key};
-    let other = L1Scheme::SlhDsaSha2_128f;
-    let key = l1_public_key(MNEMONIC, None, other, 1).unwrap();
-    let guardian = l1_address(other, &key);
-    let custody = AccountDefinition::initial(guardian);
-    let tx = signed_with_guardian(body("mixed"), other);
-    let sender = tx.body.sender;
-    let owner = guarded()
-        .with_change(&DefinitionChange {
-            guardian: Set(guardian),
-            ..Default::default()
-        })
-        .unwrap();
-    let check = |schemes| {
-        NetworkRules { schemes, ..rules() }.verify_transaction(
-            &tx,
-            sender,
-            &owner,
-            Some((guardian, &custody)),
-        )
-    };
-    check(vec![other, SCHEME]).unwrap();
-    check(vec![SCHEME, other]).unwrap();
-    for denied in [
-        vec![],
-        vec![other],
-        vec![SCHEME],
-        vec![SCHEME, other, SCHEME],
-        vec![other; 5],
-    ] {
-        assert!(check(denied).is_err());
-    }
 }
 
 #[test]

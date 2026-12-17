@@ -43,7 +43,8 @@ final class L1Tests: XCTestCase {
         XCTAssertEqual(wallets.count, 4)
         for w in wallets {
             let key = try Kms.l1PublicKey(
-                mnemonic: w.mnemonic, passphrase: w.passphrase, tag: w.tag, accountIndex: w.account_index)
+                mnemonic: w.mnemonic, passphrase: w.passphrase, tag: w.tag,
+                accountIndex: w.account_index)
             XCTAssertEqual(hex(key), w.public_key)
             XCTAssertEqual(try hex(Kms.l1Address(tag: w.tag, publicKey: key)), w.address)
             let hash = [UInt8](repeating: 17, count: 32)
@@ -60,7 +61,8 @@ final class L1Tests: XCTestCase {
 
     func testTransactionsAgainstPublicLedger() throws {
         let rows = try JSONDecoder().decode([Vector].self, from: fixture("devnet"))
-        let inputs = try XCTUnwrap(JSONSerialization.jsonObject(with: fixture("request")) as? [String: Any])
+        let requests = try JSONSerialization.jsonObject(with: fixture("request"))
+        let inputs = try XCTUnwrap(requests as? [String: Any])
         let words = try JSONDecoder().decode([Wallet].self, from: fixture("wallet"))[2].mnemonic
         XCTAssertEqual(rows.count, 11)
         func json(_ object: Any) throws -> String {
@@ -82,13 +84,15 @@ final class L1Tests: XCTestCase {
             XCTAssertEqual(hex(hash), row.hash)
             let set = try XCTUnwrap(input["signer_set"] as? String)
             func sign(_ tag: UInt32, _ index: UInt32) throws -> [UInt8] {
-                try Kms.authorizeL1Transaction(mnemonic: words, tag: tag, accountIndex: index, hash: hash)
+                try Kms.authorizeL1Transaction(
+                    mnemonic: words, tag: tag, accountIndex: index, hash: hash)
             }
             let signed = try Kms.l1DevnetEncodeTransaction(
                 body: body, owner: set == "guardian" ? nil : sign(3, 0),
                 guardian: set == "owner" ? nil : sign(row.guardian_tag, 1))
             XCTAssertEqual(sha256(signed), row.signed_sha256)
-            XCTAssertThrowsError(try Kms.l1DevnetEncodeTransaction(body: body, owner: nil, guardian: nil))
+            XCTAssertThrowsError(
+                try Kms.l1DevnetEncodeTransaction(body: body, owner: nil, guardian: nil))
         }
     }
 

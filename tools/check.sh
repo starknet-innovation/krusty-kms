@@ -166,7 +166,8 @@ check_wasm() {
   fi
   if [[ -n "$installed" && "$installed" == "$wanted" ]]; then
     run wasm-pack test --node --mode no-install crates/wasm
-    run wasm-pack build crates/wasm --target web --scope starknetfoundation --out-dir pkg --mode no-install
+    run wasm-pack build crates/wasm --target web --scope starknetfoundation \
+      --out-dir pkg --mode no-install
   elif [[ -n "${CI:-}" ]]; then
     echo "wasm-bindgen ${wanted} is not on PATH (found '${installed:-none}');" >&2
     echo "run bash .github/scripts/install-wasm-bindgen-cli.sh first" >&2
@@ -285,7 +286,8 @@ check_l1_devnet() {
   fi
   : "${SPQ_WATCHTOWER:?Build the public watchtower example (see docs/l1-wallets.md)}"
   cargo build --locked --release -p krusty-kms --example l1_devnet \
-    --message-format=json-render-diagnostics | python3 tools/l1-devnet.py "$devnet" "$miner" "$SPQ_WATCHTOWER"
+    --message-format=json-render-diagnostics |
+    python3 -B tools/l1-devnet.py "$devnet" "$miner" "$SPQ_WATCHTOWER"
 }
 
 check_rust() {

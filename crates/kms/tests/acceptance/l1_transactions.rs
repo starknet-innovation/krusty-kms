@@ -173,6 +173,22 @@ fn malformed_and_mismatched_signatures_are_refused() {
 }
 
 #[test]
+fn mismatched_role_bytes_and_wrong_authorization_lengths_are_rejected() {
+    let tx = signed(body("transfer"));
+    let body = tx.body.encode().unwrap();
+    let mut encoded = tx.encode().unwrap();
+    let repeated_role = 1 + body.len();
+    for other in [1, 2] {
+        encoded[repeated_role] = other;
+        assert!(Transaction::decode(&encoded).is_err());
+    }
+    let auth = tx.owner.as_deref().unwrap();
+    for n in [0, 1, 33, auth.len() - 1] {
+        assert!(Transaction::encode_parts(&body, Some(&auth[..n]), None).is_err());
+    }
+}
+
+#[test]
 fn each_role_is_framed_by_its_own_scheme() {
     use krusty_kms::L1Scheme;
 

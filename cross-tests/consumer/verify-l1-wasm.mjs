@@ -3,14 +3,18 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
-  initSync, l1PublicKey, l1Address, l1DevnetEncodeDefinition, l1DevnetEncodeBody, l1DevnetTransactionHash,
+  initSync, l1PublicKey, l1Address, l1DevnetEncodeDefinition, l1DevnetEncodeBody,
+  l1DevnetTransactionHash,
   authorizeL1Transaction, verifyL1Authorization, l1DevnetEncodeTransaction,
 } from '@starknetfoundation/krusty-kms-wasm';
 
 const entry = import.meta.resolve('@starknetfoundation/krusty-kms-wasm');
 const wasm = new URL('krusty_kms_wasm_bg.wasm', entry);
 const { memory } = initSync({ module: readFileSync(wasm) });
-const fixture = (key) => JSON.parse(readFileSync(new URL('l1_' + key + '_vectors.json', import.meta.url)));
+const fixture = (key) => {
+  const url = new URL('l1_' + key + '_vectors.json', import.meta.url);
+  return JSON.parse(readFileSync(url));
+};
 const wallets = fixture('wallet');
 const requests = fixture('request');
 const transactions = fixture('devnet');
@@ -42,7 +46,8 @@ for (const wallet of wallets) {
 const definitions = fixture('definition');
 assert.equal(definitions.length, 2);
 for (const definition of definitions) {
-  assert.equal(l1DevnetEncodeDefinition(JSON.stringify(definition.request)), '0x' + definition.encoded);
+  const encoded = l1DevnetEncodeDefinition(JSON.stringify(definition.request));
+  assert.equal(encoded, '0x' + definition.encoded);
 }
 
 for (const vector of transactions) {
@@ -64,7 +69,9 @@ for (const vector of transactions) {
   }
   assert.throws(() => l1DevnetTransactionHash(body + '00'));
   assert.throws(() => l1DevnetEncodeTransaction(body, null, null));
-  assert.throws(() => l1DevnetEncodeTransaction(body, owner && change(owner), guardian && change(guardian)));
+  assert.throws(() => l1DevnetEncodeTransaction(
+    body, owner && change(owner), guardian && change(guardian),
+  ));
 }
 
 const badNumbers = [-1, 1.5, NaN, Infinity, -Infinity, 2 ** 32, '3', 3n, true, null, undefined, {}];

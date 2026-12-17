@@ -181,9 +181,14 @@ Only test executables depend on the node. They use the published genesis
 accounts, a temporary mining cookie, loopback RPC and public BIP-39 inputs.
 One genesis watchtower installs a test key using the public reference
 implementation. Krusty verifies the change and signs all subsequent alerts.
-Exercise the four single-scheme networks and a four-scheme network where a
-tag 3 owner and tag 4 guardian sign together. Each run checks inclusion,
-balances, nonces, current and pending keys and specific refusal codes. Timeouts and process cleanup bound each scenario.
+Exercise four single-scheme networks and two mixed pairs. The tag 3 owner
+and tag 4 guardian test different suites with equal authorization lengths.
+The tag 1 owner and tag 3 guardian test both lengths. Check inclusion,
+balances, nonces, active and pending keys and specific refusal codes.
+Wait through one recovery and one independent transfer in the same run.
+Compare activation with the block timestamp and check the canceled and
+released transfer IDs separately. A monotonic timeout bounds the wait.
+Terminate the node and miner on success, failure or timeout.
 
 The fixture check rebuilds independent outputs from the same revision.
 Report changes on the upstream default branch without executing that branch.

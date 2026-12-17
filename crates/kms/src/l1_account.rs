@@ -36,11 +36,13 @@
 //!
 //! # Addresses
 //!
-//! The [public devnet](https://github.com/starkware-libs/starknet-l1/tree/394f72fa921314a16971de754ad4e30bd4e31fa2)
+//! The [public devnet][1]
 //! uses [`l1_address`] as the key hash and the implicit single-key address.
 //! Retain the account address after key rotation. A new key has its own
 //! hash and signs for the existing address.
 //! These development network rules may change before launch.
+//!
+//! [1]: https://github.com/starkware-libs/starknet-l1/tree/394f72fa921314a16971de754ad4e30bd4e31fa2
 //!
 //! # Signing
 //!

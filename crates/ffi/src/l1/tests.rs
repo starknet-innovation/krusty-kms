@@ -6,8 +6,8 @@ use krusty_kms::l1_devnet::{
 };
 use std::ptr::{null, null_mut};
 
-const WORDS: &[u8] =
-    b"abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+const WORDS: &[u8] = b"abandon abandon abandon abandon abandon abandon \
+                       abandon abandon abandon abandon abandon about";
 const HASH: [u8; 32] = [17; 32];
 
 #[test]

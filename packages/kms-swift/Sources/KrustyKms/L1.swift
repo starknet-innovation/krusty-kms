@@ -50,7 +50,8 @@ extension Kms {
         try withL1Text(mnemonic) { words, wordsLen in
             try withL1Text(passphrase ?? "") { pass, passLen in
                 try l1Output(32) { out, cap, written in
-                    kms_l1_public_key(words, wordsLen, pass, passLen, tag, accountIndex, out, cap, written)
+                    kms_l1_public_key(
+                        words, wordsLen, pass, passLen, tag, accountIndex, out, cap, written)
                 }
             }
         }
@@ -90,7 +91,8 @@ extension Kms {
 
     /// Sign a locally computed transaction hash. Run signing off the UI thread.
     public static func authorizeL1Transaction(
-        mnemonic: String, passphrase: String? = nil, tag: UInt32, accountIndex: UInt32, hash: [UInt8]
+        mnemonic: String, passphrase: String? = nil, tag: UInt32,
+        accountIndex: UInt32, hash: [UInt8]
     ) throws -> [UInt8] {
         try withL1Text(mnemonic) { words, wordsLen in
             try withL1Text(passphrase ?? "") { pass, passLen in
@@ -107,7 +109,8 @@ extension Kms {
     public static func verifyL1Authorization(authorization: [UInt8], hash: [UInt8]) throws -> Bool {
         try requireL1()
         var valid: UInt8 = 0
-        try check(kms_verify_l1_authorization(authorization, authorization.count, hash, hash.count, &valid))
+        try check(kms_verify_l1_authorization(
+            authorization, authorization.count, hash, hash.count, &valid))
         return valid == 1
     }
 

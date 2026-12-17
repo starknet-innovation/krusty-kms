@@ -1,5 +1,5 @@
 //! The public Starknet L1 development network at
-//! [394f72f](https://github.com/starkware-libs/starknet-l1/tree/394f72fa921314a16971de754ad4e30bd4e31fa2).
+//! [394f72f][1].
 //! Pin the network revision in a wallet. Development formats can change
 //! even when the version byte stays the same. Choose this module for the
 //! pinned node's `action_v1`. [`crate::l1_transaction`] has a different
@@ -25,6 +25,8 @@
 //! account state to establish signer identity and enforce the
 //! additional network, role and configuration constraints. Nonce freshness,
 //! balances, active alerts and pending changes remain the node's decision.
+//!
+//! [1]: https://github.com/starkware-libs/starknet-l1/tree/394f72fa921314a16971de754ad4e30bd4e31fa2
 
 mod change;
 mod codec;

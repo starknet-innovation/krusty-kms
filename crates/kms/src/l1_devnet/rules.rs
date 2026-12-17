@@ -80,10 +80,11 @@ impl NetworkRules {
         self.check_parameters()?;
         definition.check_address(address)?;
         let transfer = definition.transfer_delay_seconds();
+        let recovery = definition.recovery_delay();
         if (definition.guardian().is_some() && transfer < self.min_transfer_seconds)
             || transfer > self.max_transfer_seconds
             || definition.owner_delay_seconds() > self.max_owner_seconds
-            || matches!(definition.recovery_delay(), RecoveryDelay::After(s) if s > self.max_recovery_seconds)
+            || matches!(recovery, RecoveryDelay::After(s) if s > self.max_recovery_seconds)
         {
             return Err(invalid("delays outside network bounds"));
         }

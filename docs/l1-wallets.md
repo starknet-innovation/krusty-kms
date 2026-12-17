@@ -117,25 +117,35 @@ export SPQ_WATCHTOWER="$node_dir/target/release/examples/l1_watchtower"
 bash tools/check.sh l1-devnet
 ```
 
-The test runs one network for each of tags 1–4, then a network allowing
-all four with a tag 3 owner and a tag 4 guardian. Each run checks eleven
-IDs and waits for inclusion.
-It reads the sender's nonce before signing each wallet JSON request. The
+The suite starts six networks. It reads the sender's nonce before signing
+each wallet JSON request and checks the ID returned by the node. The
 nonce must advance by one on inclusion and stay unchanged on rejection.
+
+The first five runs each check eleven inclusions. They exercise each of tags
+1–4 alone, then a tag 3 owner and tag 4 guardian on a network allowing all four.
 
 - Mining funds the sender. It pays a recipient and a second account, rotates
   its key and pays again. The second account also spends.
 - The owner adds a guardian. They co-sign a delayed transfer. The guardian
   requests recovery. Check the immediate cancellation count and pending
   key. The owner then submits an empty change that supersedes the recovery.
-  The test ends before the three-minute delay elapses.
+  These runs check supersession while the recovery is pending.
 - The node's public genesis fixture signs one setup change to install a
   Krusty key on the local watchtower. Krusty checks the owner's address,
   signature and requested change against the watchtower listed by the node.
   Krusty signs the alerts. The test checks the level, escalation and expiry.
 
-The test also requires rejection of a damaged signature, a revoked key, an
+Each run requires rejection of a damaged signature, a revoked key, an
 unlisted watchtower, a missing guardian and a repeated alert level.
+
+The sixth run pairs a tag 1 owner with a tag 3 guardian, whose signatures
+have different lengths. Two guarded accounts request payments to the same
+recipient. Recovery cancels only the second payment. The test waits up to
+five minutes for the first payment to settle and the key change to take
+effect. It checks the node's block time, both transaction statuses and the
+recipient's final balance. The old key must fail and the recovered key must
+authorize the next change. This run checks seven inclusions and one refusal.
+
 See [fixture provenance](../crates/kms/tests/fixtures/README.md) and the
 [design record](design/2026-12-16-starknet-l1-wallets.md) before updating the pin.
 
