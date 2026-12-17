@@ -20,7 +20,7 @@ def main():
     args = parser.parse_args()
     report = {"backend": "native", "status": "failed", "mode": args.mode,
               "platform": platform.system(), "architecture": platform.machine(),
-              "toolchain": args.toolchain, "profile": "release", "opt_level": 3,
+              "toolchain": args.toolchain, "profile": "release", "opt_level": 3, "codegen_units": 1,
               "snapshot_bytes": 65536, "protected_scrub_bytes": 32768,
               "iterations": 4, "operations": ["encode", "validate", "seed"],
               "records": []}

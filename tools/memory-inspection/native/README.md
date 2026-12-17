@@ -4,8 +4,11 @@ This standalone, unpublished harness checks optimized `krusty-kms` code on
 macOS/Linux, aarch64/x86_64. It requires Python 3, rustup, a C compiler and `ar`.
 Unsupported systems or denied/partial OS reads fail; they never count as clean.
 The committed standalone lockfile pins dependencies. Build profile is release
-(`opt-level=3`, debug information retained); reports include `rustc -vV`, the C
-compiler, OS and architecture. It is separate from production crate features.
+(`opt-level=3`, one codegen unit, debug information retained); reports include
+`rustc -vV`, the C compiler, OS and architecture. It is separate from production
+crate features. One codegen unit is used because the sixteen-unit control was
+observed to change with code elsewhere in `krusty-kms`; a build with more units
+is not what is measured (see Limits).
 
 The common memory-inspection runner supplies clean and control source snapshots.
 For either snapshot:
@@ -65,3 +68,19 @@ therefore mandatory. It does not scan heap allocations, active caller frames,
 other threads, or storage below the 64 KiB window. It does not exercise invalid
 mnemonic/error paths, random mnemonic generation, or the C ABI. WASM inspection
 is a separate backend with its own range and ownership rules.
+
+The harness builds with one codegen unit, not Cargo's default of sixteen for a
+release build. With sixteen, adding an unrelated module to `krusty-kms` was
+observed on Linux x86_64 (rustc 1.100.1) to leave no remnant in the control for
+seed derivation from a 24-word phrase, while the scrubbed build still showed
+none; with one unit the control passed with and without that module, with
+the same remnants for that case. The clean result is therefore evidence for a
+one-unit build. A sixteen-unit build was observed clean in that comparison and
+is not gated.
+
+On Linux x86_64 the control for that case was observed to rest on one
+incidental stack copy of the seed, so a compiler update or a change to the
+seed path can still empty it. A "vacuous control" failure while the clean
+build shows no match is a loss of the test's sensitivity, not evidence that
+scrubbing regressed. It still fails the run: without a working control a clean
+result proves nothing.

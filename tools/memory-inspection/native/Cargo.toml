@@ -19,3 +19,7 @@ zeroize = "1.9"
 
 [profile.release]
 debug = true
+# One unit, as the WASM probe builds. With the default sixteen, an unrelated
+# addition to `krusty-kms` was observed to leave the no-scrub control with no
+# remnant for one case. See the README's Limits.
+codegen-units = 1
