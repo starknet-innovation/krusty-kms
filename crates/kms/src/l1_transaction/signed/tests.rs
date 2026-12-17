@@ -118,10 +118,10 @@ const PIN_BOTH: &str = "ce2ff71a378d09926aed3b79d72d438baae3e3f3c76e631042b21fa7
 const PIN_SENDER: &str = "eebd43628ac2d0bad4278d08a2768f865bcb8d8c1b0ff76ac924c8e2b6d7eb36";
 const PIN_GUARDIAN: &str = "5deadd83d6416de62d752e61f580e93947ae8e36daa0b5df1a17a211be5e4a08";
 
-/// Thirteen well-formed entries by increasing key: only the count is wrong.
-fn thirteen(list: &mut Vec<Vec<u8>>) {
+/// `count` well-formed entries by increasing key, none of which verifies.
+fn many(list: &mut Vec<Vec<u8>>, count: u8) {
     let entry = list[0].clone();
-    *list = (0..13)
+    *list = (0..count)
         .map(|i| {
             let mut entry = entry.clone();
             entry[1] = i;
@@ -143,8 +143,8 @@ fn lists_that_break_a_rule_neither_encode_nor_decode() {
             edited(|t| twice(&mut t.guardian)),
             "guardian authorizations",
         ),
-        (edited(|t| thirteen(&mut t.sender)), "13 sender"),
-        (edited(|t| thirteen(&mut t.guardian)), "13 guardian"),
+        (edited(|t| many(&mut t.sender, 13)), "13 sender"),
+        (edited(|t| many(&mut t.guardian, 13)), "13 guardian"),
     ];
     for (transaction, why) in broken {
         let error = transaction.encode(NETWORK).unwrap_err();
@@ -158,13 +158,46 @@ fn lists_that_break_a_rule_neither_encode_nor_decode() {
         assert!(error.to_string().contains(why), "{error}");
     }
     // The order is of the keys, not of the whole entries: the same key with
-    // another signature is the same signer.
-    let same_key = edited(|t| {
-        t.sender[1] = t.sender[0].clone();
-        *t.sender[1].last_mut().unwrap() ^= 1;
-    });
-    let error = same_key.encode(NETWORK).unwrap_err();
-    assert!(error.to_string().contains("strictly increase"), "{error}");
+    // another signature is the same signer, whichever comes first.
+    for first in [0, 1] {
+        let same_key = edited(|t| {
+            t.sender[1] = t.sender[0].clone();
+            *t.sender[first].last_mut().unwrap() ^= 1;
+        });
+        assert_ne!(same_key.sender[0], same_key.sender[1]);
+        let error = same_key.encode(NETWORK).unwrap_err();
+        assert!(error.to_string().contains("strictly increase"), "{error}");
+        let error = decode_error(&written(&same_key));
+        assert!(error.to_string().contains("strictly increase"), "{error}");
+    }
+}
+
+/// What passes the rules on the lists reaches verification: twelve entries
+/// in a list, and entries of the 128s schemes, which are shorter. Their
+/// signatures are made up, so verification is where they stop.
+#[test]
+fn lists_at_the_cap_and_of_every_scheme_are_read_and_verified() {
+    let of_scheme = |scheme: L1Scheme| {
+        let mut entry = vec![0; scheme.authorization_bytes()];
+        entry[0] = scheme.tag();
+        entry
+    };
+    let short = [L1Scheme::SlhDsaSha2_128s, L1Scheme::SlhBlake2s128s].map(of_scheme);
+    assert!(short[0].len() < SIGNED.sender[0].len());
+    let read = [
+        edited(|t| many(&mut t.sender, 12)),
+        edited(|t| many(&mut t.guardian, 12)),
+        // Between two entries of the longer schemes, and alone.
+        edited(|t| t.guardian = short.to_vec()),
+        edited(|t| t.sender.insert(0, short[1].clone())),
+        edited(|t| t.sender = vec![short[0].clone()]),
+    ];
+    for transaction in read {
+        let error = transaction.encode(NETWORK).unwrap_err();
+        assert!(matches!(error, KmsError::CryptoError(_)), "{error}");
+        let error = decode_error(&written(&transaction));
+        assert!(matches!(error, KmsError::CryptoError(_)), "{error}");
+    }
 }
 
 /// An entry that is not a tag, a key and a signature of the tag's scheme
@@ -266,8 +299,18 @@ fn malformed_transactions_do_not_decode() {
         );
         assert!(error.to_string().contains(why), "{why}: {error}");
     }
-    // No prefix of a transaction makes the decoder panic.
-    for cut in (0..valid.len()).step_by(valid.len() / 97) {
-        assert!(L1Transaction::decode(&valid[..cut], NETWORK).is_err());
+    // Prefixes are refused without a panic: every one up to the first key,
+    // those around the start of each later entry, and a sample of the rest.
+    let starts = [
+        count + 1 + entry,
+        guardian_count,
+        guardian_count + 1 + entry,
+    ];
+    let cuts = (0..tag + 34)
+        .chain(starts.iter().flat_map(|&at| at - 2..at + 35))
+        .chain((0..valid.len()).step_by(valid.len() / 97));
+    for cut in cuts {
+        let error = decode_error(&valid[..cut]);
+        assert!(error.to_string().contains("end early"), "{cut}: {error}");
     }
 }

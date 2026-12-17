@@ -214,8 +214,22 @@ fn bodies_at_the_edge_of_a_rule_encode() {
         change(0, policy()),
         change(5, policy()),
         transfers(5, &[1; 16]),
-        // Either side of the sender, and the order is of whole addresses.
+        // Either side of the sender, and the order is of whole addresses,
+        // from the first byte: as integers the second pair would descend.
         paying(&[0xa9, 0xab]),
+        body(L1Action::Transfers {
+            triplet: 0,
+            transfers: [[1, 0xff], [2, 0]]
+                .map(|[first, rest]| {
+                    let mut recipient = address(rest);
+                    recipient[0] = first;
+                    L1Transfer {
+                        recipient,
+                        amount: 1,
+                    }
+                })
+                .to_vec(),
+        }),
         body(L1Action::Transfers {
             triplet: 0,
             transfers: [[0xaa, 0], [0xaa, 1]]

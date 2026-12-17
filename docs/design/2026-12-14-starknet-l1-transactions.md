@@ -323,14 +323,17 @@ For the signed transaction:
   bytes followed by the two lists, decode it back, and pin the SHA-256 of
   three encodings: both lists, the sender's alone, the guardian's alone.
   The pins are of Krusty's own output.
-- The reference, in the same throwaway program at `817082f`, decodes those
-  three encodings and one with two empty lists, and accepts each in
-  `verify_stateless`.
-- In the other direction, Krusty decodes and verifies a transaction the
-  reference built and signed: four owner authorizations of two schemes and
-  one guardian authorization at 128s.
-- The program compared the two on about 84,000 mutated or malformed signed
-  encodings. They agree on each: accepted, bad signature, or refused.
+- Outside the repository: the reference, in the same throwaway program at
+  `817082f`, decodes those three encodings and one with two empty lists,
+  and accepts each in `verify_stateless`.
+- Outside the repository, in the other direction: Krusty decodes and
+  verifies a transaction the reference built and signed, with four owner
+  authorizations of two schemes and one guardian authorization at 128s.
+- Outside the repository: the program compared the two on about 84,000
+  mutated or malformed signed encodings. They agree on each: accepted, bad
+  signature, or refused.
+- Twelve entries in a list, and made-up entries of the two 128s schemes,
+  are read at their length and refused only when verified.
 - Each rule on the lists is checked both ways: the transaction does not
   encode, and its bytes as a node would read them do not decode.
 - An authorization that does not verify is refused on encoding and on

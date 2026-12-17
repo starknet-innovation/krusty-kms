@@ -1,4 +1,4 @@
-//! The network's canonical encoding, as far as a transaction body uses it:
+//! The network's canonical encoding, as far as a transaction uses it:
 //! integers are fixed-width little-endian, a list is a one-byte count then
 //! its items, an optional field is one byte (0 absent, 1 present) then the
 //! value, a flag is one byte (0 or 1), and nothing is padded.
