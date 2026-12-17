@@ -323,8 +323,8 @@ For the signed transaction:
   bytes followed by the two lists, decode it back, and pin the SHA-256 of
   three encodings: both lists, the sender's alone, the guardian's alone.
   The pins are of Krusty's own output, and of the reference's: on its commit
-  `95a213b`, with its own derivation of a wallet's keys moved to one label
-  the same way, it derives the same four keys from the same four seeds and
+  `ca09052`, with its own derivation of a wallet's keys moved to the same
+  label, it derives the same four keys from the same four seeds and
   signs the same hash into the same four authorizations, which assemble
   into the same three encodings.
 - Outside the repository: the reference, in the same throwaway program at

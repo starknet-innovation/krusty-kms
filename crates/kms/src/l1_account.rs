@@ -21,7 +21,7 @@
 //! ```text
 //! S    = BIP-39 seed of (mnemonic, passphrase)
 //! K    = SLIP-0021 node m/<label> of S
-//!        label = "Starknet L1 account/" || <scheme name> || "/" || decimal(i)
+//!        label = "Starknet L1 account:" || <scheme name> || ":" || decimal(i)
 //! seed = HMAC-SHA512(K, "<scheme name> keygen")[0..48]
 //!      = SK.seed || SK.prf || PK.seed            (FIPS 205 Algorithm 18)
 //! ```
@@ -32,8 +32,9 @@
 //! index is in decimal ASCII with no leading zero, so index 0 is `"0"` and
 //! every byte of a label is printable: a signer that takes a label as text,
 //! or that a zero byte would end, reads it whole. The label reads one way: no
-//! scheme name holds a `/`, and an index has one way to be written. It does
-//! not hold the `0x00` SLIP-0021 puts before a label.
+//! scheme name holds a `:`, and an index has one way to be written. Its parts
+//! are joined by colons, not the slashes SLIP-0021 writes between the labels
+//! of a path. It does not hold the `0x00` SLIP-0021 puts before a label.
 //!
 //! The scheme name is in the label, so no secret is ever used under two hash
 //! functions or two parameter sets. No network is in the label: one mnemonic
@@ -121,10 +122,11 @@ pub const L1_MAX_AUTHORIZATION_BYTES: usize = {
 const BIP39_SEED_BYTES: usize = 64;
 
 /// What every account's SLIP-0021 label starts with.
-const SLIP21_LABEL_PREFIX: &[u8] = b"Starknet L1 account/";
+const SLIP21_LABEL_PREFIX: &[u8] = b"Starknet L1 account:";
 /// Between the scheme name and the account index in a label. No scheme name
-/// holds it.
-const SLIP21_LABEL_SEPARATOR: u8 = b'/';
+/// holds it. Not a slash, which SLIP-0021 writes between the labels of a
+/// path: the label is one, not a path of three.
+const SLIP21_LABEL_SEPARATOR: u8 = b':';
 const KEYGEN_SUFFIX: &[u8] = b" keygen";
 /// Context string of a transaction authorization.
 const TX_AUTHORIZATION_CONTEXT: &[u8; 24] = b"SNPQ/TX-AUTHORIZATION/v0";

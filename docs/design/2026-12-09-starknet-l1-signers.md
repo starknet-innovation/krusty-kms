@@ -70,7 +70,7 @@ SLIP-0021, as for the post-quantum account signers, under a label of its own:
 ```text
 S    = BIP-39 seed of (mnemonic, passphrase)
 K    = SLIP-0021 node m/<label> of S
-       label = "Starknet L1 account/" || <scheme name> || "/" || decimal(i)
+       label = "Starknet L1 account:" || <scheme name> || ":" || decimal(i)
 seed = HMAC-SHA512(K, "<scheme name> keygen")[0..48]
      = SK.seed || SK.prf || PK.seed            (FIPS 205 Algorithm 18)
 ```
@@ -91,8 +91,11 @@ seed = HMAC-SHA512(K, "<scheme name> keygen")[0..48]
   index below 2^24 would put a zero byte in the label, and a signer that
   takes the label as a string might end it there, giving every account one
   key.
-- The label reads one way: the prefix is fixed, no scheme name holds a `/`,
-  and an index has one way to be written. It does not hold the `0x00`
+- The label reads one way: the prefix is fixed, no scheme name holds a `:`,
+  and an index has one way to be written. Its parts are joined by colons and
+  not by slashes, which SLIP-0021 writes between the labels of a path: with
+  slashes the label would read as a path of three labels, which gives other
+  keys and no error. It does not hold the `0x00`
   SLIP-0021 puts before a label.
 - The scheme name is in the label, so no secret is used under two hash
   functions. An address already commits to its scheme
@@ -250,9 +253,8 @@ BLAKE2s scheme.
 - Derivation: fixed vectors from the BIP-39 test mnemonic, reproduced in full
   outside Krusty: Python for the derivation, then OpenSSL 4.1.1 for the SHA-2 key
   generation and, for the keys of all four schemes, the network's reference
-  implementation with its own derivation moved to one label the same way (on
-  its commit `95a213b`, which has the four schemes and was not in its public
-  repository then).
+  implementation with its own derivation moved to the same label (on its
+  commit `ca09052`, which was not in its public repository then).
 - The engine, before any L1 code: `pq_account`'s recorded vectors pass byte
   for byte at every step.
 - Still to do, with the WASM exports: the WASM build reproduces every vector

@@ -194,7 +194,7 @@ fn an_authorization_from_the_test_mnemonic_is_pinned() {
     );
     assert_eq!(
         hex::encode(Sha256::digest(&authorization)),
-        "c0313cf55a3eb0a953dcf896ddfd56cacf1fcba0ec7716cf1609810049639afc"
+        "75975888927d6319bf0ac16ab8269d973a3321158f3f09497b22c562e5fdc45c"
     );
     assert!(l1_verify_tx(&authorization, &tx_hash).unwrap());
     assert!(l1_authorize_tx("not a mnemonic", None, SCHEME, 0, &tx_hash).is_err());

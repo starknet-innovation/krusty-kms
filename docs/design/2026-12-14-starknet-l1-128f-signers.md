@@ -70,8 +70,8 @@ them as tags this build does not know.
 ### Keys
 
 The scheme's name is in its derivation label, so each 128f scheme has keys of
-its own: `"Starknet L1 account/SLH-BLAKE2s-128f/" || decimal(i)` and
-`"Starknet L1 account/SLH-DSA-SHA2-128f/" || decimal(i)`. A 128s key and a 128f key of one hash share no
+its own: `"Starknet L1 account:SLH-BLAKE2s-128f:" || decimal(i)` and
+`"Starknet L1 account:SLH-DSA-SHA2-128f:" || decimal(i)`. A 128s key and a 128f key of one hash share no
 secret. SLH-DSA's security argument is for one parameter set per key: the two
 sets would compute the same WOTS+ and FORS secrets from one `SK.seed` at
 every address both reach. No practical attack is known from that, since two
