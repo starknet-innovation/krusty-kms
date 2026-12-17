@@ -19,9 +19,10 @@ such a type shadow a built-in type (and rejects presets) while the pinned
 decoder resolves the built-in.
 
 The domain handling lives in `crates/kms/src/typed_data_domain.rs`, which keeps
-`typed_data.rs` and `typed_data_compat.rs` within their file-size ratchet. The
-source baselines only tighten: `typed_data.rs` drops from 391 to 386 lines,
-and `typed_data_compat.rs` (305 lines) falls under the soft limit and leaves
-the baseline. One test file is added to the baseline:
+`typed_data.rs` and `typed_data_compat.rs` within their file-size ratchet.
+`typed_data.rs` drops from 391 to 388 lines; it gains a doc line that a
+digest is chain-bound only if the domain declares `chainId`.
+`typed_data_compat.rs` (305 lines) falls under the soft limit and leaves the
+baseline. One test file is added to the baseline:
 `crates/kms/tests/typed_data_domain_rejections.rs` grows from 201 to 428 lines with the
 new domain-type rejection cases, which belong next to the existing ones.

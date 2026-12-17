@@ -120,6 +120,8 @@ impl<'de> Visitor<'de> for RejectDuplicateKeys {
 /// order or subset of `name`, `version`, `chainId` and `revision`. Unsupported
 /// or inconsistent documents, and domain or message values their types do not
 /// declare (other than the domain's `revision`), are rejected.
+///
+/// Chain-bound only if the domain declares `chainId`; its value is not checked.
 pub fn compute_typed_data_message_hash(
     typed_data_json: &str,
     account_address: &Felt,

@@ -93,6 +93,13 @@ All notable changes to the published Rust crates are documented here.
   as the domain type is still rejected. Undeclared domain values other than
   `revision` are still rejected, and digests of documents that are still
   accepted are unchanged (#276).
+  **Chain binding:** the function used to require `name`, `version` and
+  `chainId`, so every digest it returned was bound to a chain. Any domain
+  that does not declare `chainId` (for example only `name`) now hashes, and
+  that digest is not bound to any chain. The function never compared
+  `chainId` with a network. Rust and WASM (`computeTypedDataMessageHash`) callers that relied
+  on the old requirement must now check that the domain declares `chainId`
+  equal to the active chain's ID before signing.
 
 - `compute_typed_data_message_hash` now rejects some documents it used to hash,
   which starknet.js either rejects or could hash differently: a `types` entry
