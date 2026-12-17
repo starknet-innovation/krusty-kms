@@ -73,6 +73,11 @@ pub(super) const SIGNATURE_FELTS: usize = 2 * PACKED_FELTS + 2;
 
 type Poly = [u16; DEGREE];
 
+/// Match the OZ hint verifier's canonical, nonzero public key check.
+pub(super) fn valid_public_key(key: &[Felt]) -> bool {
+    key.len() == PUBLIC_KEY_FELTS && key.iter().any(|x| *x != Felt::ZERO) && unpack(key).is_some()
+}
+
 /// Verifies as the contract's `Falcon512ShakeVerifier` does: canonical
 /// packing, salts below 2^160, `NTT(s1) ∘ NTT(h) = NTT(hint)`, and
 /// `||point - hint||^2 + ||s1||^2` within the bound over centered values.

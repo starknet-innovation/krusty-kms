@@ -20,6 +20,25 @@ typedef _ElgamalEncryptFn = int Function(
     int outProofJsonLen,
     Pointer<Size> outProofJsonWritten);
 
+/// Opaque authority to access one native account.
+class AccountHandle {
+  final int _low;
+  final int _high;
+
+  const AccountHandle._(this._low, this._high);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AccountHandle && _low == other._low && _high == other._high);
+
+  @override
+  int get hashCode => Object.hash(_low, _high);
+
+  @override
+  String toString() => 'AccountHandle(<opaque>)';
+}
+
 class Kms {
   static Kms? _instance;
   late final KmsBindings _bindings;
@@ -83,6 +102,18 @@ class Kms {
   void _freeUtf8Secret(Pointer<Utf8> ptr, int byteLength) {
     if (ptr.address == 0) return;
     _secureFree(ptr, byteLength);
+  }
+
+  T _withAccountHandle<T>(
+      AccountHandle handle, T Function(c.KmsAccountHandle) body) {
+    final nativeHandle = calloc<c.KmsAccountHandle>();
+    nativeHandle.ref.low = handle._low;
+    nativeHandle.ref.high = handle._high;
+    try {
+      return body(nativeHandle.ref);
+    } finally {
+      _secureFree(nativeHandle, sizeOf<c.KmsAccountHandle>());
+    }
   }
 
   String _dynamicString(int Function(Pointer<Uint8> out, int outLen, Pointer<Size> written) fn) {
@@ -156,17 +187,7 @@ class Kms {
   // Version
   // ---------------------------------------------------------------------------
 
-  (int, int) getAbiVersion() {
-    final pMajor = calloc<Uint32>();
-    final pMinor = calloc<Uint32>();
-    try {
-      _check(_bindings.getAbiVersion(pMajor, pMinor));
-      return (pMajor.value, pMinor.value);
-    } finally {
-      calloc.free(pMajor);
-      calloc.free(pMinor);
-    }
-  }
+  (int, int) getAbiVersion() => _bindings.getAbiVersion();
 
   String getVersionString() {
     return _dynamicString(_bindings.getVersionString);
@@ -576,16 +597,16 @@ class Kms {
     final mnemonicNative = _toNativeUtf8Secret(mnemonic);
     final passphraseNative = _toNativeUtf8Secret(passphrase);
     final pAddr = _feltToC(contractAddress, calloc);
-    final pHandle = calloc<Uint64>();
+    final pHandle = calloc<c.KmsAccountHandle>();
     try {
       _check(_bindings.accountCreateFromMnemonic(
           mnemonicNative.ptr.cast(), index, accountIndex, pAddr, passphraseNative.ptr.cast(), pHandle));
-      return AccountHandle(pHandle.value);
+      return AccountHandle._(pHandle.ref.low, pHandle.ref.high);
     } finally {
       _freeUtf8Secret(mnemonicNative.ptr, mnemonicNative.byteLength);
       _freeUtf8Secret(passphraseNative.ptr, passphraseNative.byteLength);
       calloc.free(pAddr);
-      calloc.free(pHandle);
+      _secureFree(pHandle, sizeOf<c.KmsAccountHandle>());
     }
   }
 
@@ -595,49 +616,54 @@ class Kms {
   ) {
     final pPrivateKey = _feltToC(privateKey, calloc);
     final pAddr = _feltToC(contractAddress, calloc);
-    final pHandle = calloc<Uint64>();
+    final pHandle = calloc<c.KmsAccountHandle>();
     try {
       _check(_bindings.accountCreateFromPrivateKey(pPrivateKey, pAddr, pHandle));
-      return AccountHandle(pHandle.value);
+      return AccountHandle._(pHandle.ref.low, pHandle.ref.high);
     } finally {
       _secureFree(pPrivateKey, sizeOf<c.KmsFelt>());
       calloc.free(pAddr);
-      calloc.free(pHandle);
+      _secureFree(pHandle, sizeOf<c.KmsAccountHandle>());
     }
   }
 
   AccountState accountGetState(AccountHandle handle) {
-    final pState = calloc<c.KmsAccountState>();
-    try {
-      _check(_bindings.accountGetState(handle.rawValue, pState));
-      return AccountState(
-        balanceLow: pState.ref.balanceLow,
-        balanceHigh: pState.ref.balanceHigh,
-        pendingBalanceLow: pState.ref.pendingBalanceLow,
-        pendingBalanceHigh: pState.ref.pendingBalanceHigh,
-        nonce: pState.ref.nonce,
-      );
-    } finally {
-      calloc.free(pState);
-    }
+    return _withAccountHandle(handle, (nativeHandle) {
+      final pState = calloc<c.KmsAccountState>();
+      try {
+        _check(_bindings.accountGetState(nativeHandle, pState));
+        return AccountState(
+          balanceLow: pState.ref.balanceLow,
+          balanceHigh: pState.ref.balanceHigh,
+          pendingBalanceLow: pState.ref.pendingBalanceLow,
+          pendingBalanceHigh: pState.ref.pendingBalanceHigh,
+          nonce: pState.ref.nonce,
+        );
+      } finally {
+        calloc.free(pState);
+      }
+    });
   }
 
   void accountUpdateState(AccountHandle handle, AccountState state) {
-    final pState = calloc<c.KmsAccountState>();
-    try {
-      pState.ref.balanceLow = state.balanceLow;
-      pState.ref.balanceHigh = state.balanceHigh;
-      pState.ref.pendingBalanceLow = state.pendingBalanceLow;
-      pState.ref.pendingBalanceHigh = state.pendingBalanceHigh;
-      pState.ref.nonce = state.nonce;
-      _check(_bindings.accountUpdateState(handle.rawValue, pState));
-    } finally {
-      calloc.free(pState);
-    }
+    _withAccountHandle(handle, (nativeHandle) {
+      final pState = calloc<c.KmsAccountState>();
+      try {
+        pState.ref.balanceLow = state.balanceLow;
+        pState.ref.balanceHigh = state.balanceHigh;
+        pState.ref.pendingBalanceLow = state.pendingBalanceLow;
+        pState.ref.pendingBalanceHigh = state.pendingBalanceHigh;
+        pState.ref.nonce = state.nonce;
+        _check(_bindings.accountUpdateState(nativeHandle, pState));
+      } finally {
+        calloc.free(pState);
+      }
+    });
   }
 
   void accountDestroy(AccountHandle handle) {
-    _check(_bindings.accountDestroy(handle.rawValue));
+    _withAccountHandle(
+        handle, (nativeHandle) => _check(_bindings.accountDestroy(nativeHandle)));
   }
 
   // ---------------------------------------------------------------------------
@@ -645,63 +671,73 @@ class Kms {
   // ---------------------------------------------------------------------------
 
   String generateFundProof(AccountHandle handle, String paramsJson) {
-    final pJson = paramsJson.toNativeUtf8(allocator: calloc);
-    try {
-      return _dynamicString(
-        (out, outLen, written) =>
-            _bindings.generateFundProof(handle.rawValue, pJson.cast(), out, outLen, written),
-      );
-    } finally {
-      calloc.free(pJson);
-    }
+    return _withAccountHandle(handle, (nativeHandle) {
+      final pJson = paramsJson.toNativeUtf8(allocator: calloc);
+      try {
+        return _dynamicString(
+          (out, outLen, written) => _bindings.generateFundProof(
+              nativeHandle, pJson.cast(), out, outLen, written),
+        );
+      } finally {
+        calloc.free(pJson);
+      }
+    });
   }
 
   String generateTransferProof(AccountHandle handle, String paramsJson) {
-    final pJson = paramsJson.toNativeUtf8(allocator: calloc);
-    try {
-      return _dynamicString(
-        (out, outLen, written) =>
-            _bindings.generateTransferProof(handle.rawValue, pJson.cast(), out, outLen, written),
-      );
-    } finally {
-      calloc.free(pJson);
-    }
+    return _withAccountHandle(handle, (nativeHandle) {
+      final pJson = paramsJson.toNativeUtf8(allocator: calloc);
+      try {
+        return _dynamicString(
+          (out, outLen, written) => _bindings.generateTransferProof(
+              nativeHandle, pJson.cast(), out, outLen, written),
+        );
+      } finally {
+        calloc.free(pJson);
+      }
+    });
   }
 
   String generateRolloverProof(AccountHandle handle, String paramsJson) {
-    final pJson = paramsJson.toNativeUtf8(allocator: calloc);
-    try {
-      return _dynamicString(
-        (out, outLen, written) =>
-            _bindings.generateRolloverProof(handle.rawValue, pJson.cast(), out, outLen, written),
-      );
-    } finally {
-      calloc.free(pJson);
-    }
+    return _withAccountHandle(handle, (nativeHandle) {
+      final pJson = paramsJson.toNativeUtf8(allocator: calloc);
+      try {
+        return _dynamicString(
+          (out, outLen, written) => _bindings.generateRolloverProof(
+              nativeHandle, pJson.cast(), out, outLen, written),
+        );
+      } finally {
+        calloc.free(pJson);
+      }
+    });
   }
 
   String generateWithdrawProof(AccountHandle handle, String paramsJson) {
-    final pJson = paramsJson.toNativeUtf8(allocator: calloc);
-    try {
-      return _dynamicString(
-        (out, outLen, written) =>
-            _bindings.generateWithdrawProof(handle.rawValue, pJson.cast(), out, outLen, written),
-      );
-    } finally {
-      calloc.free(pJson);
-    }
+    return _withAccountHandle(handle, (nativeHandle) {
+      final pJson = paramsJson.toNativeUtf8(allocator: calloc);
+      try {
+        return _dynamicString(
+          (out, outLen, written) => _bindings.generateWithdrawProof(
+              nativeHandle, pJson.cast(), out, outLen, written),
+        );
+      } finally {
+        calloc.free(pJson);
+      }
+    });
   }
 
   String generateRagequitProof(AccountHandle handle, String paramsJson) {
-    final pJson = paramsJson.toNativeUtf8(allocator: calloc);
-    try {
-      return _dynamicString(
-        (out, outLen, written) =>
-            _bindings.generateRagequitProof(handle.rawValue, pJson.cast(), out, outLen, written),
-      );
-    } finally {
-      calloc.free(pJson);
-    }
+    return _withAccountHandle(handle, (nativeHandle) {
+      final pJson = paramsJson.toNativeUtf8(allocator: calloc);
+      try {
+        return _dynamicString(
+          (out, outLen, written) => _bindings.generateRagequitProof(
+              nativeHandle, pJson.cast(), out, outLen, written),
+        );
+      } finally {
+        calloc.free(pJson);
+      }
+    });
   }
 
   // ---------------------------------------------------------------------------

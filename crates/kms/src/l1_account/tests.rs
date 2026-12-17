@@ -1,6 +1,7 @@
 //! Starknet L1 signer checks. `tests/fixtures/l1_account_vectors.json` is the
 //! output of `tools/l1-account-vectors.rs`, run in the network's `ledger_core`
-//! crate. An authorization is compared through its SHA-256.
+//! crate: two cases, each under every scheme of the reference. An
+//! authorization is compared through its SHA-256.
 
 use super::*;
 use serde::Deserialize;
@@ -30,13 +31,20 @@ fn bytes<const L: usize>(hex_text: &str) -> [u8; L] {
         .expect("fixture length")
 }
 
+/// The fixture's cases: two under each scheme.
 fn vectors() -> Vec<(L1Scheme, Vector)> {
     let vectors: Vec<Vector> = serde_json::from_str(VECTORS).unwrap();
-    assert_eq!(vectors.len(), 4);
-    vectors
+    assert_eq!(vectors.len(), 8);
+    let vectors: Vec<_> = vectors
         .into_iter()
         .map(|vector| (L1Scheme::from_tag(vector.tag).unwrap(), vector))
-        .collect()
+        .collect();
+    // Two cases under each scheme, so none is left unchecked.
+    for scheme in SCHEMES {
+        let cases = vectors.iter().filter(|(of, _)| *of == scheme).count();
+        assert_eq!(cases, 2, "{scheme:?}");
+    }
+    vectors
 }
 
 #[test]
@@ -104,68 +112,6 @@ fn keys_addresses_and_authorizations_match_the_reference() {
             "{scheme:?} authorization"
         );
         assert!(l1_verify_tx(&authorization, &tx_hash).unwrap());
-    }
-}
-
-/// The 128f schemes have no entry in the reference fixture, which predates
-/// them. These are the same two cases the fixture's tool makes, recorded from
-/// this implementation and reproduced outside it: SLH-BLAKE2s-128f by two
-/// Python implementations, one of them written from the source of the
-/// network's `ledger_core` alone by this change's reviewer, SLH-DSA-SHA2-128f
-/// by OpenSSL 4.1.1 (see the tool's header). The reference itself has not
-/// been run on them.
-#[test]
-fn the_128f_keys_addresses_and_authorizations_are_pinned() {
-    let expected = [
-        (
-            L1Scheme::SlhBlake2s128f,
-            [
-                (
-                    "0a079f61722f6992d40d1777000af86a",
-                    "8c2d04d6ca661ea3b1592fdbaabd4bb390a5996dfba0e798fbcb515328efb190",
-                    "ea1fb42f839a652cefc49ac37bd566a6fa1a47698dc099c71735ddd0290fc9aa",
-                ),
-                (
-                    "ac2f91dc6801f02a4f9c8160139e90ef",
-                    "8f4bda07129fd98861382b57656f9fe6608a9fee2477581f814c8efe9528b7b6",
-                    "bd3bbc12d9f49ec28b863aa545ba64fe8b488414acb0ba071df82150be114a68",
-                ),
-            ],
-        ),
-        (
-            L1Scheme::SlhDsaSha2_128f,
-            [
-                (
-                    "e0162108708242c8bb9e84102021181a",
-                    "c141a706b5d014a15f642402766ceb0dc101f9081f8d8b1ae7720d760211f0e0",
-                    "04ef442de43c544b7570b7137a3a18d6e0a291f52903f56e22a0c50f84c6bc44",
-                ),
-                (
-                    "0804f5274083573193812f23f993256a",
-                    "f5779f3811160b75a29e5ce38369c89ea96ebf0f43efb4cea9b1ec9d49333aa7",
-                    "46ceac1c0f829fb0e41c99019ea8b1670e84d593b767418f6288325fb166c500",
-                ),
-            ],
-        ),
-    ];
-    for (scheme, expected) in expected {
-        // The fixture holds each case once per 128s scheme, so every other entry
-        // is a new case. A fixture regenerated with more schemes changes this.
-        let cases = vectors().into_iter().step_by(2);
-        for ((_, vector), (pk_root, address, authorization_sha256)) in cases.zip(expected) {
-            let key = scheme.keygen(&bytes(&vector.seed)).unwrap();
-            let public_key = key.public_key();
-            assert_eq!(hex::encode(&public_key[N..]), pk_root, "{scheme:?}");
-            assert_eq!(hex::encode(l1_address(scheme, &public_key)), address);
-            let tx_hash = bytes(&vector.tx_hash);
-            let authorization = authorize(&key, &tx_hash).unwrap();
-            assert_eq!(
-                hex::encode(Sha256::digest(&authorization)),
-                authorization_sha256,
-                "{scheme:?}"
-            );
-            assert!(l1_verify_tx(&authorization, &tx_hash).unwrap());
-        }
     }
 }
 
@@ -282,18 +228,24 @@ fn keys_differ_by_scheme_and_index() {
     // PK.seed comes from the keygen seed, so it differs too, not only PK.root.
     assert_ne!(first[..N], key(SCHEME, 1)[..N]);
     assert_ne!(first[..N], key(L1Scheme::SlhBlake2s128s, 0)[..N]);
-    // The two parameter sets of one hash share no key either.
-    let (small, fast) = (L1Scheme::SlhBlake2s128s, L1Scheme::SlhBlake2s128f);
-    assert_ne!(key(small, 0)[..N], key(fast, 0)[..N]);
+    // No two schemes share either half of a key: the two parameter sets of
+    // one hash are as apart as two hashes are.
+    for (i, one) in SCHEMES.into_iter().enumerate() {
+        for other in &SCHEMES[i + 1..] {
+            let (one_key, other_key) = (key(one, 0), key(*other, 0));
+            assert_ne!(one_key[..N], other_key[..N], "{one:?} {other:?}");
+            assert_ne!(one_key[N..], other_key[N..], "{one:?} {other:?}");
+        }
+    }
 }
 
 #[test]
 fn an_address_commits_to_its_scheme() {
     let public_key = [3u8; L1_PUBLIC_KEY_BYTES];
-    assert_ne!(
-        l1_address(L1Scheme::SlhDsaSha2_128s, &public_key),
-        l1_address(L1Scheme::SlhBlake2s128s, &public_key)
-    );
+    let addresses = SCHEMES.map(|scheme| l1_address(scheme, &public_key));
+    for (i, address) in addresses.iter().enumerate() {
+        assert!(!addresses[i + 1..].contains(address), "{:?}", SCHEMES[i]);
+    }
 }
 
 /// The derivation mapping is a compatibility contract: these keys must not

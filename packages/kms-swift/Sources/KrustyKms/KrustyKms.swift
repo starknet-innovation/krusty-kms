@@ -89,11 +89,18 @@ public struct NostrKeyPair: Equatable {
     }
 }
 
-public struct AccountHandle: Equatable {
-    public let rawValue: UInt64
+public struct AccountHandle: Equatable, CustomStringConvertible, CustomReflectable {
+    public var description: String { "AccountHandle(<opaque>)" }
+    public var customMirror: Mirror { Mirror(self, children: [:], displayStyle: .struct) }
 
-    public init(rawValue: UInt64) {
-        self.rawValue = rawValue
+    fileprivate let cValue: KmsAccountHandle
+
+    fileprivate init(cValue: KmsAccountHandle) {
+        self.cValue = cValue
+    }
+
+    public static func == (lhs: AccountHandle, rhs: AccountHandle) -> Bool {
+        lhs.cValue.low == rhs.cValue.low && lhs.cValue.high == rhs.cValue.high
     }
 }
 
@@ -156,6 +163,26 @@ public enum CoinTypes {
 public enum Kms {
     private static func check(_ code: Int32) throws {
         if code != KMS_OK { throw KmsError.fromCode(code) }
+    }
+
+    /// Whether the loaded libkms reports the ABI major of the `kms.h` this
+    /// package was compiled against. Evaluated once.
+    private static let abiMajorMatches: Bool = {
+        var major: UInt32 = 0
+        var minor: UInt32 = 0
+        return kms_get_abi_version(&major, &minor) == KMS_OK
+            && major == UInt32(KMS_ABI_VERSION_MAJOR)
+    }()
+
+    /// Account handles are passed by value and their layout is tied to the ABI
+    /// major, so account creation (the only source of handles) refuses a
+    /// library built for another major.
+    private static func requireMatchingAbi() throws {
+        guard abiMajorMatches else {
+            throw KmsError.code(
+                KMS_ERR_INTERNAL,
+                "libkms ABI major version does not match this package")
+        }
     }
 
     /// Best-effort wipe of secret bytes before buffer release.
@@ -478,43 +505,45 @@ public enum Kms {
         contractAddress: Felt,
         passphrase: String = ""
     ) throws -> AccountHandle {
+        try requireMatchingAbi()
         var cAddr = contractAddress.toCValue()
-        var handle: KmsAccountHandle = 0
+        var handle = KmsAccountHandle()
         let rc = mnemonic.withCString { m in
             passphrase.withCString { p in
-                kms_account_create_from_mnemonic(m, index, accountIndex, &cAddr, p, &handle)
+                kms_account_create_from_mnemonic_v3(m, index, accountIndex, &cAddr, p, &handle)
             }
         }
         try check(rc)
-        return AccountHandle(rawValue: handle)
+        return AccountHandle(cValue: handle)
     }
 
     public static func accountCreateFromPrivateKey(
         privateKey: Felt,
         contractAddress: Felt
     ) throws -> AccountHandle {
+        try requireMatchingAbi()
         var cPrivateKey = privateKey.toCValue()
         var cAddr = contractAddress.toCValue()
-        var handle: KmsAccountHandle = 0
+        var handle = KmsAccountHandle()
         // Wipe the C-side copy of the private key once the FFI call returns.
         defer { secureZeroFelt(&cPrivateKey) }
-        try check(kms_account_create_from_private_key(&cPrivateKey, &cAddr, &handle))
-        return AccountHandle(rawValue: handle)
+        try check(kms_account_create_from_private_key_v3(&cPrivateKey, &cAddr, &handle))
+        return AccountHandle(cValue: handle)
     }
 
     public static func accountGetState(_ handle: AccountHandle) throws -> AccountState {
         var out = KmsAccountState()
-        try check(kms_account_get_state(handle.rawValue, &out))
+        try check(kms_account_get_state_v3(handle.cValue, &out))
         return AccountState(cValue: out)
     }
 
     public static func accountUpdateState(_ handle: AccountHandle, state: AccountState) throws {
         var cState = state.toCValue()
-        try check(kms_account_update_state(handle.rawValue, &cState))
+        try check(kms_account_update_state_v3(handle.cValue, &cState))
     }
 
     public static func accountDestroy(_ handle: AccountHandle) throws {
-        try check(kms_account_destroy(handle.rawValue))
+        try check(kms_account_destroy_v3(handle.cValue))
     }
 
     // MARK: - Proof generation
@@ -522,7 +551,7 @@ public enum Kms {
     public static func generateFundProof(handle: AccountHandle, paramsJson: String) throws -> String {
         try paramsJson.withCString { json in
             try dynamicString { out, outLen, outWritten in
-                kms_generate_fund_proof(handle.rawValue, json, out, outLen, outWritten)
+                kms_generate_fund_proof_v3(handle.cValue, json, out, outLen, outWritten)
             }
         }
     }
@@ -530,7 +559,7 @@ public enum Kms {
     public static func generateTransferProof(handle: AccountHandle, paramsJson: String) throws -> String {
         try paramsJson.withCString { json in
             try dynamicString { out, outLen, outWritten in
-                kms_generate_transfer_proof(handle.rawValue, json, out, outLen, outWritten)
+                kms_generate_transfer_proof_v3(handle.cValue, json, out, outLen, outWritten)
             }
         }
     }
@@ -538,7 +567,7 @@ public enum Kms {
     public static func generateRolloverProof(handle: AccountHandle, paramsJson: String) throws -> String {
         try paramsJson.withCString { json in
             try dynamicString { out, outLen, outWritten in
-                kms_generate_rollover_proof(handle.rawValue, json, out, outLen, outWritten)
+                kms_generate_rollover_proof_v3(handle.cValue, json, out, outLen, outWritten)
             }
         }
     }
@@ -546,7 +575,7 @@ public enum Kms {
     public static func generateWithdrawProof(handle: AccountHandle, paramsJson: String) throws -> String {
         try paramsJson.withCString { json in
             try dynamicString { out, outLen, outWritten in
-                kms_generate_withdraw_proof(handle.rawValue, json, out, outLen, outWritten)
+                kms_generate_withdraw_proof_v3(handle.cValue, json, out, outLen, outWritten)
             }
         }
     }
@@ -554,7 +583,7 @@ public enum Kms {
     public static func generateRagequitProof(handle: AccountHandle, paramsJson: String) throws -> String {
         try paramsJson.withCString { json in
             try dynamicString { out, outLen, outWritten in
-                kms_generate_ragequit_proof(handle.rawValue, json, out, outLen, outWritten)
+                kms_generate_ragequit_proof_v3(handle.cValue, json, out, outLen, outWritten)
             }
         }
     }

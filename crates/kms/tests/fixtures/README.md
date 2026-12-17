@@ -49,6 +49,8 @@ not by hand.
 `l1_transaction_vectors.json` holds bodies of Starknet L1 transactions with
 their canonical encoding and hash. It is the output of
 `tools/l1-transaction-vectors.py`, an implementation written from the source
-of the network's reference implementation and apart from Krusty's. It is not
-the reference's own output, which pins no vector for this format. Regenerate
-it with that tool, not by hand.
+of the network's reference implementation and apart from Krusty's. The
+reference, the `ledger_core` crate of `starknet-innovation/starknet-pq` at
+commit `2f9ce4b`, reproduced it: it decodes each encoding, encodes it back
+to the same bytes and gives the same hash. Regenerate the file with that
+tool, not by hand.

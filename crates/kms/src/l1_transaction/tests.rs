@@ -4,15 +4,19 @@
 //! written from the reference's source. [`cases`] builds the same bodies.
 
 use super::*;
+use crate::L1Scheme;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
 mod decoding;
+mod hash;
+mod rules;
 
 const VECTORS: &str = include_str!("../../tests/fixtures/l1_transaction_vectors.json");
 
 #[derive(Deserialize)]
 struct Vector {
+    network: String,
     encoding: String,
     tx_hash: String,
 }
@@ -26,14 +30,12 @@ fn address(byte: u8) -> [u8; L1_HASH_BYTES] {
     [byte; L1_HASH_BYTES]
 }
 
-fn body(signer_set: L1SignerSet, action: L1Action) -> L1ActionBody {
+fn body(action: L1Action) -> L1ActionBody {
     L1ActionBody {
-        network: 1,
         sender: address(0xaa),
         nonce: 7,
         price: 2_000_000_000,
         priority: 1_000_000_000,
-        signer_set,
         action,
         metadata: None,
     }
@@ -46,35 +48,99 @@ fn with_metadata(metadata: [u8; 32], body: L1ActionBody) -> L1ActionBody {
     }
 }
 
-fn owner(action: L1Action) -> L1ActionBody {
-    body(L1SignerSet::Owner, action)
-}
-
 fn one_transfer() -> L1ActionBody {
-    owner(L1Action::Transfers(vec![L1Transfer {
-        recipient: address(1),
-        amount: 1_000_000_000_000_000_000,
-    }]))
+    body(L1Action::Transfers {
+        triplet: 0,
+        transfers: vec![L1Transfer {
+            recipient: address(1),
+            amount: 1_000_000_000_000_000_000,
+        }],
+    })
 }
 
-fn change_everything() -> L1DefinitionChange {
-    L1DefinitionChange {
-        key_hashes: Some(vec![address(1), address(2), address(3)]),
-        threshold: Some(2),
-        transfer_delay_seconds: Some(180),
-        owner_delay_seconds: Some(86_400),
-        recovery_delay: Some(L1RecoveryDelay::After(604_800)),
-        watchtowers: Some(vec![address(0x10), address(0x11)]),
-        guardian: L1GuardianChange::Set(address(0x20)),
+/// The public key of the scheme with that tag whose bytes are all `byte`.
+fn public_key(tag: u8, byte: u8) -> L1PublicKey {
+    L1PublicKey {
+        scheme: L1Scheme::from_tag(tag).unwrap(),
+        bytes: [byte; 32],
     }
 }
 
-fn recovery_change() -> L1DefinitionChange {
-    L1DefinitionChange {
-        key_hashes: Some(vec![address(9)]),
-        threshold: Some(1),
-        ..Default::default()
+fn key(first: L1PublicKey, second: Option<L1PublicKey>) -> L1LogicalKey {
+    L1LogicalKey { first, second }
+}
+
+fn row(guardian_required: bool, owner_threshold: u8, delay: u8) -> L1Triplet {
+    L1Triplet {
+        guardian_required,
+        owner_threshold,
+        delay: L1Delay::from_tag(delay).unwrap(),
     }
+}
+
+fn change(triplet: u8, policy: L1AccountPolicy) -> L1ActionBody {
+    body(L1Action::ChangePolicy { triplet, policy })
+}
+
+/// Every list at its cap, every option present.
+fn full_policy() -> L1AccountPolicy {
+    L1AccountPolicy {
+        keys: (1..=12)
+            .map(|i| key(public_key(1, i), Some(public_key(2, 0x40 + i))))
+            .collect(),
+        transfer_triplets: vec![
+            row(false, 1, 0),
+            row(false, 12, 8),
+            row(true, 0, 1),
+            row(true, 1, 2),
+            row(true, 12, 3),
+            row(false, 2, 4),
+        ],
+        change_config_triplets: vec![
+            row(false, 1, 11),
+            row(true, 0, 10),
+            row(true, 12, 9),
+            row(false, 12, 0),
+            row(true, 3, 5),
+            row(false, 3, 6),
+        ],
+        guardian: Some(address(0x20)),
+        watchers: (0x10..0x16).map(address).collect(),
+        threshold_as_guardian: Some(12),
+        threshold_as_watcher: Some(12),
+    }
+}
+
+/// Keys of every scheme, in both orders of hash function, and the sender as
+/// its own watcher.
+fn mixed_scheme_policy() -> L1AccountPolicy {
+    L1AccountPolicy {
+        keys: vec![
+            key(public_key(2, 3), Some(public_key(4, 1))),
+            key(public_key(3, 0), None),
+            key(public_key(4, 9), Some(public_key(3, 8))),
+        ],
+        transfer_triplets: vec![row(false, 2, 0)],
+        change_config_triplets: vec![row(false, 3, 7)],
+        guardian: None,
+        watchers: vec![address(0xaa)],
+        threshold_as_guardian: None,
+        threshold_as_watcher: Some(1),
+    }
+}
+
+fn guardian_only_policy() -> L1AccountPolicy {
+    L1AccountPolicy {
+        transfer_triplets: vec![row(true, 0, 0)],
+        change_config_triplets: vec![row(true, 0, 0), row(false, 1, 11)],
+        guardian: Some(address(0x20)),
+        threshold_as_guardian: None,
+        ..L1AccountPolicy::single_key(public_key(1, 1))
+    }
+}
+
+fn alert(tag: u8) -> L1ActionBody {
+    body(L1Action::Alert(L1Delay::from_tag(tag).unwrap()))
 }
 
 /// The fixture's bodies, by name.
@@ -85,50 +151,28 @@ fn cases() -> Vec<(&'static str, L1ActionBody)> {
             amount: u128::MAX - u128::from(i) + 1,
         })
         .collect();
-    let change = L1Action::ChangeDefinition;
+    let single_key = L1AccountPolicy::single_key(public_key(2, 1));
     vec![
         ("one_transfer", one_transfer()),
         (
-            "sixteen_transfers_both",
+            "sixteen_transfers",
             L1ActionBody {
-                network: u64::MAX,
                 nonce: u64::MAX,
                 price: u128::MAX,
                 priority: u128::MAX,
-                ..body(L1SignerSet::Both, L1Action::Transfers(sixteen))
+                ..body(L1Action::Transfers {
+                    triplet: 5,
+                    transfers: sixteen,
+                })
             },
         ),
-        ("change_nothing", owner(change(Default::default()))),
-        (
-            "change_everything_both",
-            body(L1SignerSet::Both, change(change_everything())),
-        ),
-        (
-            "change_full_lists",
-            owner(change(L1DefinitionChange {
-                key_hashes: Some((1..=8).map(address).collect()),
-                threshold: Some(255),
-                transfer_delay_seconds: Some(u64::MAX),
-                owner_delay_seconds: Some(u64::MAX - 1),
-                recovery_delay: Some(L1RecoveryDelay::After(u64::MAX - 2)),
-                watchtowers: Some((0x11..=0x18).map(address).collect()),
-                guardian: L1GuardianChange::Keep,
-            })),
-        ),
-        (
-            "change_clear_guardian",
-            owner(change(L1DefinitionChange {
-                recovery_delay: Some(L1RecoveryDelay::Never),
-                guardian: L1GuardianChange::Clear,
-                ..Default::default()
-            })),
-        ),
-        (
-            "recovery",
-            body(L1SignerSet::Guardian, change(recovery_change())),
-        ),
-        ("alert_high", owner(L1Action::Alert(3))),
-        ("alert_none", owner(L1Action::Alert(0))),
+        ("single_key_policy", change(0, single_key)),
+        ("full_policy", change(5, full_policy())),
+        ("mixed_scheme_policy", change(1, mixed_scheme_policy())),
+        ("guardian_only_policy", change(0, guardian_only_policy())),
+        ("alert_two_weeks", alert(9)),
+        ("alert_two_hours", alert(3)),
+        ("alert_clear", alert(0)),
         (
             "transfer_metadata",
             with_metadata(core::array::from_fn(|i| i as u8), one_transfer()),
@@ -137,23 +181,10 @@ fn cases() -> Vec<(&'static str, L1ActionBody)> {
             "transfer_metadata_zeros",
             with_metadata([0; 32], one_transfer()),
         ),
+        ("alert_metadata", with_metadata([0x5a; 32], alert(5))),
         (
-            "recovery_metadata",
-            with_metadata(
-                [0xff; 32],
-                body(L1SignerSet::Guardian, change(recovery_change())),
-            ),
-        ),
-        (
-            "alert_metadata",
-            with_metadata([0x5a; 32], owner(L1Action::Alert(2))),
-        ),
-        (
-            "change_everything_both_metadata",
-            with_metadata(
-                [0x77; 32],
-                body(L1SignerSet::Both, change(change_everything())),
-            ),
+            "full_policy_metadata",
+            with_metadata([0x77; 32], change(5, full_policy())),
         ),
     ]
 }
@@ -165,10 +196,11 @@ fn bodies_encode_hash_and_decode_as_the_second_implementation_does() {
     assert_eq!(cases.len(), fixture.vectors.len());
     for (name, body) in cases {
         let vector = &fixture.vectors[name];
+        let network: u64 = vector.network.parse().unwrap();
         let encoding = hex::decode(&vector.encoding).unwrap();
         assert_eq!(body.encode().unwrap(), encoding, "{name}");
         assert_eq!(
-            hex::encode(body.tx_hash().unwrap()),
+            hex::encode(body.tx_hash(network).unwrap()),
             vector.tx_hash,
             "{name}"
         );
@@ -182,18 +214,17 @@ fn bodies_encode_hash_and_decode_as_the_second_implementation_does() {
 fn a_transfer_is_laid_out_field_by_field() {
     let encoding = one_transfer().encode().unwrap();
     let mut expected = vec![1];
-    expected.extend_from_slice(&1u64.to_le_bytes());
     expected.extend_from_slice(&[0xaa; 32]);
     expected.extend_from_slice(&7u64.to_le_bytes());
     expected.extend_from_slice(&2_000_000_000u128.to_le_bytes());
     expected.extend_from_slice(&1_000_000_000u128.to_le_bytes());
-    expected.extend_from_slice(&[0, 0]);
-    expected.extend_from_slice(&1u32.to_le_bytes());
+    // The action, the triplet's position, the count.
+    expected.extend_from_slice(&[0, 0, 1]);
     expected.extend_from_slice(&[1; 32]);
     expected.extend_from_slice(&1_000_000_000_000_000_000u128.to_le_bytes());
     expected.push(0);
     assert_eq!(encoding, expected);
-    assert_eq!(encoding.len(), 136);
+    assert_eq!(encoding.len(), 125);
 
     // With metadata, the last byte becomes 1 and the 32 bytes follow.
     let metadata = [0x5a; 32];
@@ -203,92 +234,101 @@ fn a_transfer_is_laid_out_field_by_field() {
     assert_eq!(with, expected);
 }
 
+/// A policy change, likewise.
 #[test]
-fn the_hash_commits_to_every_field() {
-    let base = one_transfer();
-    let hash = base.tx_hash().unwrap();
-    let mut changed = vec![base.clone(); 9];
-    changed[0].network = 2;
-    changed[1].sender = address(0xab);
-    changed[2].nonce = 8;
-    changed[3].price = 2_000_000_001;
-    changed[4].priority = 1;
-    changed[5].signer_set = L1SignerSet::Both;
-    changed[6].action = L1Action::Alert(1);
-    changed[7].metadata = Some([0; 32]);
-    changed[8].metadata = Some([1; 32]);
-    assert_ne!(changed[7].tx_hash().unwrap(), changed[8].tx_hash().unwrap());
-    for other in changed {
-        assert_ne!(other.tx_hash().unwrap(), hash, "{other:?}");
-    }
+fn a_policy_is_laid_out_field_by_field() {
+    let encoding = change(1, mixed_scheme_policy()).encode().unwrap();
+    let mut expected = one_transfer().encode().unwrap()[..73].to_vec();
+    // The action, the triplet's position, then three keys.
+    expected.extend_from_slice(&[1, 1, 3]);
+    expected.extend_from_slice(&[2, 2]);
+    expected.extend_from_slice(&[3; 32]);
+    expected.push(4);
+    expected.extend_from_slice(&[1; 32]);
+    expected.extend_from_slice(&[1, 3]);
+    expected.extend_from_slice(&[0; 32]);
+    expected.extend_from_slice(&[2, 4]);
+    expected.extend_from_slice(&[9; 32]);
+    expected.push(3);
+    expected.extend_from_slice(&[8; 32]);
+    // One transfer triplet, one policy change triplet, no guardian.
+    expected.extend_from_slice(&[1, 0, 2, 0]);
+    expected.extend_from_slice(&[1, 0, 3, 7]);
+    expected.push(0);
+    // One watcher, no threshold as guardian, a threshold as watcher of 1.
+    expected.push(1);
+    expected.extend_from_slice(&[0xaa; 32]);
+    expected.extend_from_slice(&[0, 1, 1]);
+    // No metadata.
+    expected.push(0);
+    assert_eq!(encoding, expected);
 }
 
-fn refused(body: &L1ActionBody) -> String {
-    let error = body.check().unwrap_err();
-    assert!(matches!(error, KmsError::SerializationError(_)));
-    assert_eq!(body.encode().unwrap_err().to_string(), error.to_string());
-    assert_eq!(body.tx_hash().unwrap_err().to_string(), error.to_string());
-    error.to_string()
-}
-
-fn transfers(amounts: &[u128]) -> L1Action {
-    let transfer = |&amount| L1Transfer {
-        recipient: address(1),
-        amount,
+/// The one body the reference pins in its own tests
+/// (`ledger_core/src/transaction_kinds_test.rs` at `2f9ce4b`): its bytes, and
+/// its hash on network 42 at two triplet positions.
+#[test]
+fn the_body_the_reference_pins_has_its_bytes_and_hashes() {
+    let transfer = |triplet| L1ActionBody {
+        sender: address(0x11),
+        nonce: 7,
+        price: 5,
+        priority: 3,
+        action: L1Action::Transfers {
+            triplet,
+            transfers: vec![L1Transfer {
+                recipient: address(0x33),
+                amount: 1000,
+            }],
+        },
+        metadata: None,
     };
-    L1Action::Transfers(amounts.iter().map(transfer).collect())
+    let mut expected = vec![1];
+    expected.extend_from_slice(&[0x11; 32]);
+    expected.extend_from_slice(&7u64.to_le_bytes());
+    expected.extend_from_slice(&5u128.to_le_bytes());
+    expected.extend_from_slice(&3u128.to_le_bytes());
+    expected.extend_from_slice(&[0, 2, 1]);
+    expected.extend_from_slice(&[0x33; 32]);
+    expected.extend_from_slice(&1000u128.to_le_bytes());
+    expected.push(0);
+    assert_eq!(transfer(2).encode().unwrap(), expected);
+    assert_eq!(
+        hex::encode(transfer(2).tx_hash(42).unwrap()),
+        "e080c424854bb9647db900d56636672a6d63da92c9b7d329dcc37a2b0366fc32"
+    );
+    assert_eq!(
+        hex::encode(transfer(1).tx_hash(42).unwrap()),
+        "a71358eb768f8e23ed2f0dfcb422f7137ced3ed01a9800e9e0c43df8afaf9798"
+    );
 }
 
-fn guardian(action: L1Action) -> L1ActionBody {
-    body(L1SignerSet::Guardian, action)
-}
-
-/// A recovery that names one more field than it may, once per such field.
-fn recoveries_that_name_another_field() -> Vec<L1DefinitionChange> {
-    let mut changes = vec![recovery_change(); 5];
-    changes[0].transfer_delay_seconds = Some(1);
-    changes[1].owner_delay_seconds = Some(1);
-    changes[2].recovery_delay = Some(L1RecoveryDelay::Never);
-    changes[3].watchtowers = Some(vec![]);
-    changes[4].guardian = L1GuardianChange::Clear;
-    changes
+/// The preimage written out: the tag framed by its length, the network's id,
+/// then the body.
+#[test]
+fn the_hash_is_of_the_tag_the_network_and_the_body() {
+    let body = one_transfer();
+    let mut preimage = 17u32.to_le_bytes().to_vec();
+    preimage.extend_from_slice(b"SNPQ/TX/ACTION/v0");
+    preimage.extend_from_slice(&0x0102_0304_0506_0708u64.to_le_bytes());
+    preimage.extend_from_slice(&body.encode().unwrap());
+    let expected: [u8; 32] = Blake2s256::digest(&preimage).into();
+    assert_eq!(body.tx_hash(0x0102_0304_0506_0708).unwrap(), expected);
 }
 
 #[test]
-fn bodies_that_break_a_rule_do_not_encode() {
-    let lists = |key_hashes: usize, watchtowers: usize| {
-        owner(L1Action::ChangeDefinition(L1DefinitionChange {
-            key_hashes: Some(vec![address(1); key_hashes]),
-            watchtowers: Some(vec![address(1); watchtowers]),
-            ..Default::default()
-        }))
-    };
-    let mut rules = vec![
-        (owner(transfers(&[])), "no recipient"),
-        (owner(transfers(&[1; 17])), "more transfers"),
-        (owner(transfers(&[1, 0])), "no amount"),
-        (owner(L1Action::Alert(4)), "alert level"),
-        (
-            body(L1SignerSet::Both, L1Action::Alert(1)),
-            "not signed with",
-        ),
-        (guardian(L1Action::Alert(1)), "only a recovery"),
-        (guardian(transfers(&[1])), "only a recovery"),
-        (lists(9, 0), "9 key hashes"),
-        (lists(8, 9), "9 watchtowers"),
+fn delays_have_the_networks_tags_and_seconds() {
+    let seconds = [
+        0, 600, 1_800, 7_200, 21_600, 86_400, 172_800, 345_600, 604_800, 1_209_600, 2_419_200,
+        4_838_400,
     ];
-    for change in recoveries_that_name_another_field() {
-        let recovery = guardian(L1Action::ChangeDefinition(change));
-        rules.push((recovery, "a recovery changes only"));
+    for (tag, delay) in L1Delay::ALL.into_iter().enumerate() {
+        assert_eq!(usize::from(delay.tag()), tag);
+        assert_eq!(L1Delay::from_tag(tag as u8), Some(delay));
+        assert_eq!(delay.seconds(), seconds[tag]);
+        assert_eq!(delay.is_transfer_delay(), tag <= 8);
+        assert_eq!(delay.is_alert_level(), tag == 0 || (3..=9).contains(&tag));
     }
-    for (body, why) in rules {
-        let error = refused(&body);
-        assert!(error.contains(why), "{error}");
-    }
-    lists(8, 8).encode().unwrap();
-    for change in [recovery_change(), Default::default()] {
-        guardian(L1Action::ChangeDefinition(change))
-            .encode()
-            .unwrap();
-    }
+    assert_eq!(L1Delay::from_tag(12), None);
+    assert!(L1Delay::OneDay < L1Delay::TwoDays);
 }

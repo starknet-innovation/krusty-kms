@@ -6,6 +6,11 @@ All notable changes to the published Rust crates are documented here.
 
 ### Added
 
+- Native Starknet Falcon multisig account and
+  `krusty_kms::pq_account::multisig::FalconPolicy` for policy-bound approvals,
+  signature assembly and verification. Supports up to three signatures,
+  eight owners, quorum-authorized policy changes and SRC9 v2.
+
 - `krusty-kms` feature `pq-falcon-keys`: Falcon-512 key generation alone
   (`pq_public_key` and `pq_public_key_from_seed` for scheme 2), on the
   published `fn-dsa-comm` and `fn-dsa-kgen` 0.4.0. Unlike `pq-falcon`, it
@@ -18,7 +23,7 @@ All notable changes to the published Rust crates are documented here.
   network whose transactions carry an SLH-DSA signature. `L1Scheme` names a
   scheme of the network: SLH-DSA-SHA2-128s and SLH-DSA-SHA2-128f, or
   SLH-BLAKE2s-128s and SLH-BLAKE2s-128f, the network's own BLAKE2s
-  instantiation of SLH-DSA. `l1_public_key` and
+  instantiation of SLH-DSA at the same two parameter sets. `l1_public_key` and
   `l1_public_key_from_seed` derive the key of a scheme and account index, and
   `l1_address` gives the address of a key. The derivation mapping is a
   compatibility contract from this release on. The address is provisional:
@@ -34,19 +39,20 @@ All notable changes to the published Rust crates are documented here.
   `L1Scheme::authorization_bytes`, `L1_TX_HASH_BYTES` and
   `L1_MAX_AUTHORIZATION_BYTES` give the sizes.
 - `l1_transaction` in `krusty-kms`: the body of a Starknet L1 transaction
-  (`L1ActionBody`: transfers, a change to the account's definition, or an
-  alert, and 32 optional bytes of metadata), with `encode`, `decode`,
-  `check` and `tx_hash`, the hash
-  `l1_authorize_tx` signs. Encoding and decoding hold a body to rules the
-  network applies without reading state. The format is provisional: it
-  tracks the unreleased network's reference implementation and changes if
-  the network's does.
-- `L1Transaction` in `krusty-kms`: a body with the authorizations of its
-  signer set, with `encode` and `decode` for the bytes a node takes. Both
-  verify each authorization on the body's hash. They do not say whose keys
-  signed: the account's definition, in the network's state, does.
+  (`L1ActionBody`: transfers, a new policy for the account
+  (`L1AccountPolicy`), or an alert, and 32 optional bytes of metadata), with
+  `encode`, `decode`, `check` and `tx_hash(network)`, the hash
+  `l1_authorize_tx` signs. The network's id is in the hash and not in the
+  body's bytes. Encoding and decoding hold a body to the rules the network
+  applies with no state and no network parameter. The format is
+  provisional: it tracks the network's unreleased reference implementation
+  and changes if that does.
 
 ### Changed
+
+- The native KMS account ABI moves to version 3. Rebuild consumers with the
+  matching headers and library, use the `_v3` account and proof symbols, and
+  obtain opaque account handles through the wrapper factories.
 
 - Without the Falcon features, `pq_public_key` for Falcon-512 now fails with
   "Falcon-512 key generation needs the `pq-falcon-keys` feature", and

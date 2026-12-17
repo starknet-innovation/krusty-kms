@@ -42,16 +42,51 @@ static void secure_free(void *ptr, size_t len) {
     free(ptr);
 }
 
-static void throw_kms_error(JNIEnv *env, int32_t code) {
-    const char *msg = kms_error_message(code);
-    jclass ex = (*env)->FindClass(env, "io/krustykms/KmsException");
-    if (ex == NULL) {
-        ex = (*env)->FindClass(env, "java/lang/RuntimeException");
+/* Refuse to load against a libkms built for another ABI major.
+ * This bridge was compiled against kms.h at KMS_ABI_VERSION_MAJOR; struct
+ * layouts and by-value arguments differ across majors, so a mismatch must
+ * fail here, before any call can pass or receive a mis-sized value. */
+JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
+    (void)reserved;
+    JNIEnv *env = NULL;
+    if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK) return JNI_ERR;
+
+    uint32_t major = 0, minor = 0;
+    if (kms_get_abi_version(&major, &minor) != KMS_OK || major != KMS_ABI_VERSION_MAJOR) {
+        jclass cls = (*env)->FindClass(env, "java/lang/UnsatisfiedLinkError");
+        if (cls != NULL) {
+            char buf[128];
+            snprintf(buf, sizeof(buf),
+                "libkms ABI major %u does not match the major %u this JNI bridge targets",
+                (unsigned)major, (unsigned)KMS_ABI_VERSION_MAJOR);
+            (*env)->ThrowNew(env, cls, buf);
+        }
+        return JNI_ERR;
     }
-    if (ex != NULL) {
+    return JNI_VERSION_1_6;
+}
+
+/* Throw io.krustykms.KmsException(code). The class only has an (int)
+ * constructor, which builds its own message, so it must be constructed with
+ * NewObject; ThrowNew would look for a (String) constructor. If the class or
+ * constructor cannot be resolved, fall back to a RuntimeException that still
+ * carries the code. A failed NewObject leaves its own exception pending. */
+static void throw_kms_error(JNIEnv *env, int32_t code) {
+    jclass ex = (*env)->FindClass(env, "io/krustykms/KmsException");
+    jmethodID ctor = ex != NULL ? (*env)->GetMethodID(env, ex, "<init>", "(I)V") : NULL;
+    if (ctor != NULL) {
+        jthrowable obj = (jthrowable)(*env)->NewObject(env, ex, ctor, (jint)code);
+        if (obj != NULL) (*env)->Throw(env, obj);
+        return;
+    }
+
+    (*env)->ExceptionClear(env);
+    jclass fallback = (*env)->FindClass(env, "java/lang/RuntimeException");
+    if (fallback != NULL) {
+        const char *msg = kms_error_message(code);
         char buf[256];
         snprintf(buf, sizeof(buf), "kms error %d: %s", code, msg ? msg : "unknown");
-        (*env)->ThrowNew(env, ex, buf);
+        (*env)->ThrowNew(env, fallback, buf);
     }
 }
 
@@ -125,6 +160,28 @@ static jbyteArray felt_to_jbytearray(JNIEnv *env, const KmsFelt *felt) {
     if (arr == NULL) return NULL;
     (*env)->SetByteArrayRegion(env, arr, 0, 32, (const jbyte *)felt->bytes);
     return arr;
+}
+
+static KmsAccountHandle account_handle_from_jlongs(jlong low, jlong high) {
+    KmsAccountHandle handle = {
+        .low = (uint64_t)low,
+        .high = (uint64_t)high
+    };
+    return handle;
+}
+
+/* Allocate the long[2] that carries an account handle back to Java.
+ * Account creation calls this BEFORE creating the native account: once the
+ * account exists nothing may fail, or it would stay in the registry with no
+ * owner. Returns NULL with an OutOfMemoryError pending on failure. */
+static jlongArray new_account_handle_jlongarray(JNIEnv *env) {
+    return (*env)->NewLongArray(env, 2);
+}
+
+/* Store a handle into an array from new_account_handle_jlongarray; cannot fail. */
+static void set_account_handle_jlongarray(JNIEnv *env, jlongArray arr, KmsAccountHandle handle) {
+    jlong values[2] = {(jlong)handle.low, (jlong)handle.high};
+    (*env)->SetLongArrayRegion(env, arr, 0, 2, values);
 }
 
 /* Read exactly 32 bytes from a Java byte array into a felt.
@@ -243,7 +300,7 @@ static jstring string_dynamic_noarg(JNIEnv *env,
 /* Version / ABI                                                           */
 /* ====================================================================== */
 
-JNIEXPORT jintArray JNICALL Java_io_krustykms_KmsNative_getAbiVersion(
+JNIEXPORT jintArray JNICALL Java_io_krustykms_KmsNative_getAbiVersionV3(
     JNIEnv *env, jclass cls) {
     (void)cls;
     uint32_t major = 0, minor = 0;
@@ -811,60 +868,67 @@ JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_errorMessage(
 /* Account management                                                      */
 /* ====================================================================== */
 
-JNIEXPORT jlong JNICALL Java_io_krustykms_KmsNative_accountCreateFromMnemonic(
+JNIEXPORT jlongArray JNICALL Java_io_krustykms_KmsNative_accountCreateFromMnemonicV3(
     JNIEnv *env, jclass cls, jstring mnemonic, jint index,
     jint accountIndex, jbyteArray contractAddress, jstring passphrase) {
     (void)cls;
+    jlongArray out = new_account_handle_jlongarray(env);
+    if (out == NULL) return NULL;
     size_t m_cap = 0;
     char *m = require_utf8_chars(env, mnemonic, &m_cap);
-    if (m == NULL) return 0;
+    if (m == NULL) return NULL;
     size_t pp_cap = 0;
     char *pp = optional_utf8_chars(env, passphrase, &pp_cap);
     if (pp == NULL) {
         secure_free(m, m_cap);
-        return 0;
+        return NULL;
     }
     KmsFelt cAddr;
     if (jbytearray_to_felt(env, contractAddress, &cAddr)) {
         secure_free(m, m_cap);
         secure_free(pp, pp_cap);
-        return 0;
+        return NULL;
     }
-    KmsAccountHandle handle = 0;
+    KmsAccountHandle handle = {0};
 
-    int32_t rc = kms_account_create_from_mnemonic(
+    int32_t rc = kms_account_create_from_mnemonic_v3(
         m, (uint32_t)index, (uint32_t)accountIndex, &cAddr, pp, &handle);
 
     secure_free(m, m_cap);
     secure_free(pp, pp_cap);
 
-    if (rc != KMS_OK) { throw_kms_error(env, rc); return 0; }
-    return (jlong)handle;
+    if (rc != KMS_OK) { throw_kms_error(env, rc); return NULL; }
+    set_account_handle_jlongarray(env, out, handle);
+    return out;
 }
 
-JNIEXPORT jlong JNICALL Java_io_krustykms_KmsNative_accountCreateFromPrivateKey(
+JNIEXPORT jlongArray JNICALL Java_io_krustykms_KmsNative_accountCreateFromPrivateKeyV3(
     JNIEnv *env, jclass cls, jbyteArray privateKey,
     jbyteArray contractAddress) {
     (void)cls;
+    jlongArray out = new_account_handle_jlongarray(env);
+    if (out == NULL) return NULL;
     KmsFelt cPrivateKey, cAddr;
-    if (jbytearray_to_felt(env, privateKey, &cPrivateKey)) return 0;
+    if (jbytearray_to_felt(env, privateKey, &cPrivateKey)) return NULL;
     if (jbytearray_to_felt(env, contractAddress, &cAddr)) {
         secure_wipe(&cPrivateKey, sizeof(cPrivateKey));
-        return 0;
+        return NULL;
     }
-    KmsAccountHandle handle = 0;
+    KmsAccountHandle handle = {0};
 
-    int32_t rc = kms_account_create_from_private_key(&cPrivateKey, &cAddr, &handle);
+    int32_t rc = kms_account_create_from_private_key_v3(&cPrivateKey, &cAddr, &handle);
     secure_wipe(&cPrivateKey, sizeof(cPrivateKey));
-    if (rc != KMS_OK) { throw_kms_error(env, rc); return 0; }
-    return (jlong)handle;
+    if (rc != KMS_OK) { throw_kms_error(env, rc); return NULL; }
+    set_account_handle_jlongarray(env, out, handle);
+    return out;
 }
 
-JNIEXPORT jlongArray JNICALL Java_io_krustykms_KmsNative_accountGetState(
-    JNIEnv *env, jclass cls, jlong handle) {
+JNIEXPORT jlongArray JNICALL Java_io_krustykms_KmsNative_accountGetStateV3(
+    JNIEnv *env, jclass cls, jlong handleLow, jlong handleHigh) {
     (void)cls;
     KmsAccountState state;
-    int32_t rc = kms_account_get_state((KmsAccountHandle)handle, &state);
+    KmsAccountHandle handle = account_handle_from_jlongs(handleLow, handleHigh);
+    int32_t rc = kms_account_get_state_v3(handle, &state);
     if (rc != KMS_OK) { throw_kms_error(env, rc); return NULL; }
 
     jlongArray arr = (*env)->NewLongArray(env, 5);
@@ -880,8 +944,8 @@ JNIEXPORT jlongArray JNICALL Java_io_krustykms_KmsNative_accountGetState(
     return arr;
 }
 
-JNIEXPORT void JNICALL Java_io_krustykms_KmsNative_accountUpdateState(
-    JNIEnv *env, jclass cls, jlong handle,
+JNIEXPORT void JNICALL Java_io_krustykms_KmsNative_accountUpdateStateV3(
+    JNIEnv *env, jclass cls, jlong handleLow, jlong handleHigh,
     jlong balanceLow, jlong balanceHigh,
     jlong pendingBalanceLow, jlong pendingBalanceHigh, jlong nonce) {
     (void)cls;
@@ -892,14 +956,16 @@ JNIEXPORT void JNICALL Java_io_krustykms_KmsNative_accountUpdateState(
         .pending_balance_high = (uint64_t)pendingBalanceHigh,
         .nonce = (uint64_t)nonce
     };
-    int32_t rc = kms_account_update_state((KmsAccountHandle)handle, &state);
+    KmsAccountHandle handle = account_handle_from_jlongs(handleLow, handleHigh);
+    int32_t rc = kms_account_update_state_v3(handle, &state);
     if (rc != KMS_OK) { throw_kms_error(env, rc); }
 }
 
-JNIEXPORT void JNICALL Java_io_krustykms_KmsNative_accountDestroy(
-    JNIEnv *env, jclass cls, jlong handle) {
+JNIEXPORT void JNICALL Java_io_krustykms_KmsNative_accountDestroyV3(
+    JNIEnv *env, jclass cls, jlong handleLow, jlong handleHigh) {
     (void)cls;
-    int32_t rc = kms_account_destroy((KmsAccountHandle)handle);
+    KmsAccountHandle handle = account_handle_from_jlongs(handleLow, handleHigh);
+    int32_t rc = kms_account_destroy_v3(handle);
     if (rc != KMS_OK) { throw_kms_error(env, rc); }
 }
 
@@ -907,62 +973,62 @@ JNIEXPORT void JNICALL Java_io_krustykms_KmsNative_accountDestroy(
 /* Proof generation                                                        */
 /* ====================================================================== */
 
-JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateFundProof(
-    JNIEnv *env, jclass cls, jlong handle, jstring paramsJson) {
+JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateFundProofV3(
+    JNIEnv *env, jclass cls, jlong handleLow, jlong handleHigh, jstring paramsJson) {
     (void)cls;
     size_t json_cap = 0;
     char *json = require_utf8_chars(env, paramsJson, &json_cap);
     if (json == NULL) return NULL;
-    jstring result = string_dynamic_handle(env, kms_generate_fund_proof,
-        (KmsAccountHandle)handle, json);
+    KmsAccountHandle handle = account_handle_from_jlongs(handleLow, handleHigh);
+    jstring result = string_dynamic_handle(env, kms_generate_fund_proof_v3, handle, json);
     secure_free(json, json_cap);
     return result;
 }
 
-JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateTransferProof(
-    JNIEnv *env, jclass cls, jlong handle, jstring paramsJson) {
+JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateTransferProofV3(
+    JNIEnv *env, jclass cls, jlong handleLow, jlong handleHigh, jstring paramsJson) {
     (void)cls;
     size_t json_cap = 0;
     char *json = require_utf8_chars(env, paramsJson, &json_cap);
     if (json == NULL) return NULL;
-    jstring result = string_dynamic_handle(env, kms_generate_transfer_proof,
-        (KmsAccountHandle)handle, json);
+    KmsAccountHandle handle = account_handle_from_jlongs(handleLow, handleHigh);
+    jstring result = string_dynamic_handle(env, kms_generate_transfer_proof_v3, handle, json);
     secure_free(json, json_cap);
     return result;
 }
 
-JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateRolloverProof(
-    JNIEnv *env, jclass cls, jlong handle, jstring paramsJson) {
+JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateRolloverProofV3(
+    JNIEnv *env, jclass cls, jlong handleLow, jlong handleHigh, jstring paramsJson) {
     (void)cls;
     size_t json_cap = 0;
     char *json = require_utf8_chars(env, paramsJson, &json_cap);
     if (json == NULL) return NULL;
-    jstring result = string_dynamic_handle(env, kms_generate_rollover_proof,
-        (KmsAccountHandle)handle, json);
+    KmsAccountHandle handle = account_handle_from_jlongs(handleLow, handleHigh);
+    jstring result = string_dynamic_handle(env, kms_generate_rollover_proof_v3, handle, json);
     secure_free(json, json_cap);
     return result;
 }
 
-JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateWithdrawProof(
-    JNIEnv *env, jclass cls, jlong handle, jstring paramsJson) {
+JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateWithdrawProofV3(
+    JNIEnv *env, jclass cls, jlong handleLow, jlong handleHigh, jstring paramsJson) {
     (void)cls;
     size_t json_cap = 0;
     char *json = require_utf8_chars(env, paramsJson, &json_cap);
     if (json == NULL) return NULL;
-    jstring result = string_dynamic_handle(env, kms_generate_withdraw_proof,
-        (KmsAccountHandle)handle, json);
+    KmsAccountHandle handle = account_handle_from_jlongs(handleLow, handleHigh);
+    jstring result = string_dynamic_handle(env, kms_generate_withdraw_proof_v3, handle, json);
     secure_free(json, json_cap);
     return result;
 }
 
-JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateRagequitProof(
-    JNIEnv *env, jclass cls, jlong handle, jstring paramsJson) {
+JNIEXPORT jstring JNICALL Java_io_krustykms_KmsNative_generateRagequitProofV3(
+    JNIEnv *env, jclass cls, jlong handleLow, jlong handleHigh, jstring paramsJson) {
     (void)cls;
     size_t json_cap = 0;
     char *json = require_utf8_chars(env, paramsJson, &json_cap);
     if (json == NULL) return NULL;
-    jstring result = string_dynamic_handle(env, kms_generate_ragequit_proof,
-        (KmsAccountHandle)handle, json);
+    KmsAccountHandle handle = account_handle_from_jlongs(handleLow, handleHigh);
+    jstring result = string_dynamic_handle(env, kms_generate_ragequit_proof_v3, handle, json);
     secure_free(json, json_cap);
     return result;
 }

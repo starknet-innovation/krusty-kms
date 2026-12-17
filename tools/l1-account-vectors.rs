@@ -2,12 +2,16 @@
 //!
 //! Not built here, so nothing checks that it still compiles. Copy to
 //! `crates/ledger_core/examples/l1_vectors.rs` in a checkout of
-//! starkware-libs/starknet-l1 (the fixture was made at commit 3de81e7) and run
+//! starkware-libs/starknet-l1 and run
 //! `cargo run --release -p ledger_core --example l1_vectors > l1_account_vectors.json`.
+//!
+//! The fixture was made at commit 1a63e2c, the first with four schemes. That
+//! commit was not in the public repository then, whose `main` was at 3de81e7
+//! with tags 1 and 2; the rows of those two tags are the same at both.
 //!
 //! `ledger_core` takes its tag 1 and tag 4 schemes from the RustCrypto `slh-dsa` crate. OpenSSL
 //! 4.1.1 reproduces SLH-DSA-SHA2-128s keys and authorizations from a keygen seed, and
-//! SLH-DSA-SHA2-128f ones with that name in place of this one:
+//! SLH-DSA-SHA2-128f ones with `SLH-DSA-SHA2-128f` as the algorithm name:
 //!
 //! ```text
 //! openssl genpkey -algorithm SLH-DSA-SHA2-128s -pkeyopt hexseed:<seed> -out key.pem

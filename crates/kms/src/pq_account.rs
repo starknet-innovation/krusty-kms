@@ -55,6 +55,7 @@
 
 mod falcon;
 mod hash;
+pub mod multisig;
 
 #[cfg(test)]
 mod tests;
