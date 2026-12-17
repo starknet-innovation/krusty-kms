@@ -12,6 +12,7 @@ pub mod encryption;
 pub mod eth_signer;
 pub mod keystore;
 pub mod l1_account;
+pub mod l1_devnet;
 pub mod l1_transaction;
 pub mod mnemonic;
 pub mod multisig;

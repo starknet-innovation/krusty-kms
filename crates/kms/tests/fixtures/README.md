@@ -54,3 +54,39 @@ reference, the `ledger_core` crate of `starknet-innovation/starknet-pq` at
 commit `2f9ce4b`, reproduced it: it decodes each encoding, encodes it back
 to the same bytes and gives the same hash. Regenerate the file with that
 tool, not by hand.
+
+## Starknet L1 devnet
+
+`l1_account_vectors.json` covers two raw key-generation seeds per scheme.
+`l1_wallet_vectors.json` exercises BIP-39, SLIP-0021, the scheme label, the
+account index and the transaction authorization. The last case includes a
+non-ASCII passphrase and the largest valid index.
+`l1_derivation_vectors.json` contains the public inputs and outputs of all
+16 [upstream wallet cases](https://github.com/starkware-libs/starknet-l1/blob/394f72fa921314a16971de754ad4e30bd4e31fa2/docs/wallet_key_derivation_vectors.json).
+The generator checks the derived key-generation seed and omits intermediate
+material from this file.
+
+`l1_definition_vectors.json` pairs the smallest and largest configurations
+with their canonical encodings. `l1_devnet_vectors.json` pins actions, IDs
+and digests of complete signed transactions. The owner uses tag 3 and index
+zero. The guardian uses index one and `guardian_tag` (4 in the mixed pair,
+3 otherwise). `l1_request_vectors.json` supplies the matching wallet inputs.
+These inputs are public. Never fund the test accounts.
+
+For regeneration use a clean checkout of
+[starknet-l1](https://github.com/starkware-libs/starknet-l1/tree/394f72fa921314a16971de754ad4e30bd4e31fa2)
+at that exact revision as `$NODE`, Python 3.11+ and OpenSSL with SLH-DSA
+(tested with 3.6.5). The node supplies all four tags. OpenSSL must independently
+reproduce the full authorization for tags 1 and 4.
+
+```sh
+mkdir -p "$NODE/crates/ledger_core/examples"
+cp tools/l1-account-vectors.rs "$NODE/crates/ledger_core/examples/l1_vectors.rs"
+cp tools/l1-devnet-vectors.rs "$NODE/crates/ledger_core/examples/l1_transactions.rs"
+(cd "$NODE" && cargo build --locked --release -p ledger_core --example l1_vectors --example l1_transactions)
+python3 tools/l1-wallet-vectors.py "$NODE/target/release/examples/l1_vectors" \
+    "$NODE/target/release/examples/l1_transactions" "$NODE/docs/wallet_key_derivation_vectors.json"
+```
+
+Pass `--check-node` to the Python command for a read-only comparison of
+all six files with the public node. This is the CI path and needs no OpenSSL.

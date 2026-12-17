@@ -12,6 +12,11 @@
 
 Krusty provides BIP-39/44 key derivation for Starknet and Nostr domains, deterministic Stark and Nostr signing, OpenZeppelin account descriptor/address calculation, Tongo confidential proof generation, and a focused Starknet client/gateway surface.
 
+For the experimental Starknet L1 devnet, see the [wallet guide](docs/l1-wallets.md)
+for addresses, configuration, signing, browser and mobile APIs, and a live
+local test. The [signing benchmarks](docs/l1-benchmarks.md) compare all four
+schemes. The public protocol is still changing. Use public test inputs only.
+
 PQB vault key-management primitives are available in `krusty_kms::pqb`; see
 [the integration guide](docs/pqb-kms.md) for the disclosure and journal boundary.
 

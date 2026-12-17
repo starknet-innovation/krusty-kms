@@ -1,13 +1,11 @@
-//! Starknet L1 signer checks. `tests/fixtures/l1_account_vectors.json` is the
-//! output of `tools/l1-account-vectors.rs`, run in the network's `ledger_core`
-//! crate: two cases, each under every scheme of the reference. An
-//! authorization is compared through its SHA-256.
+//! Raw seeds exercised against ledger_core (tags 1–4) and OpenSSL (tags 1, 4).
+//! See tools/l1-wallet-vectors.py for the inputs and reference implementations.
 
 use super::*;
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 
-const VECTORS: &str = include_str!("../../tests/fixtures/l1_account_vectors.json");
+const VECTORS: &str = include_str!("../../fixtures/l1_account_vectors.json");
 const MNEMONIC: &str =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
 const SCHEMES: [L1Scheme; 4] = L1Scheme::ALL;
@@ -31,20 +29,21 @@ fn bytes<const L: usize>(hex_text: &str) -> [u8; L] {
         .expect("fixture length")
 }
 
-/// The fixture's cases: two under each scheme.
 fn vectors() -> Vec<(L1Scheme, Vector)> {
     let vectors: Vec<Vector> = serde_json::from_str(VECTORS).unwrap();
-    assert_eq!(vectors.len(), 8);
-    let vectors: Vec<_> = vectors
-        .into_iter()
-        .map(|vector| (L1Scheme::from_tag(vector.tag).unwrap(), vector))
-        .collect();
-    // Two cases under each scheme, so none is left unchecked.
-    for scheme in SCHEMES {
-        let cases = vectors.iter().filter(|(of, _)| *of == scheme).count();
-        assert_eq!(cases, 2, "{scheme:?}");
+    let (groups, trailing) = vectors.as_chunks::<{ SCHEMES.len() }>();
+    assert_eq!(groups.len(), 2);
+    assert!(trailing.is_empty());
+    for cases in groups {
+        assert!(cases
+            .iter()
+            .map(|case| case.tag)
+            .eq(SCHEMES.map(L1Scheme::tag)));
     }
     vectors
+        .into_iter()
+        .map(|vector| (L1Scheme::from_tag(vector.tag).unwrap(), vector))
+        .collect()
 }
 
 #[test]
@@ -183,7 +182,8 @@ fn signing_is_deterministic() {
 }
 
 /// The entry point a wallet calls, pinned end to end. OpenSSL gives the same
-/// key and authorization from the derived keygen seed (see the tool's header).
+/// key and authorization from the derived keygen seed. See
+/// `openssl_authorization` in `tools/l1-wallet-vectors.py` and the fixture guide.
 #[test]
 fn an_authorization_from_the_test_mnemonic_is_pinned() {
     let tx_hash = [0x11; L1_TX_HASH_BYTES];
@@ -299,4 +299,22 @@ fn derivation_from_the_test_mnemonic_is_pinned() {
         }
     }
     assert!(l1_public_key("not a mnemonic", None, SCHEME, 0).is_err());
+}
+
+#[test]
+fn only_a_verified_envelope_leaves_the_wiping_buffer() {
+    let scheme = L1Scheme::SlhBlake2s128f;
+    let key = scheme.keygen(&[7; SEED_LEN]).unwrap();
+    let hash = [17; 32];
+    let auth = key.sign(&pure_message(&hash)).unwrap();
+    for i in [0, 1, 1 + N, 1 + L1_PUBLIC_KEY_BYTES, auth.len() - 1] {
+        let mut faulty = auth.clone();
+        faulty[i] ^= 0x80;
+        assert!(checked_authorization(faulty, &hash).is_err(), "offset {i}");
+    }
+    assert!(checked_authorization(auth.clone(), &[0; 32]).is_err());
+    let ptr = auth.as_ptr();
+    let verified = checked_authorization(auth, &hash).unwrap();
+    assert_eq!(ptr, verified.as_ptr(), "verified output was copied");
+    assert!(l1_verify_tx(&verified, &hash).unwrap());
 }

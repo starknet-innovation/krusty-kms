@@ -14,11 +14,11 @@ use sha2::{Digest as _, Sha256};
 const SETS: [(L1Scheme, &str); 2] = [
     (
         L1Scheme::SlhDsaSha2_128s,
-        include_str!("../../tests/fixtures/slh_dsa_sha2_128s_acvp_vectors.json"),
+        include_str!("../../fixtures/slh_dsa_sha2_128s_acvp_vectors.json"),
     ),
     (
         L1Scheme::SlhDsaSha2_128f,
-        include_str!("../../tests/fixtures/slh_dsa_sha2_128f_acvp_vectors.json"),
+        include_str!("../../fixtures/slh_dsa_sha2_128f_acvp_vectors.json"),
     ),
 ];
 
@@ -102,9 +102,10 @@ fn deterministic_signatures_match_acvp() {
             let key = scheme.keygen(&bytes(&case.seed)).unwrap();
             assert_eq!(hex::encode(key.public_key()), case.public_key);
             let message = hex::decode(&case.message).unwrap();
-            let signature = key.sign(&message).unwrap();
+            let authorization = key.sign(&message).unwrap();
+            let signature = &authorization[1 + super::L1_PUBLIC_KEY_BYTES..];
             assert_eq!(
-                hex::encode(Sha256::digest(signature.as_flattened())),
+                hex::encode(Sha256::digest(signature)),
                 case.signature_sha256,
                 "tcId {}",
                 case.tc_id

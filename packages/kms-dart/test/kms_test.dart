@@ -177,10 +177,10 @@ void main() {
       kms = Kms.instance;
     });
 
-    test('getAbiVersion returns (3, 0)', () {
+    test('getAbiVersion returns (3, 1)', () {
       final (major, minor) = kms.getAbiVersion();
       expect(major, equals(3));
-      expect(minor, equals(0));
+      expect(minor, equals(1));
     });
 
     test('getVersionString is non-empty', () {

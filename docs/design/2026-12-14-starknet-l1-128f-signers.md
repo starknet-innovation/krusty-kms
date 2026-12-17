@@ -1,7 +1,6 @@
 # Starknet L1 signers: the 128f schemes
 
-Status: draft for discussion. This note describes the design of two steps,
-both of which have landed:
+The two schemes extend the same deterministic signer.
 
 1. The engine's second parameter set, and `l1_account`'s SLH-BLAKE2s-128f
    scheme (tag 3).
@@ -13,15 +12,9 @@ those change.
 
 ## Context
 
-Starknet L1's reference implementation, the `ledger_core` crate, now has four
-signature schemes: the two 128s ones Krusty signs for, and the same two hash
-instantiations at FIPS 205's 128f parameters. A network uses one, and which
-one the network keeps is not decided. Bramble must be able to sign for
-whichever it is.
-
-Source: `ledger_core` at the commits that add the two 128f schemes. They are
-later than `3de81e7`, the commit the first note reads, and were not in the
-public `starkware-libs/starknet-l1` repository when this note was written.
+The [public devnet](https://github.com/starkware-libs/starknet-l1/tree/394f72fa921314a16971de754ad4e30bd4e31fa2)
+supports all four schemes. Wallets check which schemes the network allows
+and which keys are active in each signing role.
 
 ## Schemes
 
@@ -101,31 +94,13 @@ four unrelated accounts per index, one per scheme.
   against the 128s ones: every key generation case, every deterministic
   signing case of the internal interface, and one verification case per
   outcome. OpenSSL 4.1.1 reproduces a key and an authorization.
-- Tag 3 has no official vectors. Each hash function is tested against its
-  preimage written out, `H_msg` at both lengths.
-- Both tags against `ledger_core` itself. `tools/l1-account-vectors.rs`, run
-  in the reference at `1a63e2c`, the first commit with four schemes, gives
-  the fixture: two cases under every scheme, each a key, an address and an
-  authorization. Krusty reproduces the rows of all four tags. The reference
-  at its tip two days later (`a43c1c8`) gives the same rows. Before the
-  fixture was regenerated, two Python implementations had reproduced the tag
-  3 rows, one written by the first step's reviewer from `ledger_core`'s source
-  alone.
+- The public node at `394f72f` generates all four schemes' keys, addresses
+  and authorizations. OpenSSL independently generates both FIPS schemes.
+  The generator compares both full authorizations before saving their
+  digests. See the [fixture guide](../../crates/kms/tests/fixtures/README.md).
 - Derivation: fixed vectors from the BIP-39 test mnemonic for both schemes,
   reproduced outside Krusty as in the first note.
 - The engine on its own hash suite signs and verifies at both sets.
 
-## Open questions
-
-1. **Which scheme the network keeps.** If it drops a tag, the variant stays
-   here until a major release, and signs for a network that no longer accepts
-   it. That is harmless but is dead weight.
-2. **The first note's remark on replay is out of date.** It says the
-   reference's transaction hash commits to no network. The current transaction
-   body carries a network id, which the hash commits to. Krusty still signs a
-   hash it is given, so nothing here changes; the first note should be
-   corrected when the transaction format is public.
-
-## Not in this note
-
-The WASM exports, and building the transaction body and its hash.
+For network binding and wallet interfaces see the
+[wallet design](2026-12-16-starknet-l1-wallets.md).

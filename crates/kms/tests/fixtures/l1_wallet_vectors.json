@@ -1,0 +1,42 @@
+[
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "",
+    "account_index": 0,
+    "tag": 1,
+    "tx_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+    "public_key": "137f7e299bdc487b973a52dffab0bcfdc72a14198f5a951faa70e3c8ef340562",
+    "address": "702d2ee707129ec3b339c4443f442bc24dcc931db56cde4276633b5321571e98",
+    "authorization_sha256": "15b0c36f6ceaf5725ed67cf52167f61d8dbeca63b3877027c4b74474b774c70c"
+  },
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "",
+    "account_index": 0,
+    "tag": 2,
+    "tx_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+    "public_key": "b05433ca6a6702ea357011391901d39b561febc7ee49f3bda648d5f4187409ea",
+    "address": "0f813f1dd403a19cfc35db83f741c4e6127bcc3699a267830b28d8131d5e88fa",
+    "authorization_sha256": "f99d0a4d5584dcaf739e6a294f86086db7225c4a3203520aa8f1e257c6346b19"
+  },
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "",
+    "account_index": 0,
+    "tag": 3,
+    "tx_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+    "public_key": "1856500df39312eb4854627784f2c8a514a08248f6c2703dfe89eeb95f4147cf",
+    "address": "e733b4f3869d8a3504a9296fd69d979193055dccbfdd8a12acc8c368f79724d9",
+    "authorization_sha256": "e2d370ec40691b6fe6f168694baa4f17e5037dafab65aadebc1361b79efd9e0b"
+  },
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "café🔐",
+    "account_index": 2147483647,
+    "tag": 4,
+    "tx_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+    "public_key": "574d5c34745b3176f48d34de8503f0ec26b0c5bb6fe5362c3157c45465a0fac4",
+    "address": "94296aeb1f5e6b281c16c4d7024090008f25cfe5ccdc8ceb7264582dbfeb20a6",
+    "authorization_sha256": "757e4d9f98c13b80b54b5c863bce5dd3ab382413e457c13040ed6c9f4d2c3d90"
+  }
+]

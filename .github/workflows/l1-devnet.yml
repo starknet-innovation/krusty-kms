@@ -1,0 +1,80 @@
+name: Starknet L1 devnet
+
+on:
+  pull_request:
+    paths:
+      - "crates/kms/**"
+      - "crates/common/**"
+      - "crates/crypto/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "tools/check.sh"
+      - "tools/l1-*.py"
+      - "tools/l1_scenarios.py"
+      - "tools/l1-*.rs"
+      - ".github/workflows/l1-devnet.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SPQ_NODE_COMMIT: 394f72fa921314a16971de754ad4e30bd4e31fa2
+
+jobs:
+  inclusion:
+    name: Transfer, rotate, recover and raise alerts on the public L1 implementation
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: krusty
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: starkware-libs/starknet-l1
+          ref: ${{ env.SPQ_NODE_COMMIT }}
+          path: node
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: Build the pinned public producer and miner
+        working-directory: node
+        run: |
+          test "$(git rev-parse HEAD)" = "$SPQ_NODE_COMMIT"
+          mkdir -p crates/{ledger_core,starknet-pq-devnet}/examples
+          cp ../krusty/tools/l1-watchtower.rs crates/starknet-pq-devnet/examples/l1_watchtower.rs
+          cp ../krusty/tools/l1-account-vectors.rs crates/ledger_core/examples/l1_vectors.rs
+          cp ../krusty/tools/l1-devnet-vectors.rs crates/ledger_core/examples/l1_transactions.rs
+          cargo +stable build --release --locked -p starknet-pq-devnet -p ledger_core \
+            --bin spq-devnet --bin spq-miner --example l1_watchtower \
+            --example l1_vectors --example l1_transactions
+      - name: Compare fixtures with the pinned ledger_core
+        run: |
+          python3 krusty/tools/l1-wallet-vectors.py --check-node \
+            node/target/release/examples/l1_vectors node/target/release/examples/l1_transactions \
+            node/docs/wallet_key_derivation_vectors.json
+      - name: Check real signatures, inclusion, balances and key rotation
+        working-directory: krusty
+        env:
+          SPQ_DEVNET: ${{ github.workspace }}/node/target/release/spq-devnet
+          SPQ_MINER: ${{ github.workspace }}/node/target/release/spq-miner
+          SPQ_WATCHTOWER: ${{ github.workspace }}/node/target/release/examples/l1_watchtower
+        run: bash tools/check.sh l1-devnet
+      # Report upstream protocol changes without executing an unreviewed revision.
+      - name: Check the public protocol for drift since the pin
+        working-directory: node
+        run: |
+          upstream=https://github.com/starkware-libs/starknet-l1
+          git fetch --no-tags --depth=1 "$upstream.git" refs/heads/main
+          changes="$(git diff --name-only "$SPQ_NODE_COMMIT" FETCH_HEAD -- \
+            crates/ledger_core/src crates/starknet-pq-p2p/src/node/tx_admission.rs \
+            crates/starknet-pq-p2p/src/tx_execution.rs crates/starknet-pq-p2p/src/scheme_set.rs \
+            crates/starknet-pq-api/src docs/wallet_key_derivation_vectors.json)"
+          if [[ -n "$changes" ]]; then
+            echo "::warning::L1 protocol sources changed. Review the pin and public fixtures."
+            latest="$(git rev-parse FETCH_HEAD)"
+            echo "Review $upstream/compare/$SPQ_NODE_COMMIT...$latest" >> "$GITHUB_STEP_SUMMARY"
+          fi

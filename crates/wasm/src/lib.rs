@@ -1,11 +1,9 @@
-//! WebAssembly bindings for the Tongo confidential transaction protocol.
-//!
-//! Provides JavaScript/TypeScript-accessible APIs for account management,
-//! proof generation, and cryptographic operations.
+//! WebAssembly bindings for wallet keys, signatures and Tongo proofs.
+//! L1 reads secret UTF-16 directly into bounded, zeroizing buffers.
 //!
 //! # Secret inputs
 //!
-//! Secret arguments (mnemonics, passphrases, passwords, private keys, seeds,
+//! Other secret arguments (mnemonics, passphrases, passwords, private keys, seeds,
 //! scalars, symmetric keys, plaintexts, and the signature a STRK20 viewing key
 //! is folded from) are taken as owned `String`s and put in `Zeroizing` by the
 //! export's first statement, so the WASM copy of the JS string is wiped when
@@ -25,6 +23,7 @@ pub mod encryption;
 pub mod error;
 mod felt_input;
 pub mod hashing;
+pub mod l1;
 pub mod nostr_application_data;
 mod numeric_input;
 pub mod pqb;

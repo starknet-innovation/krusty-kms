@@ -36,12 +36,13 @@
 //!
 //! # Addresses
 //!
-//! The address is **provisional**, unlike the key derivation. It follows the
-//! reference implementation's `SNPQ/ADDRESS/v0` at commit `3de81e7` of
-//! `starkware-libs/starknet-l1`, for an account controlled by one key. The
-//! reference with the 128f schemes (commit `1a63e2c`) gives the same
-//! addresses for the 128s ones. The
-//! network is not released; if its address changes, so does this function.
+//! The [public devnet][1]
+//! uses [`l1_address`] as the key hash and the implicit single-key address.
+//! Retain the account address after key rotation. A new key has its own
+//! hash and signs for the existing address.
+//! These development network rules may change before launch.
+//!
+//! [1]: https://github.com/starkware-libs/starknet-l1/tree/394f72fa921314a16971de754ad4e30bd4e31fa2
 //!
 //! # Signing
 //!
@@ -58,22 +59,28 @@
 //! Nothing here binds a signature to one network: the keys are the same on
 //! every Starknet L1 network and the context is fixed. An authorization is
 //! valid wherever the same transaction hash is, so whether it can be replayed
-//! on another network depends only on what the hash commits to. The hash of
-//! [`l1_transaction`](crate::l1_transaction) commits to the network.
+//! on another network depends only on what the hash commits to, which the
+//! caller computes. [`crate::l1_devnet::ActionBody::tx_hash`] commits to the network.
 //!
 //! # Memory
 //!
 //! `K`, the keygen seed and the secret key parts live in `Zeroizing` buffers,
 //! and hashers keyed by secrets wipe themselves on drop. The limits are those
-//! of `pq_account` (see its Memory section).
+//! of `pq_account` (see its Memory section). On native builds with the
+//! default `parallel` feature, the L1 suites borrow a single seed across
+//! Rayon workers for independent FORS trees, XMSS layers and 128s leaves.
+//! Their temporary copies have the same limits. Disable default features
+//! for single-threaded operation. WASM uses the serial path.
 
 mod blake2s_suite;
 mod scheme;
 mod sha2_suite;
 
 #[cfg(test)]
+#[path = "../tests/unit/l1_account/acvp.rs"]
 mod acvp_tests;
 #[cfg(test)]
+#[path = "../tests/unit/l1_account/signer.rs"]
 mod tests;
 
 use crate::mnemonic::mnemonic_to_seed;
@@ -86,6 +93,9 @@ pub use scheme::L1Scheme;
 use sha2::Sha512;
 use zeroize::Zeroizing;
 
+/// Per-string UTF-8 byte limit for mnemonic and passphrase in the portable
+/// browser and C bindings. The native Rust API retains its existing limits.
+pub const L1_MAX_TEXT_BYTES: usize = 4096;
 /// Bytes of a public key, `PK.seed || PK.root`, in every scheme.
 pub const L1_PUBLIC_KEY_BYTES: usize = 2 * N;
 /// Bytes of an address.
@@ -158,27 +168,27 @@ fn pure_message(tx_hash: &[u8; L1_TX_HASH_BYTES]) -> [u8; PURE_MESSAGE_BYTES] {
 
 /// The authorization of `tx_hash` under `key`, verified before it is returned.
 fn authorize(key: &L1Key, tx_hash: &[u8; L1_TX_HASH_BYTES]) -> Result<Vec<u8>> {
-    let scheme = key.scheme();
-    let message = pure_message(tx_hash);
-    let public_key = key.public_key();
-    // A faulty signature is what a fault attack collects. It is wiped on
-    // every way out of here, and returned only once it has verified. The
-    // check does not stop every fault: one in computing the FORS signature,
-    // or a tree below the top layer, off the signing leaf's own path, leaves
-    // a signature that verifies, as what the layer above signs is computed
-    // from the faulty value.
-    let signature = Zeroizing::new(key.sign(&message)?.into_flattened());
-    let (nodes, _) = signature.as_chunks::<N>();
-    if !scheme.verify(&public_key, &message, nodes)? {
+    let authorization = key.sign(&pure_message(tx_hash))?;
+    checked_authorization(authorization, tx_hash)
+}
+
+fn checked_authorization(
+    mut authorization: Zeroizing<Vec<u8>>,
+    tx_hash: &[u8; L1_TX_HASH_BYTES],
+) -> Result<Vec<u8>> {
+    // The guard wipes the buffer on error or unwind. A successful check
+    // transfers ownership of the verified bytes to the caller.
+    // Some faults can survive verification. A fault in FORS or off the
+    // signing leaf's path in a lower tree can affect the value signed by
+    // the next layer, leaving an internally consistent signature.
+    // Check the exact bytes the caller will receive, including the tag and
+    // key, and reconstruct the signed message independently of signing.
+    if !l1_verify_tx(&authorization, tx_hash)? {
         return Err(KmsError::CryptoError(
             "Starknet L1 signature failed its own verification".to_string(),
         ));
     }
-    let mut authorization = Vec::with_capacity(scheme.authorization_bytes());
-    authorization.push(scheme.tag());
-    authorization.extend_from_slice(&public_key);
-    authorization.extend_from_slice(&signature);
-    Ok(authorization)
+    Ok(std::mem::take(&mut *authorization))
 }
 
 /// The public key `PK.seed || PK.root` of `scheme` for account
@@ -200,8 +210,7 @@ pub fn l1_public_key_from_seed(
 /// account definition: `BLAKE2s-256(u32le(15) || "SNPQ/ADDRESS/v0" || tag ||
 /// public_key)`. An address commits to its scheme. Takes no secret.
 ///
-/// Provisional: it tracks the network's reference implementation, and
-/// changes if the network's address does (see the module's Addresses section).
+/// Key rotation leaves the original account address unchanged.
 pub fn l1_address(
     scheme: L1Scheme,
     public_key: &[u8; L1_PUBLIC_KEY_BYTES],
@@ -275,9 +284,9 @@ pub fn l1_authorize_tx(
 ///
 /// Only `Ok(true)` is acceptance, so read the value: `l1_verify_tx(..)?;`
 /// alone accepts a forgery. `Ok(true)` says the key in the authorization
-/// signed this hash. It says nothing about whose key that is: compare
-/// [`l1_address`] of the key with the sender. `Ok(false)` says the bytes are not a valid
-/// authorization of this hash: empty, of the wrong length for their tag, or
+/// signed this hash. Use [`crate::l1_devnet::NetworkRules::verify_transaction`] to
+/// check membership against trusted account state. `Ok(false)` means an invalid
+/// authorization of this hash, empty, of the wrong length for its tag, or
 /// carrying a signature that does not verify.
 ///
 /// # Errors

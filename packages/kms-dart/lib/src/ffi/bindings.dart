@@ -437,15 +437,14 @@ class KmsBindings {
   }
 
   (int, int) getAbiVersion() {
-    final version = calloc<Uint32>(2);
-    try {
-      final status = _getAbiVersion(version, version + 1);
+    return using((arena) {
+      final major = arena<Uint32>();
+      final minor = arena<Uint32>();
+      final status = _getAbiVersion(major, minor);
       if (status != KmsException.ok) {
         throw KmsException(status, 'Could not query the Krusty KMS native ABI');
       }
-      return (version[0], version[1]);
-    } finally {
-      calloc.free(version);
-    }
+      return (major.value, minor.value);
+    });
   }
 }

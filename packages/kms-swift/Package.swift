@@ -24,6 +24,7 @@ let package = Package(
             name: "KrustyKms",
             dependencies: ["CKms"],
             path: "Sources/KrustyKms"
-        )
+        ),
+        .testTarget(name: "KrustyKmsTests", dependencies: ["KrustyKms"])
     ]
 )

@@ -20,7 +20,23 @@ mod wots;
 use address::Address;
 use core::marker::PhantomData;
 use krusty_kms_common::Result;
-use zeroize::Zeroizing;
+use sha2::digest::block_api::{Buffer, VariableOutputCore};
+use sha2::digest::typenum::U32;
+use zeroize::{ZeroizeOnDrop, Zeroizing};
+
+/// Finish a SHA-256 or BLAKE2s-256 tweak directly in a wiping buffer.
+/// Both hash state and input buffer must still wipe after dependency or
+/// feature changes. This also guards partial results during unwinding.
+#[inline]
+pub(crate) fn finish_256<C>(core: &mut C, buffer: &mut Buffer<C>) -> Zeroizing<[u8; 32]>
+where
+    C: VariableOutputCore<OutputSize = U32> + ZeroizeOnDrop,
+    Buffer<C>: ZeroizeOnDrop,
+{
+    let mut digest = Zeroizing::new([0u8; 32]);
+    core.finalize_variable_core(buffer, (&mut *digest).into());
+    digest
+}
 
 /// Security parameter `n`: bytes per hash value.
 pub(crate) const N: usize = 16;
@@ -37,6 +53,12 @@ pub(crate) const MAX_DIGEST_LEN: usize = 34;
 /// An `H_msg` output. A parameter set reads its first `m` bytes.
 pub(crate) type MsgDigest = [u8; MAX_DIGEST_LEN];
 
+// Fixed scratch bounds. A larger parameter set requires a memory review.
+const MAX_XMSS_HEIGHT: usize = 9;
+const MAX_LAYERS: usize = 22;
+const MAX_FORS_TREES: usize = 33;
+const MAX_FORS_HEIGHT: usize = 12;
+
 // The limits the engine's integer arithmetic relies on, for every supported
 // set: a set that breaks one does not compile.
 const _: () = {
@@ -44,6 +66,8 @@ const _: () = {
     let mut i = 0;
     while i < sets.len() {
         let set = &sets[i];
+        assert!(set.d as usize <= MAX_LAYERS && set.hp as usize <= MAX_XMSS_HEIGHT);
+        assert!(set.k <= MAX_FORS_TREES && set.a as usize <= MAX_FORS_HEIGHT);
         // `MsgDigest`, and `split_digest`'s tree and leaf.
         assert!(set.digest_len() <= MAX_DIGEST_LEN);
         assert!(set.tree_bits() < 64 && set.tree_len() <= 8);
@@ -145,7 +169,11 @@ impl Params {
 /// - `prf` and `prf_msg` take secrets, and `prf` returns one. They run on
 ///   hash state that wipes on drop. `prf` builds its output in the wiping
 ///   buffer it returns, not in a plain value it then wraps.
-pub(crate) trait HashSuite: Sized {
+pub(crate) trait HashSuite: Sized + Sync {
+    /// Only the L1 suites distribute independent subtrees across native workers.
+    #[cfg(all(feature = "parallel", not(target_family = "wasm")))]
+    const PARALLEL_TREES: bool = false;
+
     /// The suite for the key with public seed `pk_seed`.
     fn new(pk_seed: &Node) -> Result<Self>;
     /// `F`, the WOTS+ chain and FORS leaf hash.
@@ -211,39 +239,61 @@ impl<S: HashSuite> SecretKey<S> {
 
     /// `slh_sign_internal` (Algorithm 19) with `opt_rand = PK.seed`, under
     /// the suite and the set the key was made with.
-    pub(crate) fn sign(&self, message: &[u8]) -> Result<Vec<Node>> {
+    pub(crate) fn sign(&self, message: &[u8]) -> Result<Zeroizing<Vec<Node>>> {
+        let mut sig = Zeroizing::new(vec![[0; N]; self.params.signature_nodes()]);
+        self.sign_into(message, &mut sig)?;
+        Ok(sig)
+    }
+
+    /// Sign directly after a caller-supplied envelope. The prefix and
+    /// signature share one wiping allocation, including during unwinding.
+    pub(crate) fn sign_prefixed<const HEADER: usize>(
+        &self,
+        message: &[u8],
+        prefix: &[u8; HEADER],
+    ) -> Result<Zeroizing<Vec<u8>>> {
+        let mut bytes = Zeroizing::new(vec![0; HEADER + self.params.signature_nodes() * N]);
+        let (header, signature) = bytes.split_at_mut(HEADER);
+        header.copy_from_slice(prefix);
+        let (nodes, rest) = signature.as_chunks_mut::<N>();
+        assert!(rest.is_empty());
+        self.sign_into(message, nodes)?;
+        Ok(bytes)
+    }
+
+    // Private so every call above supplies an exactly sized, guarded buffer.
+    fn sign_into(&self, message: &[u8], sig: &mut [Node]) -> Result<()> {
         let params = self.params;
+        assert_eq!(sig.len(), params.signature_nodes());
         let suite = S::new(&self.pk_seed)?;
         let r = suite.prf_msg(&self.sk_prf, &self.pk_seed, message)?;
-        let (indices, (tree, leaf)) = select(params, &suite, &r, &self.pk_root, message);
-        let adrs = fors::fors_address(tree, leaf);
-        let fors_sig = fors::fors_sign(params, &suite, &indices, &self.sk_seed, &adrs);
-        let fors_pk = fors::fors_pk_from_sig(params, &suite, &fors_sig, &indices, &adrs);
-        let mut sig = Vec::with_capacity(params.signature_nodes());
-        sig.push(r);
-        sig.extend(fors_sig);
-        sig.extend(tree::ht_sign(
-            params,
-            &suite,
-            &fors_pk,
-            &self.sk_seed,
-            tree,
-            leaf,
-        ));
-        Ok(sig)
+        let mut indices = [0; MAX_FORS_TREES];
+        let indices = &mut indices[..params.k];
+        let position = select(params, &suite, &r, &self.pk_root, message, indices);
+        let adrs = fors::fors_address(position.0, position.1);
+        sig[0] = r;
+        let (fors, ht) = sig[1..].split_at_mut(params.fors_sig_nodes());
+        let sign_fors = || {
+            fors::fors_sign(params, &suite, indices, &self.sk_seed, &adrs, fors);
+            fors::fors_pk_from_sig(params, &suite, fors, indices, &adrs)
+        };
+        tree::ht_sign(params, &suite, sign_fors, &self.sk_seed, position, ht);
+        Ok(())
     }
 }
 
 /// The FORS indices and the hypertree (tree, leaf) an `H_msg` digest selects
 /// (Algorithm 19 lines 6–10).
-fn split_digest(params: &Params, digest: &[u8]) -> (Vec<u32>, (u64, u32)) {
+fn split_digest(params: &Params, digest: &[u8], indices: &mut [u32]) -> (u64, u32) {
+    assert_eq!(digest.len(), params.digest_len());
+    assert_eq!(indices.len(), params.k);
     let be = |bytes: &[u8]| bytes.iter().fold(0u64, |acc, &b| (acc << 8) | u64::from(b));
     let (md, rest) = digest.split_at(params.md_len());
     let (tree_bytes, leaf_bytes) = rest.split_at(params.tree_len());
-    let indices = wots::base_2b(md, params.a, params.k);
+    wots::base_2b(md, params.a, indices);
     let tree = be(tree_bytes) & ((1 << params.tree_bits()) - 1);
     let leaf = (be(leaf_bytes) & ((1 << params.hp) - 1)) as u32;
-    (indices, (tree, leaf))
+    (tree, leaf)
 }
 
 /// The message digest's selection for `message` under randomizer `r`.
@@ -253,10 +303,11 @@ fn select<S: HashSuite>(
     r: &Node,
     pk_root: &Node,
     message: &[u8],
-) -> (Vec<u32>, (u64, u32)) {
+    indices: &mut [u32],
+) -> (u64, u32) {
     let m = params.digest_len();
     let digest = suite.h_msg(r, pk_root, message, m);
-    split_digest(params, &digest[..m])
+    split_digest(params, &digest[..m], indices)
 }
 
 /// `slh_verify_internal` (Algorithm 20).
@@ -278,13 +329,16 @@ pub(crate) fn verify_internal<S: HashSuite>(
     let suite = S::new(pk_seed)?;
     let (r, rest) = sig.split_at(1);
     let (fors_sig, ht_sig) = rest.split_at(params.fors_sig_nodes());
-    let (indices, position) = select(params, &suite, &r[0], pk_root, message);
+    let mut indices = [0; MAX_FORS_TREES];
+    let indices = &mut indices[..params.k];
+    let position = select(params, &suite, &r[0], pk_root, message, indices);
     let adrs = fors::fors_address(position.0, position.1);
-    let fors_pk = fors::fors_pk_from_sig(params, &suite, fors_sig, &indices, &adrs);
+    let fors_pk = fors::fors_pk_from_sig(params, &suite, fors_sig, indices, &adrs);
     Ok(tree::ht_verify(
         params, &suite, &fors_pk, ht_sig, position, pk_root,
     ))
 }
 
 #[cfg(test)]
+#[path = "../tests/unit/slh/engine.rs"]
 mod tests;

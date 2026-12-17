@@ -13,41 +13,46 @@ const LEN2: usize = 3;
 /// Chains per WOTS+ key: message digits, then checksum digits.
 pub(super) const LEN: usize = LEN1 + LEN2;
 
-/// `base_2b` (Algorithm 4): `out_len` big-endian `b`-bit digits of `x`.
-pub(super) fn base_2b(x: &[u8], b: u32, out_len: usize) -> Vec<u32> {
+/// `base_2b` (Algorithm 4). The parameter sets use at most 12 bits per
+/// digit. Read just enough bytes for the next digit, preserving the tail.
+pub(super) fn base_2b(x: &[u8], b: u32, out: &mut [u32]) {
+    assert!((1..=24).contains(&b));
+    assert!(out.len() * b as usize <= x.len() * 8);
     let mut bytes = x.iter();
     let (mut total, mut bits) = (0u32, 0u32);
-    let mut out = Vec::with_capacity(out_len);
-    while out.len() < out_len {
-        while bits < b {
-            total = (total << 8) | u32::from(*bytes.next().unwrap_or(&0));
+    for digit in out {
+        for _ in 0..b.saturating_sub(bits).div_ceil(8) {
+            total = (total << 8) | u32::from(*bytes.next().expect("input length checked"));
             bits += 8;
         }
         bits -= b;
-        out.push((total >> bits) & ((1 << b) - 1));
+        *digit = total >> bits;
         total &= (1 << bits) - 1;
     }
-    out
 }
 
 /// The WOTS+ message digits followed by the checksum digits.
-pub(super) fn wots_digits(message: &Node) -> Vec<u32> {
-    let mut digits = base_2b(message, LGW, LEN1);
-    let checksum: u32 = digits.iter().map(|d| W - 1 - d).sum();
+fn wots_digits(message: &Node) -> [u32; LEN] {
+    let mut digits = [0; LEN];
+    base_2b(message, LGW, &mut digits[..LEN1]);
+    let checksum: u32 = digits[..LEN1].iter().map(|d| W - 1 - d).sum();
     // Left-align the 12-bit checksum in two bytes (Algorithm 7, line 7).
     let shifted = checksum << ((8 - (LEN2 as u32 * LGW) % 8) % 8);
-    digits.extend(base_2b(&(shifted as u16).to_be_bytes(), LGW, LEN2));
+    assert!(u16::try_from(shifted).is_ok());
+    base_2b(&(shifted as u16).to_be_bytes(), LGW, &mut digits[LEN1..]);
     digits
 }
 
 /// `chain` (Algorithm 5): `steps` applications of `F` from position `start`.
 fn chain<S: HashSuite>(suite: &S, x: &Node, start: u32, steps: u32, adrs: &mut Address) -> Node {
-    let mut tmp = *x;
+    // Chain links below a signed digit are secret. Bound their lifetime on
+    // the caller's stack and on worker stacks alike.
+    let mut tmp = Zeroizing::new(*x);
     for j in start..start + steps {
         adrs.set_hash(j);
-        tmp = suite.f(adrs, &tmp);
+        *tmp = suite.f(adrs, &tmp);
     }
-    tmp
+    *tmp
 }
 
 /// The secret value of WOTS+ chain `i` under the key pair `adrs` names.
@@ -70,33 +75,29 @@ fn wots_compress<S: HashSuite>(suite: &S, ends: &[Node], adrs: &Address) -> Node
 /// `wots_pkGen` (Algorithm 6).
 pub(super) fn wots_pk_gen<S: HashSuite>(suite: &S, sk_seed: &Node, adrs: &Address) -> Node {
     let mut chain_adrs = *adrs;
-    let ends: Vec<Node> = (0..LEN)
-        .map(|i| {
-            let sk = wots_secret(suite, sk_seed, adrs, i);
-            chain_adrs.set_chain(i as u32);
-            chain(suite, &sk, 0, W - 1, &mut chain_adrs)
-        })
-        .collect();
+    let ends: [Node; LEN] = std::array::from_fn(|i| {
+        let sk = wots_secret(suite, sk_seed, adrs, i);
+        chain_adrs.set_chain(i as u32);
+        chain(suite, &sk, 0, W - 1, &mut chain_adrs)
+    });
     wots_compress(suite, &ends, adrs)
 }
 
-/// `wots_sign` (Algorithm 7).
+/// `wots_sign` (Algorithm 7). Write into the final signature buffer.
 pub(super) fn wots_sign<S: HashSuite>(
     suite: &S,
     message: &Node,
     sk_seed: &Node,
     adrs: &Address,
-) -> Vec<Node> {
+    sig: &mut [Node],
+) {
+    assert_eq!(sig.len(), LEN);
     let mut chain_adrs = *adrs;
-    wots_digits(message)
-        .into_iter()
-        .enumerate()
-        .map(|(i, digit)| {
-            let sk = wots_secret(suite, sk_seed, adrs, i);
-            chain_adrs.set_chain(i as u32);
-            chain(suite, &sk, 0, digit, &mut chain_adrs)
-        })
-        .collect()
+    for (i, digit) in wots_digits(message).into_iter().enumerate() {
+        let sk = wots_secret(suite, sk_seed, adrs, i);
+        chain_adrs.set_chain(i as u32);
+        sig[i] = chain(suite, &sk, 0, digit, &mut chain_adrs);
+    }
 }
 
 /// `wots_pkFromSig` (Algorithm 8).
@@ -106,34 +107,17 @@ pub(super) fn wots_pk_from_sig<S: HashSuite>(
     message: &Node,
     adrs: &Address,
 ) -> Node {
+    assert_eq!(sig.len(), LEN);
     let mut chain_adrs = *adrs;
-    let ends: Vec<Node> = wots_digits(message)
-        .into_iter()
-        .zip(sig)
-        .enumerate()
-        .map(|(i, (digit, value))| {
-            chain_adrs.set_chain(i as u32);
-            chain(suite, value, digit, W - 1 - digit, &mut chain_adrs)
-        })
-        .collect();
+    let digits = wots_digits(message);
+    let ends: [Node; LEN] = std::array::from_fn(|i| {
+        let start = digits[i];
+        chain_adrs.set_chain(i as u32);
+        chain(suite, &sig[i], start, W - 1 - start, &mut chain_adrs)
+    });
     wots_compress(suite, &ends, adrs)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::N;
-    use super::*;
-
-    #[test]
-    fn base_2b_reads_big_endian_digits() {
-        assert_eq!(base_2b(&[0xab, 0xcd], 4, 4), vec![0xa, 0xb, 0xc, 0xd]);
-        assert_eq!(base_2b(&[0xab, 0xcd, 0xef], 12, 2), vec![0xabc, 0xdef]);
-    }
-
-    #[test]
-    fn wots_checksum_is_left_aligned() {
-        // All-zero digits: checksum 32 * 15 = 480 = 0x1e0, shifted left by 4.
-        let digits = wots_digits(&[0u8; N]);
-        assert_eq!(&digits[LEN1..], &[0x1, 0xe, 0x0]);
-    }
-}
+#[path = "../../tests/unit/slh/wots.rs"]
+mod tests;

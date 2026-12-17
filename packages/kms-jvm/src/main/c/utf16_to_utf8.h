@@ -36,11 +36,12 @@ typedef enum {
 /* Compute the standard UTF-8 byte length of a UTF-16 sequence (excluding the
  * NUL terminator the caller must allocate room for). On success writes the
  * length to *out and returns KMS_UTF16_OK; otherwise *out is untouched. */
-static KmsUtf16Status kms_utf16_to_utf8_size(const uint16_t *chars, size_t len, size_t *out) {
+static KmsUtf16Status kms_utf16_to_utf8_length(
+        const uint16_t *chars, size_t len, size_t *out, int allow_nul) {
     size_t total = 0;
     for (size_t i = 0; i < len; i++) {
         uint16_t c = chars[i];
-        if (c == 0) {
+        if (c == 0 && !allow_nul) {
             return KMS_UTF16_ERR_EMBEDDED_NUL;
         } else if (c < 0x80) {
             total += 1;
@@ -62,10 +63,15 @@ static KmsUtf16Status kms_utf16_to_utf8_size(const uint16_t *chars, size_t len, 
     return KMS_UTF16_OK;
 }
 
+/* All existing C-string APIs must continue rejecting embedded NUL. */
+static KmsUtf16Status kms_utf16_to_utf8_size(const uint16_t *chars, size_t len, size_t *out) {
+    return kms_utf16_to_utf8_length(chars, len, out, 0);
+}
+
 /* Encode a UTF-16 sequence as standard UTF-8. `out` must have room for the
- * length reported by kms_utf16_to_utf8_size, which MUST have returned
- * KMS_UTF16_OK for this input first — this function assumes valid, NUL-free
- * input and performs no validation. Does not NUL-terminate. */
+ * length reported by the size check, which MUST have returned KMS_UTF16_OK
+ * for this input first. Does not NUL-terminate. Only length-delimited calls
+ * may permit embedded NUL. */
 static void kms_utf16_to_utf8_write(const uint16_t *chars, size_t len, char *out) {
     unsigned char *p = (unsigned char *)out;
     for (size_t i = 0; i < len; i++) {

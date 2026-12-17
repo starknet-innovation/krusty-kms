@@ -174,7 +174,7 @@
     },
     {
       "path": "crates/wasm/src/lib.rs",
-      "lines": 393
+      "lines": 392
     },
     {
       "path": "crates/wasm/src/proof.rs",
