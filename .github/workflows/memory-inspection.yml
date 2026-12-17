@@ -24,8 +24,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: memory-inspection-${{ github.ref }}
-  cancel-in-progress: true
+  group: memory-inspection-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   inspect:
@@ -38,18 +38,31 @@ jobs:
         include:
           - backend: native
             os: ubuntu-24.04
+            workspace: native
+            target_dir: ../../../artifacts/memory/build/native
             manifest: native/Cargo.toml
           - backend: native
             os: macos-15
+            workspace: native
+            target_dir: ../../../artifacts/memory/build/native
             manifest: native/Cargo.toml
           - backend: wasm
             os: ubuntu-24.04
+            workspace: wasm/probe
+            target_dir: ../../../../artifacts/memory/build/wasm
             manifest: wasm/probe/Cargo.toml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
         with:
           components: rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            tools/memory-inspection/${{ matrix.workspace }} -> ${{ matrix.target_dir }}
+          key: memory-${{ matrix.backend }}-${{ matrix.os }}
       - if: matrix.backend == 'wasm'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

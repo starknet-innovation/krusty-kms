@@ -23,6 +23,12 @@ if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   exit 1
 fi
 
+if command -v wasm-bindgen >/dev/null 2>&1 \
+  && [[ "$(wasm-bindgen --version 2>/dev/null || true)" == "wasm-bindgen $version" ]]; then
+  echo "wasm-bindgen-cli ${version} is already installed on PATH and matches Cargo.lock"
+  exit 0
+fi
+
 cargo install wasm-bindgen-cli --version "$version" --locked
 
 installed="$(wasm-bindgen --version)"

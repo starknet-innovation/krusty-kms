@@ -43,8 +43,8 @@ on:
     - cron: "30 6 * * 1"
 
 concurrency:
-  group: guardrails-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: guardrails-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -55,14 +55,12 @@ jobs:
     name: Maintainability fitness checks
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-      - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
-        with:
-          tool: cargo-llvm-cov
+          persist-credentials: false
 
       - name: Resolve guardrail base revision
         env:
@@ -99,19 +97,15 @@ jobs:
       - name: Function-size ratchet
         run: python3 .github/scripts/check-code-complexity.py --base-ref "$GUARDRAILS_BASE_REF"
 
-      - name: Cognitive-complexity lint
-        run: bash tools/check.sh lint-complexity
-
-      - name: Scoped coverage floors
-        run: bash .github/scripts/check-coverage-floors.sh --base-ref "$GUARDRAILS_BASE_REF"
-
       - name: Secret hygiene
         run: bash .github/scripts/check-secret-hygiene.sh
 
-      - name: Workflow action pinning
+      - name: Workflow action pinning and hardening
         run: |
           bash .github/scripts/check-workflow-actions-pinned.sh
           bash .github/scripts/test-check-workflow-actions-pinned.sh
+          bash .github/scripts/check-workflow-hardening.sh
+          bash .github/scripts/test-check-workflow-hardening.sh
           bash .github/scripts/test-publish-npm.sh
           bash .github/scripts/test-release-notes.sh
 
@@ -154,8 +148,8 @@ jobs:
             git fetch --no-tags origin "${BEFORE_SHA}" || true
             export GUARDRAILS_BASE_REF="${BEFORE_SHA}"
           fi
-          if [[ "${{ github.event_name }}" == "push" ]]; then
-            pulls="$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls")" || pulls='[]'
+          if [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
+            pulls="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls")" || pulls='[]'
             if [[ -z "${PR_BODY:-}" ]]; then
               export PR_BODY="$(jq -r '.[0].body // empty' <<<"$pulls")"
             fi
@@ -171,13 +165,69 @@ jobs:
           fi
           bash .github/scripts/check-design-note.sh
 
+  complexity:
+    name: Cognitive-complexity lint
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Cognitive-complexity lint
+        run: bash tools/check.sh lint-complexity
+
+  coverage:
+    name: Scoped coverage floors
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: llvm-tools-preview
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
+        with:
+          tool: cargo-llvm-cov
+      - name: Resolve guardrail base revision
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${BASE_REF:-}" ]]; then
+            base_ref="origin/${BASE_REF}"
+          elif [[ -n "${BEFORE_SHA:-}" && "${BEFORE_SHA}" != "0000000000000000000000000000000000000000" ]]; then
+            git fetch --no-tags origin "${BEFORE_SHA}" || true
+            base_ref="${BEFORE_SHA}"
+          else
+            echo "::error::could not determine the guardrail base revision"
+            exit 1
+          fi
+          git rev-parse --verify "${base_ref}^{commit}"
+          echo "GUARDRAILS_BASE_REF=${base_ref}" >> "$GITHUB_ENV"
+      - name: Scoped coverage floors
+        run: bash .github/scripts/check-coverage-floors.sh --base-ref "$GUARDRAILS_BASE_REF"
+
   deny:
     name: cargo-deny
     # Also runs on the weekly `schedule` event against `main`; see
     # docs/design/2026-10-22-scheduled-cargo-audit.md.
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
       - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
         with:
@@ -189,9 +239,13 @@ jobs:
     name: rustdoc link check
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Document publishable crates
         env:
           RUSTDOCFLAGS: "-D rustdoc::broken_intra_doc_links -D rustdoc::private_intra_doc_links"
@@ -210,12 +264,14 @@ jobs:
     name: cargo-semver-checks
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     # Compare publishable crate APIs against the PR base (or origin/main) using
     # locked rustdoc JSON. See .github/scripts/check-semver.sh.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14

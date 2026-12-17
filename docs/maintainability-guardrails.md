@@ -16,6 +16,7 @@ Executable fitness checks that keep this workspace reviewable. Policy lives in
 | `unsafe` policy | crate attrs + `.github/scripts/check-unsafe-allowlist.sh` | Missing `forbid`/`deny(unsafe_code)`; `allow(unsafe_code)` on any crate root but `crates/ffi`; stray `unsafe` (tokenised scan, self-tested by `test-check-unsafe-allowlist.sh`) |
 | Secret hygiene | `.github/scripts/check-secret-hygiene.sh` + KMS Clippy `disallowed_methods` | `SecretFelt` Display / missing Debug redaction; production calls to upstream non-wiping `scrypt::scrypt` (including aliases) |
 | Workflow action pinning | `.github/scripts/check-workflow-actions-pinned.sh` | Mutable refs, local actions, aliases, digest-less images, or invalid YAML in any workflow |
+| Workflow hardening | `.github/scripts/check-workflow-hardening.sh` | Missing top-level `permissions` (or `write-all`), missing/excessive `timeout-minutes`, `actions/checkout` without `persist-credentials: false`, or `${{ ... }}` interpolation inside `run:` |
 | FFI header freeze | `.github/scripts/check-ffi-surface.sh` | `kms.h` drift across packages |
 | WASM export freeze | `.github/scripts/check-wasm-exports.sh` | `wasm_bindgen` surface drift |
 | Design note | `.github/scripts/check-design-note.sh` | Public API / dep / surface changes without design note |

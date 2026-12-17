@@ -37,7 +37,7 @@ jobs:
           # Copilot reviewer job, and GitHub-hosted bot workflows (event "dynamic").
           IGNORED_APPS: '["coderabbitai"]'
           IGNORED_ACTIONS_CHECKS: '["copilot-pull-request-reviewer"]'
-          POLL_SECONDS: "30"
+          POLL_SECONDS: "15"
           # Consecutive all-complete polls required, so workflows that start late
           # (event fan-out, queued runners) are not missed.
           STABLE_POLLS: "3"
@@ -72,7 +72,7 @@ jobs:
             jq -s 'add' <<<"${runs}${checks}"
           }
 
-          sleep 20
+          sleep 15
           while :; do
             if ! all=$(fetch); then
               api_failures=$((api_failures + 1))
