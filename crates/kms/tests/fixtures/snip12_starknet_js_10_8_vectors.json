@@ -782,6 +782,209 @@
           "Name": "0X1F"
         }
       }
+    },
+    {
+      "name": "enum_unit_variant_first",
+      "account_address": "0x1234",
+      "expected_hash": "0x508a6d5ccd86cee98a497c5c117b18b50899c370e12bc59aefc3141fa74e7a3",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "Msg": [
+            {
+              "name": "choice",
+              "type": "enum",
+              "contains": "Choice"
+            }
+          ],
+          "Choice": [
+            {
+              "name": "Nothing",
+              "type": "()"
+            },
+            {
+              "name": "Some",
+              "type": "(felt,u128)"
+            },
+            {
+              "name": "Done",
+              "type": "()"
+            }
+          ]
+        },
+        "primaryType": "Msg",
+        "domain": {
+          "name": "Starknet Example",
+          "version": "1",
+          "chainId": "SN_MAIN",
+          "revision": "1"
+        },
+        "message": {
+          "choice": {
+            "Nothing": []
+          }
+        }
+      }
+    },
+    {
+      "name": "enum_unit_variant_later",
+      "account_address": "0x1234",
+      "expected_hash": "0x536a6ab6c528b98d7189f3c4bf69b0f5534c7243c71b1a5d85a192d14156f07",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "Msg": [
+            {
+              "name": "a",
+              "type": "felt"
+            },
+            {
+              "name": "choice",
+              "type": "enum",
+              "contains": "Choice"
+            }
+          ],
+          "Choice": [
+            {
+              "name": "Nothing",
+              "type": "()"
+            },
+            {
+              "name": "Some",
+              "type": "(felt,u128)"
+            },
+            {
+              "name": "Done",
+              "type": "()"
+            }
+          ]
+        },
+        "primaryType": "Msg",
+        "domain": {
+          "name": "Starknet Example",
+          "version": "1",
+          "chainId": "SN_MAIN",
+          "revision": "1"
+        },
+        "message": {
+          "a": "0x1",
+          "choice": {
+            "Done": []
+          }
+        }
+      }
+    },
+    {
+      "name": "enum_unit_variant_in_struct_array",
+      "account_address": "0x1234",
+      "expected_hash": "0x7ca970e6a6210d0ae00fa96a5e5c74b40d9344b856ca0707dfe10de3befcef1",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "Msg": [
+            {
+              "name": "items",
+              "type": "Item*"
+            }
+          ],
+          "Item": [
+            {
+              "name": "choice",
+              "type": "enum",
+              "contains": "Choice"
+            }
+          ],
+          "Choice": [
+            {
+              "name": "Nothing",
+              "type": "()"
+            },
+            {
+              "name": "Some",
+              "type": "(felt,u128)"
+            },
+            {
+              "name": "Done",
+              "type": "()"
+            }
+          ]
+        },
+        "primaryType": "Msg",
+        "domain": {
+          "name": "Starknet Example",
+          "version": "1",
+          "chainId": "SN_MAIN",
+          "revision": "1"
+        },
+        "message": {
+          "items": [
+            {
+              "choice": {
+                "Some": [
+                  "0x5",
+                  "0x6"
+                ]
+              }
+            },
+            {
+              "choice": {
+                "Nothing": []
+              }
+            }
+          ]
+        }
+      }
     }
   ]
 }

@@ -77,6 +77,15 @@ All notable changes to the published Rust crates are documented here.
   `sign_pq_hash` with "Falcon-512 signing needs the `pq-falcon` feature"
   (both were one message naming `pq-falcon`). Still `KmsError::CryptoError`.
 
+### Fixed
+
+- `compute_typed_data_message_hash` (and the WASM `computeTypedDataMessageHash`)
+  hashes a selected unit enum variant (`()`) as starknet.js 10.8.0 does: the
+  variant index followed by one zero, instead of the index alone. Every
+  accepted document that selects a unit variant gets a new hash, which no
+  longer matches `starknet-rust-core` 0.20 or any verifier that hashes the
+  index alone; a variant with a payload hashes as before (#279).
+
 ## [4.2.0] - 2026-12-09
 
 ### Added

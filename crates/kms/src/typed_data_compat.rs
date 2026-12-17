@@ -249,6 +249,8 @@ fn encode_enum(
         return Err(invalid_typed_data_error());
     }
     let mut encoded = vec![Felt::from(index)];
+    // starknet.js reads a unit variant's `()` as one empty subtype, which it hashes as zero.
+    encoded.extend(variant.tuple_types.is_empty().then_some(Felt::ZERO));
     for (type_ref, value) in variant.tuple_types.iter().zip(&tuple.elements) {
         encoded.push(encode_value(encoder, type_ref, value)?);
     }
