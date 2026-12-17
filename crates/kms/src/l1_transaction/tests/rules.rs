@@ -215,7 +215,8 @@ fn bodies_at_the_edge_of_a_rule_encode() {
         change(5, policy()),
         transfers(5, &[1; 16]),
         // Either side of the sender, and the order is of whole addresses,
-        // from the first byte: as integers the second pair would descend.
+        // from the first byte: as little-endian integers the second pair would
+        // descend.
         paying(&[0xa9, 0xab]),
         body(L1Action::Transfers {
             triplet: 0,

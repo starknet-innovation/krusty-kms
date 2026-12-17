@@ -118,7 +118,7 @@ const PIN_BOTH: &str = "ce2ff71a378d09926aed3b79d72d438baae3e3f3c76e631042b21fa7
 const PIN_SENDER: &str = "eebd43628ac2d0bad4278d08a2768f865bcb8d8c1b0ff76ac924c8e2b6d7eb36";
 const PIN_GUARDIAN: &str = "5deadd83d6416de62d752e61f580e93947ae8e36daa0b5df1a17a211be5e4a08";
 
-/// `count` well-formed entries by increasing key, none of which verifies.
+/// `count` well-formed entries by increasing key, with made-up keys.
 fn many(list: &mut Vec<Vec<u8>>, count: u8) {
     let entry = list[0].clone();
     *list = (0..count)
@@ -187,7 +187,8 @@ fn lists_at_the_cap_and_of_every_scheme_are_read_and_verified() {
     let read = [
         edited(|t| many(&mut t.sender, 12)),
         edited(|t| many(&mut t.guardian, 12)),
-        // Between two entries of the longer schemes, and alone.
+        // Two together, one ahead of two entries of the longer schemes, and
+        // one alone.
         edited(|t| t.guardian = short.to_vec()),
         edited(|t| t.sender.insert(0, short[1].clone())),
         edited(|t| t.sender = vec![short[0].clone()]),
