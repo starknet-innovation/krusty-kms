@@ -2,6 +2,7 @@ name: Rust
 
 on:
   push:
+    branches: [main]
     paths:
       - "crates/**"
       - "Cargo.toml"
@@ -38,28 +39,53 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: rust-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  check:
+  lint:
+    name: Format & Clippy
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
         with:
           components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: bash tools/check.sh fmt
       - run: bash tools/check.sh lint
       - run: bash tools/check.sh examples
+
+  test:
+    name: Native tests
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: bash tools/check.sh test
 
   msrv:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
         with:
           toolchain: 1.92.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo check --all-targets --locked
       - run: cargo check -p krusty-kms-client --all-targets --features nats --locked
       - run: cargo check -p krusty-kms --examples --locked
@@ -68,9 +94,15 @@ jobs:
   package:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-targets: false
       - name: Package publishable workspace crates
         run: >
           cargo package --locked --workspace
@@ -86,37 +118,63 @@ jobs:
     # published between pull requests fail here instead of surfacing only
     # when an unrelated PR next touches the lockfile.
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-      - run: cargo install cargo-audit --version 0.22.1 --locked
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-targets: false
+          key: cargo-audit-0.22.1
+      - name: Install cargo-audit from crates.io
+        run: |
+          if [[ "$(cargo audit --version 2>/dev/null || true)" != "cargo-audit 0.22.1" ]]; then
+            cargo install cargo-audit --version 0.22.1 --locked
+          fi
       - run: bash tools/check.sh audit
 
   wasm:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: wasm-pack-0.15.0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - run: rustup target add wasm32-unknown-unknown
+          cache: npm
+          cache-dependency-path: cross-tests/package-lock.json
       # Build wasm-pack and the wasm-bindgen CLI it drives from their crates.io
       # releases rather than downloading prebuilt binaries: the versions and
       # their lockfiles are content-addressed. With the CLI on PATH,
       # check.sh runs wasm-pack in `--mode no-install`.
-      - run: cargo install wasm-pack --version 0.15.0 --locked
+      - name: Install wasm-pack from crates.io
+        run: |
+          if [[ "$(wasm-pack --version 2>/dev/null || true)" != "wasm-pack 0.15.0" ]]; then
+            cargo install wasm-pack --version 0.15.0 --locked
+          fi
       - run: bash .github/scripts/install-wasm-bindgen-cli.sh
       - run: bash tools/check.sh wasm
 
   version-bump:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       # Branch names reach the shell through `env`, never through `${{ }}`
       # interpolation inside `run:`, so a crafted ref cannot inject commands.
       - name: Require a release version to start from crates.io

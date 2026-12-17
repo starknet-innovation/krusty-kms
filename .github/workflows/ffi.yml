@@ -2,6 +2,7 @@ name: FFI
 
 on:
   push:
+    branches: [main]
     paths:
       - "crates/ffi/**"
       - "packages/kms-c/**"
@@ -15,13 +16,21 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ffi-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-      - run: cargo build -p krusty-kms-cabi
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build -p krusty-kms-cabi --locked
       - name: Verify the native account ABI exports
         run: |
           set -euo pipefail
@@ -30,4 +39,4 @@ jobs:
             | awk '$1 ~ /^kms_(account_|generate_.*_proof)/ {print $1}' | sort)
           test -n "$expected"
           diff -u <(echo "$expected") <(echo "$actual")
-      - run: cargo test -p krusty-kms-cabi
+      - run: cargo test -p krusty-kms-cabi --locked

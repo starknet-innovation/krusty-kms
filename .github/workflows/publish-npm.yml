@@ -19,11 +19,16 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: npm-publish-${{ github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   # Gate npm publishing on tests and the dependency audit: a merge to main
   # must never ship a wasm package whose Rust sources fail CI checks.
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
@@ -58,6 +63,7 @@ jobs:
   build:
     needs: verify
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     permissions:
       contents: read
     steps:
@@ -108,6 +114,7 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment: npm
     permissions:
       actions: read

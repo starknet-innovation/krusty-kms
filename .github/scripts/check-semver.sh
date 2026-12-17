@@ -32,7 +32,7 @@ fi
 # Pin nightly: floating `nightly` can change rustdoc JSON format and break
 # cargo-semver-checks compatibility across CI runs.
 NIGHTLY_TOOLCHAIN="${NIGHTLY_TOOLCHAIN:-nightly-2026-08-08}"
-rustup toolchain install "$NIGHTLY_TOOLCHAIN" --component rust-docs >/dev/null
+rustup toolchain install "$NIGHTLY_TOOLCHAIN" --profile minimal --no-self-update >/dev/null
 if ! command -v cargo-semver-checks >/dev/null && ! cargo semver-checks -V >/dev/null 2>&1; then
   cargo install cargo-semver-checks --locked
 fi

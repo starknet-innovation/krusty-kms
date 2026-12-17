@@ -40,26 +40,34 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ignored-integration-${{ inputs.suite || 'compile' }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   ignored:
     name: Ignored suite (${{ inputs.suite || 'compile' }})
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: List ignored tests
         if: ${{ github.event_name == 'schedule' || inputs.suite == 'list' || inputs.suite == 'compile' }}
         run: |
-          cargo test --workspace --exclude krusty-kms-wasm -- --ignored --list
-          cargo test -p krusty-kms-client --features nats -- --ignored --list
+          cargo test --workspace --locked --exclude krusty-kms-wasm -- --ignored --list
+          cargo test -p krusty-kms-client --locked --features nats -- --ignored --list
 
       - name: Compile ignored targets (no run)
         if: ${{ github.event_name == 'schedule' || inputs.suite == 'compile' }}
         run: |
           # Ensures ignored integration harnesses keep compiling.
-          cargo test --workspace --exclude krusty-kms-wasm --no-run
-          cargo test -p krusty-kms-client --features nats --no-run
+          cargo test --workspace --locked --exclude krusty-kms-wasm --no-run
+          cargo test -p krusty-kms-client --locked --features nats --no-run
 
       - name: NATS multisig coordinator
         if: ${{ inputs.suite == 'nats' }}
@@ -70,7 +78,7 @@ jobs:
           docker run -d --name nats --rm -p 4222:4222 \
             nats:2.10@sha256:5498ba57b9471840be3d15b033a4eec554d1c02fa6c2cc0ca2d888637f6c6e2f
           trap 'docker stop nats' EXIT
-          cargo test -p krusty-kms-client --features nats --test nats_multisig_coordinator -- --ignored --nocapture
+          cargo test -p krusty-kms-client --locked --features nats --test nats_multisig_coordinator -- --ignored --nocapture
 
       - name: Live Sepolia Tongo integration (requires provisioned runner)
         if: ${{ inputs.suite == 'sepolia' }}
@@ -82,7 +90,7 @@ jobs:
             echo "Re-dispatch this workflow and set the 'runner' input to your self-hosted runner label."
             exit 1
           fi
-          cargo test -p krusty-kms-client --test tongo_sepolia_integration -- --ignored --nocapture
+          cargo test -p krusty-kms-client --locked --test tongo_sepolia_integration -- --ignored --nocapture
 
       - name: OpenZeppelin multisig on starknet-devnet (requires provisioned runner)
         if: ${{ inputs.suite == 'multisig-devnet' }}
@@ -94,4 +102,4 @@ jobs:
             echo "Re-dispatch this workflow and set the 'runner' input to your self-hosted runner label."
             exit 1
           fi
-          cargo test -p krusty-kms-client --test oz_multisig_devnet -- --ignored --nocapture
+          cargo test -p krusty-kms-client --locked --test oz_multisig_devnet -- --ignored --nocapture
