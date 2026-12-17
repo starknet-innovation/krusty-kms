@@ -84,6 +84,8 @@ mod sha2_suite;
 #[cfg(test)]
 mod acvp_tests;
 #[cfg(test)]
+mod derivation_tests;
+#[cfg(test)]
 mod tests;
 
 use crate::mnemonic::mnemonic_to_seed;
