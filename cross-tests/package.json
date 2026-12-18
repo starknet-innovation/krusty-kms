@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12"
   },
   "scripts": {
     "check:wasm-types": "tsc --ignoreConfig --noEmit --strict --skipLibCheck --target ES2022 --module ESNext --moduleResolution bundler src/verify-wasm-null-types.ts src/verify-pqb-wasm-types.ts",
@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@fatsolutions/tongo-sdk": "1.3.2",
-    "starknet": "^10.8.0",
+    "starknet": "^11.14.2",
     "starknet-10": "npm:starknet@10.0.2"
   },
   "devDependencies": {
