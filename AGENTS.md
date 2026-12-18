@@ -136,12 +136,12 @@ Release steps (commands are in the playbook; do not copy them here):
    `[workspace.package].version`. Internal `krusty-kms-*` path dependency requirements
    in `crates/*/Cargo.toml` (normally `<major>.0.0`; some may have a higher lower
    bound, see below) need no move for compatibility on patch and minor bumps, because
-   a `^<major>.x.y` requirement covers every later release in that major. Raise a
-   requirement's lower bound when the dependent crate starts using an API or relying
-   on behavior added in a later release of that major, minor or patch (including
-   security invariants); otherwise a lockfile still on the older version satisfies
-   the range and fails to compile. Move every requirement to the new major on a major
-   bump.
+   a `^<major>.<minor>.<patch>` requirement covers every later release in that major.
+   Raise a requirement's lower bound when the dependent crate starts using an API or
+   relying on behavior added in a later minor or patch release of that major
+   (including security invariants); otherwise a lockfile still on the older version
+   satisfies the range and fails to compile. Move every requirement to the new major
+   on a major bump.
 3. **Changelog.** Rename the pending notes into `## [<version>] - YYYY-MM-DD` and keep
    an empty `## [Unreleased]` above it. Run `.github/scripts/verify-release-changelog.sh`.
 4. **Design note.** Add `docs/design/<date>-release-<version>.md`, following the

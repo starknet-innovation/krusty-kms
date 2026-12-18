@@ -168,12 +168,12 @@ instead.
    inherit this version; do not assign a one-off version to an individual published crate.
    Internal `krusty-kms-*` path dependency requirements (normally `<major>.0.0`; some
    may have a higher lower bound, see below) need no move for compatibility on patch
-   and minor releases, because a `^<major>.x.y` requirement covers every later release
-   in that major. Raise a requirement's lower bound when the dependent crate starts
-   using an API or relying on behavior added in a later release of that major, minor
-   or patch (for example `<major>.1.0` or `<major>.1.1`), including security
-   invariants; otherwise a downstream lockfile that still holds the older version
-   satisfies the range and fails to compile. On a major release, move every
+   and minor releases, because a `^<major>.<minor>.<patch>` requirement covers every
+   later release in that major. Raise a requirement's lower bound when the dependent
+   crate starts using an API or relying on behavior added in a later minor or patch
+   release of that major (for example `<major>.1.0` or `<major>.1.1`), including
+   security invariants; otherwise a downstream lockfile that still holds the older
+   version satisfies the range and fails to compile. On a major release, move every
    requirement to the new version.
 3. Create the release entry in `CHANGELOG.md` using the workspace version and release
    date. Include at least one concise bullet describing the user-visible change:
