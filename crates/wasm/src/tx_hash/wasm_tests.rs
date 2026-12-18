@@ -108,9 +108,9 @@ fn typed_data_binding_matches_official_vector() {
 }
 
 #[wasm_bindgen_test]
-fn typed_data_binding_matches_starknet_js_11_vectors() {
+fn typed_data_binding_matches_starknet_js_vectors() {
     let fixture: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../kms/tests/fixtures/snip12_starknet_js_11_vectors.json"
+        "../../../kms/tests/fixtures/snip12_starknet_js_vectors.json"
     ))
     .unwrap();
     for vector in fixture["vectors"].as_array().unwrap() {

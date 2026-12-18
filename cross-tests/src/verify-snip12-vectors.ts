@@ -44,7 +44,7 @@ for (const vector of fixture.vectors) {
 // current starknet.js API independently of the Rust expected values.
 const compatPath = resolve(
   dirname(fileURLToPath(import.meta.url)),
-  "../../crates/kms/tests/fixtures/snip12_starknet_js_11_vectors.json"
+  "../../crates/kms/tests/fixtures/snip12_starknet_js_vectors.json"
 );
 const compat: Fixture = JSON.parse(readFileSync(compatPath, "utf8"));
 for (const vector of compat.vectors) {
