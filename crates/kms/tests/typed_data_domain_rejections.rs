@@ -342,6 +342,33 @@ fn built_in_and_preset_type_names_cannot_be_declared() {
 }
 
 #[test]
+fn type_names_ending_in_star_cannot_be_declared() {
+    // starknet.js resolves `felt*` to a declared type of that name before the
+    // array; the pinned decoder always reads it as an array.
+    let v0_domain = json!({"name": "Example", "version": "1", "chainId": "SN_MAIN"});
+    let v1_domain =
+        json!({"name": "Example", "version": "1", "chainId": "SN_MAIN", "revision": "1"});
+    for (domain_name, domain_type, domain) in [
+        ("StarkNetDomain", v0_domain_type(false), v0_domain),
+        ("StarknetDomain", v1_domain_type(), v1_domain),
+    ] {
+        for (name, value) in [("felt*", json!(["0x5"])), ("Foo*", json!([{"x": "0x5"}]))] {
+            let mut types = json!({"Msg": [{"name": "a", "type": name}], "Foo": [{"name": "x", "type": "felt"}]});
+            types[domain_name] = domain_type.clone();
+            let mut document = json!({"types": types, "primaryType": "Msg", "domain": domain, "message": {"a": value}});
+            hash(&document).expect("control document must hash");
+            for definition in [json!([]), json!([{"name": "length", "type": "felt"}])] {
+                document["types"][name] = definition.clone();
+                assert!(
+                    hash(&document).is_err(),
+                    "{domain_name} {name}: {definition}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn numeric_revision_0_is_rejected() {
     for with_revision in [false, true] {
         let mut document = json!({

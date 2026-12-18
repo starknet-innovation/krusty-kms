@@ -14,15 +14,15 @@ type.
 
 The rule stays exact-or-fail-closed. A domain value the type does not declare
 is rejected, except `revision`, so a displayed value cannot go unsigned. Types
-named after a built-in or preset type are rejected, because starknet.js lets
-such a type shadow a built-in type (and rejects presets) while the pinned
-decoder resolves the built-in.
+named after a built-in or preset type, or ending in `*`, are rejected, because
+starknet.js lets such a type shadow a built-in or array type (and rejects
+presets) while the pinned decoder resolves the built-in or array.
 
 The domain handling lives in `crates/kms/src/typed_data_domain.rs`, which keeps
 `typed_data.rs` and `typed_data_compat.rs` within their file-size ratchet.
 `typed_data.rs` drops from 391 to 388 lines; it gains a doc line that a
 digest is chain-bound only if the domain declares `chainId`.
-`typed_data_compat.rs` (305 lines) falls under the soft limit and leaves the
+`typed_data_compat.rs` (307 lines) falls under the soft limit and leaves the
 baseline. One test file is added to the baseline:
-`crates/kms/tests/typed_data_domain_rejections.rs` grows from 201 to 428 lines with the
+`crates/kms/tests/typed_data_domain_rejections.rs` grows from 201 to 455 lines with the
 new domain-type rejection cases, which belong next to the existing ones.

@@ -109,12 +109,12 @@ pub(super) fn decode(
     // type and empty structs: drop those, so a reference to one fails closed
     // as an undefined type.
     //
-    // starknet.js lets a declared type shadow a built-in one, and rejects
-    // preset names. The pinned decoder resolves those names to the built-in
-    // types instead, so refuse them all rather than hash a different digest.
+    // starknet.js lets a declared type shadow a built-in or array (`felt*`) type,
+    // and rejects preset names. The pinned decoder reads those names as the
+    // built-in or array type, so refuse them all rather than hash a different digest.
     if types
         .keys()
-        .any(|name| BUILT_IN_TYPE_NAMES.contains(&name.as_str()))
+        .any(|name| name.ends_with('*') || BUILT_IN_TYPE_NAMES.contains(&name.as_str()))
     {
         return Err(invalid_typed_data_error());
     }

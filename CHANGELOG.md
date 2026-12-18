@@ -97,15 +97,15 @@ All notable changes to the published Rust crates are documented here.
   `chainId`, so every digest it returned was bound to a chain. Any domain
   that does not declare `chainId` (for example only `name`) now hashes, and
   that digest is not bound to any chain. The function never compared
-  `chainId` with a network. Rust and WASM (`computeTypedDataMessageHash`) callers that relied
-  on the old requirement must now check that the domain declares `chainId`
-  equal to the active chain's ID before signing.
+  `chainId` with a network. Rust and WASM (`computeTypedDataMessageHash`)
+  callers that relied on the old requirement must now check that the domain
+  declares `chainId` equal to the active chain's ID before signing.
 
 - `compute_typed_data_message_hash` now rejects some documents it used to hash,
   which starknet.js either rejects or could hash differently: a `types` entry
-  named after a built-in or preset type (such as `felt`, `u256` or `enum`), a
-  numeric revision `0`, and an explicit `null` domain `name`, `version` or
-  `chainId` (#276).
+  named after a built-in or preset type (such as `felt`, `u256` or `enum`) or
+  ending in `*` (such as `felt*`), a numeric revision `0`, and an explicit
+  `null` domain `name`, `version` or `chainId` (#276).
 
 ## [4.2.0] - 2026-12-09
 
