@@ -13,7 +13,7 @@ fn reject_duplicate_json_keys(json: &str) -> serde_json::Result<()> {
 }
 
 /// Parse the document, accepting only its canonical JSON shape, and list the
-/// names under which it declares its types.
+/// names under which it declares its non-empty types.
 ///
 /// The envelope, the domain and each declared member are structs to the
 /// decoders, which would also read them from a JSON array of their fields in
@@ -23,7 +23,12 @@ pub(super) fn decode_envelope(json: &str) -> Option<(CanonicalTypedDataEnvelope,
     reject_duplicate_json_keys(json).ok()?;
     let document: Value = serde_json::from_str(json).ok()?;
     let types = document.get("types")?.as_object()?;
-    let type_names = types.keys().cloned().collect();
+    // An empty struct has no members to check, and decoding drops it.
+    let type_names = types
+        .iter()
+        .filter(|(_, members)| members.as_array().is_none_or(|members| !members.is_empty()))
+        .map(|(name, _)| name.clone())
+        .collect();
     let members_are_objects = types.values().all(|members| {
         members
             .as_array()
