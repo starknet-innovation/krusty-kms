@@ -184,9 +184,9 @@ mod tests {
     }
 
     #[test]
-    fn hashes_starknet_js_10_8_compatibility_vectors() {
+    fn hashes_starknet_js_compatibility_vectors() {
         let fixture: Fixture = serde_json::from_str(include_str!(
-            "../tests/fixtures/snip12_starknet_js_10_8_vectors.json"
+            "../tests/fixtures/snip12_starknet_js_vectors.json"
         ))
         .unwrap();
         for vector in fixture.vectors {

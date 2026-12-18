@@ -9,7 +9,8 @@
  * Usage: npx tsx src/verify-wasm-bindings.ts
  */
 
-import { hash, ec, shortString } from "starknet";
+// starknet.js 11 dropped shortString.encodeShortString; this script stays on 10.x.
+import { hash, ec, shortString } from "starknet-10";
 import { readFileSync, writeFileSync } from "fs";
 import { resolve, dirname } from "path";
 import { fileURLToPath } from "url";
