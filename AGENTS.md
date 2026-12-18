@@ -1,6 +1,6 @@
 # AGENTS.md
 
-## Cursor Cloud specific instructions
+## Agent instructions
 
 Krusty (`krusty-kms`) is a Rust workspace of cryptography / Starknet key-management
 crates. It is a **library/SDK**, not a long-running service — there is no web server,
@@ -24,11 +24,13 @@ work and `.github/workflows/rust.yml`; do not duplicate its cargo command sequen
 ### Toolchain notes (non-obvious)
 
 - The workspace MSRV is **1.92** (`Cargo.toml` `[workspace.package] rust-version`).
-  A Rust **stable** toolchain (>= 1.92) is installed and set as the rustup default in
-  this environment; the base image's older `rustc` is not sufficient. If `rustc
-  --version` ever reports < 1.92, run `rustup default stable`.
-- `wasm-pack` and the `wasm32-unknown-unknown` target are installed for the WASM crate.
-- Node 22 is available for the optional TypeScript cross-compatibility tests.
+  If `rustc --version` reports < 1.92, install a stable toolchain >= 1.92 (for example
+  `rustup update stable`). In Cursor Cloud, stable is preinstalled but the base image's
+  older `rustc` may be the default; run `rustup default stable` there.
+- The WASM crate needs `wasm-pack` and the `wasm32-unknown-unknown` target
+  (preinstalled in Cursor Cloud).
+- The optional TypeScript cross-compatibility tests need Node 22 (preinstalled in
+  Cursor Cloud).
 
 ### Build / lint / test
 
@@ -111,8 +113,8 @@ Release steps (commands are in the playbook; do not copy them here):
 
 1. **Pick the version.** Start from current `main`. Confirm its workspace version is the
    latest published `krusty-kms` on crates.io and that the last `publish.yml` run
-   succeeded. Read `## [Unreleased]` and `git log v<last>..origin/main`. The crates are
-   4.x and follow semver: a patch bump when every bullet is `Fixed` or `Security`; a
+   succeeded. Read `## [Unreleased]` and `git log v<last>..origin/main`. The crates
+   follow semver: a patch bump when every bullet is `Fixed` or `Security`; a
    minor bump when any bullet is `Added`, `Deprecated` or a non-breaking `Changed`; a
    major bump only for a **Breaking** bullet or any `Removed` entry (removing public
    API is breaking). Pick the bump from `## [Unreleased]`.
@@ -132,12 +134,14 @@ Release steps (commands are in the playbook; do not copy them here):
    nothing to release.
 2. **Branch and bump.** On a focused release branch, change the root
    `[workspace.package].version`. Internal `krusty-kms-*` path dependency requirements
-   in `crates/*/Cargo.toml` (currently `4.0.0`) need no move for compatibility on patch
-   and minor bumps, because `^4.0.0` covers every 4.x. Raise a requirement's lower
-   bound when the dependent crate starts using an API or relying on behavior added
-   in a later 4.x of that dependency (including security invariants); otherwise a lockfile still on the older version satisfies the range and
-   fails to compile. Move every
-   requirement to the new major on a major bump.
+   in `crates/*/Cargo.toml` (normally `<major>.0.0`; some may have a higher lower
+   bound, see below) need no move for compatibility on patch and minor bumps, because
+   a `^<major>.<minor>.<patch>` requirement covers every later release in that major.
+   Raise a requirement's lower bound when the dependent crate starts using an API or
+   relying on behavior added in a later minor or patch release of that major
+   (including security invariants); otherwise a lockfile still on the older version
+   satisfies the range and fails to compile. Move every requirement to the new major
+   on a major bump.
 3. **Changelog.** Rename the pending notes into `## [<version>] - YYYY-MM-DD` and keep
    an empty `## [Unreleased]` above it. Run `.github/scripts/verify-release-changelog.sh`.
 4. **Design note.** Add `docs/design/<date>-release-<version>.md`, following the
@@ -163,7 +167,8 @@ npm only through a workspace version bump.
 ### Optional integration tests (external services required)
 
 Some tests are gated behind `-- --ignored` and are **not** part of the default suite.
-They need external tooling that is **not** preinstalled here:
+They need external tooling that may not be installed (Cursor Cloud does not
+preinstall it):
 
 - `starknet-devnet` (local devnet on `127.0.0.1:5050`) for on-chain multisig tests.
 - `scarb` + Starknet Foundry `sncast` to build/declare the Cairo contracts in
