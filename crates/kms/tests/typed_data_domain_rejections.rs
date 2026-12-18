@@ -369,6 +369,34 @@ fn type_names_ending_in_star_cannot_be_declared() {
 }
 
 #[test]
+fn whitespace_padded_type_names_cannot_be_declared() {
+    // starknet.js looks up `( Foo)`'s element as ` Foo`; the pinned decoder
+    // trims it to `Foo`.
+    for (padded, element, value) in [
+        (" Foo", "Foo", json!({"x": "0x5"})),
+        ("felt ", "felt", json!("0x5")),
+        (" u256", "u256", json!({"low": "0x5", "high": "0x0"})),
+    ] {
+        let mut document = json!({
+            "types": {
+                "StarknetDomain": v1_domain_type(),
+                "Msg": [{"name": "e", "type": "enum", "contains": "E"}],
+                "E": [{"name": "V", "type": format!("({padded})")}],
+                "Foo": [{"name": "x", "type": "felt"}]
+            },
+            "primaryType": "Msg",
+            "domain": {"name": "Example", "version": "1", "chainId": "SN_MAIN", "revision": "1"},
+            "message": {"e": {"V": [value]}}
+        });
+        hash(&document).expect("control document must hash");
+        for definition in [json!([]), json!([{"name": "x", "type": element}])] {
+            document["types"][padded] = definition.clone();
+            assert!(hash(&document).is_err(), "{padded:?}: {definition}");
+        }
+    }
+}
+
+#[test]
 fn numeric_revision_0_is_rejected() {
     for with_revision in [false, true] {
         let mut document = json!({

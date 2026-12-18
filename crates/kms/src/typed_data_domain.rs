@@ -110,12 +110,12 @@ pub(super) fn decode(
     // as an undefined type.
     //
     // starknet.js lets a declared type shadow a built-in or array (`felt*`) type,
-    // and rejects preset names. The pinned decoder reads those names as the
-    // built-in or array type, so refuse them all rather than hash a different digest.
-    if types
-        .keys()
-        .any(|name| name.ends_with('*') || BUILT_IN_TYPE_NAMES.contains(&name.as_str()))
-    {
+    // rejects preset names and never trims a name. The pinned decoder reads those
+    // as the built-in, array or trimmed type, so refuse them rather than hash a
+    // different digest.
+    if types.keys().any(|name| {
+        name.ends_with('*') || name.trim() != name || BUILT_IN_TYPE_NAMES.contains(&name.as_str())
+    }) {
         return Err(invalid_typed_data_error());
     }
     // The other revision's domain type goes unused, but it must still be a
