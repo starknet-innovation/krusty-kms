@@ -142,15 +142,15 @@
     },
     {
       "path": "crates/kms/src/typed_data.rs",
-      "lines": 391
-    },
-    {
-      "path": "crates/kms/src/typed_data_compat.rs",
-      "lines": 385
+      "lines": 388
     },
     {
       "path": "crates/kms/tests/tx_hash_parity.rs",
       "lines": 459
+    },
+    {
+      "path": "crates/kms/tests/typed_data_domain_rejections.rs",
+      "lines": 483
     },
     {
       "path": "crates/sdk/benches/operations.rs",

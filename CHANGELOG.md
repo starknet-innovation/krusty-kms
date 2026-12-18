@@ -85,6 +85,28 @@ All notable changes to the published Rust crates are documented here.
   accepted document that selects a unit variant gets a new hash, which no
   longer matches `starknet-rust-core` 0.20 or any verifier that hashes the
   index alone; a variant with a payload hashes as before (#279).
+- `compute_typed_data_message_hash` now hashes the SNIP-12 domain from its
+  declared type, as starknet.js does: domain fields in any order, a subset of
+  `name`, `version`, `chainId` and `revision`, and `felt` fields in revision 1.
+  Unused empty structs are ignored, and so is an unused domain type of the other
+  revision if it is a valid domain type of that revision. A message field typed
+  as the domain type is still rejected. Undeclared domain values other than
+  `revision` are still rejected, and digests of documents that are still
+  accepted are unchanged (#276).
+  **Chain binding:** the function used to require `name`, `version` and
+  `chainId`, so every digest it returned was bound to a chain. Any domain
+  that does not declare `chainId` (for example only `name`) now hashes, and
+  that digest is not bound to any chain. The function never compared
+  `chainId` with a network. Rust and WASM (`computeTypedDataMessageHash`)
+  callers that relied on the old requirement must now check that the domain
+  declares `chainId` equal to the active chain's ID before signing.
+
+- `compute_typed_data_message_hash` now rejects some documents it used to hash,
+  which starknet.js either rejects or could hash differently: a `types` entry
+  named after a built-in or preset type (such as `felt`, `u256` or `enum`),
+  ending in `*` (such as `felt*`) or with leading or trailing whitespace, a
+  numeric revision `0`, and an explicit `null` domain `name`, `version` or
+  `chainId` (#276).
 
 ## [4.2.0] - 2026-12-09
 
