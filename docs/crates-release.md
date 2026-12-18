@@ -23,7 +23,7 @@ package is released by [`.github/workflows/publish-npm.yml`](../.github/workflow
 - Normal feature and fix PRs must not bump the root workspace version. Keep their
   notes under `## [Unreleased]`; create the dated entry and bump the version only in a
   focused release PR. Read every `## [Unreleased]` bullet before choosing the
-  increment. The crates are 4.x and follow semver:
+  increment. The crates follow semver:
   - **patch**: every bullet is `Fixed` or `Security`;
   - **minor**: any `Added`, `Deprecated` or non-breaking `Changed` bullet;
   - **major**: any bullet marked **Breaking**, or any `Removed` entry (removing public
@@ -166,13 +166,15 @@ instead.
    version bump while a previous release version is pending publication.
 2. Change the root `[workspace.package].version` in `Cargo.toml`. Workspace crates
    inherit this version; do not assign a one-off version to an individual published crate.
-   Internal `krusty-kms-*` path dependency requirements (currently `4.0.0`) need no move
-   for compatibility on patch and minor releases, because `^4.0.0` covers every 4.x.
-   Raise a requirement's lower bound when the dependent crate starts using an API or
-   relying on behavior added in a later 4.x of that dependency (for example `4.1.0`),
-   including security invariants; otherwise a downstream
-   lockfile that still holds the older version satisfies the range and fails to
-   compile. On a major release, move every requirement to the new version.
+   Internal `krusty-kms-*` path dependency requirements (normally `<major>.0.0`; some
+   may have a higher lower bound, see below) need no move for compatibility on patch
+   and minor releases, because a `^<major>.x.y` requirement covers every later release
+   in that major. Raise a requirement's lower bound when the dependent crate starts
+   using an API or relying on behavior added in a later release of that major, minor
+   or patch (for example `<major>.1.0` or `<major>.1.1`), including security
+   invariants; otherwise a downstream lockfile that still holds the older version
+   satisfies the range and fails to compile. On a major release, move every
+   requirement to the new version.
 3. Create the release entry in `CHANGELOG.md` using the workspace version and release
    date. Include at least one concise bullet describing the user-visible change:
 
