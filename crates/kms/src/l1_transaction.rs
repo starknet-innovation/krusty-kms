@@ -45,21 +45,13 @@
 //! same rules, so a body that encodes is one that decodes, and the reverse.
 //! These are rules that need no state and no parameter of the network:
 //!
-//! - a transfer or a policy change names a triplet by a position below
-//!   [`L1_MAX_TRIPLETS`];
-//! - a priority above the price is refused before any other rule, so two
-//!   encodings are not two hashes of one fee;
-//! - transfers name at most [`L1_MAX_TRANSFERS`], and may name none: an
-//!   empty list still advances the nonce and pays the fee. Each named
-//!   recipient moves a positive amount;
-//! - no transfer pays the sender, and the recipients strictly increase as
-//!   byte strings, so none is paid twice;
+//! - a priority above the price is refused before any other rule;
+//! - a transfer or a policy change names a triplet below [`L1_MAX_TRIPLETS`];
+//! - transfers name at most [`L1_MAX_TRANSFERS`], and may name none. Each
+//!   moves a positive amount, pays someone else, and the recipients increase;
 //! - an alert's level is zero or from two hours to two weeks;
-//! - a policy keeps the rules on the fields of [`L1AccountPolicy`] and
-//!   [`L1LogicalKey`]. Each of its triplets has someone sign, asks for no
-//!   more owners than the policy has keys, and asks for a guardian only if
-//!   the policy names one. A guardian threshold is at most
-//!   [`L1_MAX_GUARDIAN_SIGNATURES`].
+//! - a policy keeps the rules of [`L1AccountPolicy`] and [`L1LogicalKey`],
+//!   and a guardian threshold is at most [`L1_MAX_GUARDIAN_SIGNATURES`].
 //!
 //! Decoding takes untrusted bytes: no input makes it panic, a count is held
 //! to its cap before anything is allocated, and trailing bytes are an error.
