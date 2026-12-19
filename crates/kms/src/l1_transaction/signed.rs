@@ -2,7 +2,7 @@
 //! who sign it.
 
 use super::codec::{malformed, over_cap, write_list, Reader};
-use super::{L1ActionBody, L1_MAX_LOGICAL_KEYS};
+use super::{L1ActionBody, L1_MAX_GUARDIAN_SIGNATURES, L1_MAX_LOGICAL_KEYS};
 use crate::l1_account::{l1_verify_tx, L1Scheme, L1_PUBLIC_KEY_BYTES};
 use krusty_kms_common::{KmsError, Result};
 
@@ -26,7 +26,8 @@ const KEY_BYTES: usize = 1 + L1_PUBLIC_KEY_BYTES;
 /// rules, those a node applies without reading state:
 ///
 /// - the body keeps the rules of [`L1ActionBody`];
-/// - each list holds at most [`L1_MAX_LOGICAL_KEYS`] authorizations, each a
+/// - the sender's list holds at most [`L1_MAX_LOGICAL_KEYS`] authorizations
+///   and the guardian's at most [`L1_MAX_GUARDIAN_SIGNATURES`], each a
 ///   scheme tag, a public key and a signature of the scheme's length;
 /// - in each list the public keys strictly increase, compared as the tag
 ///   then the key, so none signs twice in a role. A key may sign once in
@@ -59,12 +60,8 @@ fn scheme_of(authorization: &[u8]) -> Option<L1Scheme> {
 
 /// The first rule that a role's list of authorizations breaks, before any
 /// signature is verified.
-fn list_broken_rule(role: &str, list: &[Vec<u8>]) -> Option<String> {
-    if let Some(rule) = over_cap(
-        list.len(),
-        &format!("{role} authorizations"),
-        L1_MAX_LOGICAL_KEYS,
-    ) {
+fn list_broken_rule(role: &str, list: &[Vec<u8>], cap: usize) -> Option<String> {
+    if let Some(rule) = over_cap(list.len(), &format!("{role} authorizations"), cap) {
         return Some(rule);
     }
     if list.iter().any(|entry| scheme_of(entry).is_none()) {
@@ -80,8 +77,8 @@ fn list_broken_rule(role: &str, list: &[Vec<u8>]) -> Option<String> {
 impl L1Transaction {
     /// The first rule the two lists break, before any signature is verified.
     fn broken_rule(&self) -> Option<String> {
-        list_broken_rule("sender", &self.sender)
-            .or_else(|| list_broken_rule("guardian", &self.guardian))
+        list_broken_rule("sender", &self.sender, L1_MAX_LOGICAL_KEYS)
+            .or_else(|| list_broken_rule("guardian", &self.guardian, L1_MAX_GUARDIAN_SIGNATURES))
     }
 
     /// Whether each authorization verifies on the body's hash for `network`.
@@ -127,7 +124,7 @@ impl L1Transaction {
     /// The transaction that `bytes` encode: all of them, in canonical form,
     /// with authorizations that verify for the network with the id
     /// `network`. Takes untrusted bytes. Every signature is verified, up to
-    /// twenty-four of them at a few thousand hash calls each, after the
+    /// eighteen of them at a few thousand hash calls each, after the
     /// bytes are found well-formed.
     ///
     /// # Errors
@@ -140,8 +137,13 @@ impl L1Transaction {
     pub fn decode(bytes: &[u8], network: u64) -> Result<Self> {
         let mut reader = Reader::new(bytes);
         let body = L1ActionBody::read(&mut reader)?;
-        let sender = read_authorizations(&mut reader, "sender authorizations")?;
-        let guardian = read_authorizations(&mut reader, "guardian authorizations")?;
+        let sender =
+            read_authorizations(&mut reader, "sender authorizations", L1_MAX_LOGICAL_KEYS)?;
+        let guardian = read_authorizations(
+            &mut reader,
+            "guardian authorizations",
+            L1_MAX_GUARDIAN_SIGNATURES,
+        )?;
         if reader.remaining() != 0 {
             return Err(malformed("bytes after the transaction"));
         }
@@ -159,8 +161,8 @@ impl L1Transaction {
 }
 
 /// A list of authorizations. An authorization's first byte fixes its length.
-fn read_authorizations(reader: &mut Reader<'_>, what: &str) -> Result<Vec<Vec<u8>>> {
-    reader.list(what, L1_MAX_LOGICAL_KEYS, |reader| {
+fn read_authorizations(reader: &mut Reader<'_>, what: &str, cap: usize) -> Result<Vec<Vec<u8>>> {
+    reader.list(what, cap, |reader| {
         let tag = reader.u8()?;
         let scheme = L1Scheme::from_tag(tag)
             .map_err(|_| malformed(format!("authorization scheme tag {tag}")))?;

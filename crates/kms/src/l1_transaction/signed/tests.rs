@@ -112,12 +112,12 @@ fn transactions_are_the_body_then_two_lists_and_decode() {
 }
 
 /// SHA-256 of the encodings of [`SIGNED`], of it with the sender's list
-/// alone, and with the guardian's alone. The reference's own derivation,
-/// moved to the same label, gives the same four keys, and its signer
-/// the same four authorizations: see the design note.
-const PIN_BOTH: &str = "3ba32d4a60fc917d2d6534dcd4bdee60bde55a9c17f3f5b09cbf0bf036b8403e";
-const PIN_SENDER: &str = "d04c84e8be9a29fc8bddb008755b3a914d1e235321dfc5fd811af73216a6f50b";
-const PIN_GUARDIAN: &str = "2fd10d7f457197a0112ddee523f9f7b2c3e5e51c6b1597334a803d3d29a1ad06";
+/// alone, and with the guardian's alone. These are Krusty's own encodings
+/// under `SNPQ/TX/v0`. The design note records an earlier match with the
+/// reference signer, for the previous hash tag.
+const PIN_BOTH: &str = "5111a1503fa5dd71010ff53aae8426277611e50d57075434270e5fb14456e14a";
+const PIN_SENDER: &str = "4ad184bbe262564ba5e4b0ba76ec3da59191a43d1c14d7537d248d3be973acdc";
+const PIN_GUARDIAN: &str = "e0a57f1e04ee45dca5a23a428ab28eda73d28476effe0d146b4724fbd3411860";
 
 /// `count` well-formed entries by increasing key, with made-up keys.
 fn many(list: &mut Vec<Vec<u8>>, count: u8) {
@@ -145,6 +145,7 @@ fn lists_that_break_a_rule_neither_encode_nor_decode() {
             "guardian authorizations",
         ),
         (edited(|t| many(&mut t.sender, 13)), "13 sender"),
+        (edited(|t| many(&mut t.guardian, 7)), "7 guardian"),
         (edited(|t| many(&mut t.guardian, 13)), "13 guardian"),
     ];
     for (transaction, why) in broken {
@@ -173,9 +174,10 @@ fn lists_that_break_a_rule_neither_encode_nor_decode() {
     }
 }
 
-/// What passes the rules on the lists reaches verification: twelve entries
-/// in a list, and entries of the 128s schemes, which are shorter. Their
-/// signatures are made up, so verification is where they stop.
+/// What passes the rules on the lists reaches verification: twelve sender
+/// entries, six guardian entries, and entries of the 128s schemes, which
+/// are shorter. Their signatures are made up, so verification is where they
+/// stop.
 #[test]
 fn lists_at_the_cap_and_of_every_scheme_are_read_and_verified() {
     let of_scheme = |scheme: L1Scheme| {
@@ -187,7 +189,7 @@ fn lists_at_the_cap_and_of_every_scheme_are_read_and_verified() {
     assert!(short[0].len() < SIGNED.sender[0].len());
     let read = [
         edited(|t| many(&mut t.sender, 12)),
-        edited(|t| many(&mut t.guardian, 12)),
+        edited(|t| many(&mut t.guardian, 6)),
         // Two together, one ahead of two entries of the longer schemes, and
         // one alone.
         edited(|t| t.guardian = short.to_vec()),
