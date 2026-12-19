@@ -24,19 +24,24 @@ and has no published test vectors. Krusty holds one, so the wallets built on it 
 browser extension, mobile apps, a terminal client) share it.
 
 Source: the `ledger_core` crate of the network's reference implementation,
-modules `encoding`, `transaction_kinds`, `account_policy`, `logical_key`,
+modules `encoding`, `transaction`, `account_policy`, `logical_key`,
 `triplet`, `delay`, `transaction`, `metadata`, `authorization` and
-`role_lists`, at commit `817082f` (16 December 2026) of
-`starknet-innovation/starknet-pq`. Step 1 was first read at `2f9ce4b`.
+`role_lists`, at commit `00d34a7` (18 December 2026) of
+`starknet-innovation/starknet-pq`. Step 1 was first read at `2f9ce4b`,
+and the body was next checked at `817082f`.
 
 That is later than the source the first note reads, and the format moved a
-long way in between. Four upstream changes shaped what is here:
+long way in between. These upstream changes shaped what is here:
 
 - #461: a list's count is one byte, and each list has a cap.
 - #513: an account has a policy of triplets. The signer set left the body,
   and the network id moved from the body to the hash's input.
 - #455: a transaction's encoding starts with its body, with no kind byte.
   That matters only to step 2.
+- #584: the hash tag is `SNPQ/TX/v0`.
+- #549: a transfer may name no recipient.
+- #542: a priority above the price is refused.
+- #564: a guardian signs with at most six keys.
 - #532 (`b740a7d`): no transfer pays the sender, and the recipients of a
   body strictly increase. It came after step 1 and is a new rule of the
   body.
@@ -67,7 +72,7 @@ key     = 1 || public key | 2 || public key || public key
 public key  = scheme tag (1 byte, 1 to 4) || 32 bytes
 triplet row = guardian required (0 | 1) || owner threshold (1 byte) || delay
 delay   = 1 byte, 0 to 11
-tx_hash = BLAKE2s-256(u32le(17) || "SNPQ/TX/ACTION/v0" || network (u64) || body)
+tx_hash = BLAKE2s-256(u32le(10) || "SNPQ/TX/v0" || network (u64) || body)
 
 transaction   = body || count || count * authorization     (sender)
                      || count || count * authorization     (guardian)
@@ -104,7 +109,8 @@ metadata.
 
 A signed transaction is the body, then two lists of authorizations: those
 of the sender's keys, then those of its guardian's keys. Each list has a
-one-byte count and at most twelve entries. An authorization is what
+one-byte count. The sender's list has at most twelve entries and the
+guardian's at most six. An authorization is what
 `l1_authorize_tx` returns for the body's hash: the scheme tag, the public
 key and the signature. The tag fixes its length, so an entry carries no
 length of its own. There is no kind byte before the body and no signer-set
@@ -163,7 +169,8 @@ impl L1Transaction {
 With them come `L1Transfer`, `L1LogicalKey`, `L1PublicKey` (a scheme and 32
 bytes), `L1Triplet`, `L1Delay`, `L1AccountPolicy::single_key` (the policy of
 an account that has set none) and the caps `L1_MAX_TRANSFERS` (16),
-`L1_MAX_LOGICAL_KEYS` (12), `L1_MAX_TRIPLETS` (6) and `L1_MAX_WATCHERS` (6).
+`L1_MAX_LOGICAL_KEYS` (12), `L1_MAX_GUARDIAN_SIGNATURES` (6),
+`L1_MAX_TRIPLETS` (6) and `L1_MAX_WATCHERS` (6).
 
 The version is not a field: this module writes version 1 and reads nothing
 else. The network is not a field either, because it is not in the bytes: a
@@ -189,10 +196,11 @@ authorization stays the `Vec<u8>` that `l1_account` makes and reads.
 `encode`, `decode` and `tx_hash` hold a body to the same rules, so a body
 that encodes is one that decodes, and the reverse. They are the rules the
 reference applies to a body on its own, with no state and no parameter of
-the network: its decoder's, and those of `ActionBody::check`.
+the network: its decoder's, and those of `TxBody::check`.
 
+- A priority above the price is refused before any other rule.
 - A transfer or a policy change names a triplet by a position below 6.
-- Transfers name at least one recipient and at most 16, and each moves a
+- Transfers name at most 16 recipients, and may name none. Each moves a
   positive amount.
 - No transfer pays the sender. The recipients strictly increase, compared
   as 32-byte strings, so none is in a body twice.
@@ -206,7 +214,8 @@ the network: its decoder's, and those of `ActionBody::check`.
   most.
 - The guardian is not the account itself. There are at most 6 watchers, in
   increasing order.
-- A role threshold, where present, is from 1 to the number of keys.
+- A role threshold, where present, is from 1 to the number of keys. A
+  guardian threshold is also at most 6.
 
 A node refuses two more things without reading state. They need the
 network's parameters, which this module does not have, so they are not
@@ -230,11 +239,12 @@ rule it breaks.
 
 `L1Transaction::encode` and `decode` hold a transaction to the same rules,
 those the reference applies with no state: its decoder's, and the
-signature checks of `Transaction::verify_stateless`.
+signature checks of `RoleLists::verify_signatures`.
 
 - The body keeps the rules above.
-- Each list has at most 12 authorizations. Each is a known scheme's tag, a
-  public key and a signature of that scheme's length.
+- The sender's list has at most 12 authorizations and the guardian's at
+  most 6. Each is a known scheme's tag, a public key and a signature of
+  that scheme's length.
 - In each list the public keys strictly increase, compared as the tag then
   the key, so no key signs twice in a role. A key may be in both lists
   once.
@@ -253,7 +263,7 @@ A transaction that decodes is therefore not one a node accepts. A wallet
 must not show it as authorized on that ground.
 
 `decode` takes untrusted bytes, with the same care as the body's. It
-verifies every signature, up to twenty-four of them, each a few thousand
+verifies every signature, up to eighteen of them, each a few thousand
 hash calls. It does so only after the bytes are found well-formed, so
 malformed bytes cost no verification, but well-formed bytes with full lists
 cost all of it. A caller that decodes bytes from others should bound how
@@ -299,15 +309,19 @@ belong with the node client, in the wallet logic built on Krusty.
   policies use all four scheme tags.
 - The fixture was run through `ledger_core` itself at `817082f`, in a
   throwaway program that links both crates and is not part of the
-  repository. The reference decodes each of the thirteen encodings, encodes
-  it back to the same bytes and gives the same hash. The fixture did not
-  change with the rule on recipients: its bodies already kept it.
-- The same program compared the two on about 5.4 million mutated encodings of
-  bodies. They accept and refuse the same inputs.
+  repository. The reference decoded each of the thirteen encodings, encoded
+  it back to the same bytes and gave the same hash. That program has not
+  been run again since the hash tag became `SNPQ/TX/v0` and the full
+  policy's guardian threshold became 6. The one body the reference pins in
+  `transaction_test.rs` at `00d34a7` is checked in this repository, bytes
+  and both hashes.
+- At that same `817082f` commit the program compared the two on about 5.4
+  million mutated encodings of bodies. They accepted and refused the same
+  inputs. It has not been run again since the hash tag changed.
 - The tests hold encoding, hash and decoding to the vectors, and write out a
   transfer's layout, a policy's layout and the hash's input byte by byte.
-- One test holds the module to the one body `ledger_core` pins in its own
-  tests (`transaction_kinds_test.rs`): its bytes, and its hash on network 42
+- One test holds the module to the one body `ledger_core` pins in
+  `transaction_test.rs` at `00d34a7`: its bytes, and its hash on network 42
   at two triplet positions.
 - Each rule is checked both ways: the body does not encode, and its encoding
   as the reference would write it does not decode.
@@ -322,24 +336,24 @@ For the signed transaction:
   guardian, at the two 128f schemes. They hold the encoding to the body's
   bytes followed by the two lists, decode it back, and pin the SHA-256 of
   three encodings: both lists, the sender's alone, the guardian's alone.
-  The pins are of Krusty's own output, and of the reference's: on its commit
-  `ca09052`, with its own derivation of a wallet's keys moved to the same
-  label, it derives the same four keys from the same four seeds and
-  signs the same hash into the same four authorizations, which assemble
-  into the same three encodings.
+  The pins are of Krusty's own encodings under `SNPQ/TX/v0`. An earlier
+  comparison, on the reference at `ca09052`, showed the same four keys and
+  the same authorizations for the previous hash tag. It was not repeated
+  after the tag changed, so these pins are not claimed to be the
+  reference's.
 - Outside the repository: the reference, in the same throwaway program at
-  `817082f`, decoded those three encodings as they were under the earlier
-  three-label derivation, and one with two empty lists, and accepted each in
-  `verify_stateless`. That check was not run again on the encodings of the
-  one-label keys.
-- Outside the repository, in the other direction: Krusty decodes and
-  verifies a transaction the reference built and signed, with four owner
-  authorizations of two schemes and one guardian authorization at 128s.
-- Outside the repository: the program compared the two on about 84,000
-  mutated or malformed signed encodings. They agree on each: accepted, bad
-  signature, or refused.
-- Twelve entries in a list, and made-up entries of the two 128s schemes,
-  are read at their length and refused only when verified.
+  `817082f`, decoded the encodings of that earlier hash tag, and one with
+  two empty lists, and accepted each in `verify_stateless`. That check was
+  not run again after the hash tag or the one-label keys changed.
+- Outside the repository, in the other direction, and only at `817082f`:
+  Krusty decoded and verified a transaction the reference built and signed,
+  with four owner authorizations of two schemes and one guardian
+  authorization at 128s. That was not repeated after the hash tag changed.
+- Outside the repository, at that same commit: the program compared the two
+  on about 84,000 mutated or malformed signed encodings. They agreed on
+  each: accepted, bad signature, or refused. That was not repeated either.
+- Twelve sender entries, six guardian entries, and made-up entries of the
+  two 128s schemes are read at their length and refused only when verified.
 - Each rule on the lists is checked both ways: the transaction does not
   encode, and its bytes as a node would read them do not decode.
 - An authorization that does not verify is refused on encoding and on
@@ -352,12 +366,14 @@ For the signed transaction:
 Not done:
 
 - The reference pins one transfer body in its own tests and no policy or
-  alert. The wider comparison above is against its code at one commit, in a
-  program that is not in the repository, so nothing in CI repeats it. Pinned vectors have been asked of
-  the network's team.
+  alert. The wider comparison above is against its code at `817082f`, in a
+  program that is not in the repository, so nothing in CI repeats it, and
+  it has not been repeated for `SNPQ/TX/v0`. Pinned vectors have been asked
+  of the network's team.
 - The same holds for the signed transaction. No fixture of it comes from a
-  second implementation: the three pins are of Krusty's own output, and the
-  reference's agreement with them was checked once, outside CI.
+  second implementation. The three pins are of Krusty's own encodings under
+  the new hash tag. The reference was compared once, outside CI, to the
+  encodings of the previous tag.
 
 ## Open questions
 
@@ -367,10 +383,12 @@ Not done:
    module to change until the network fixes the format.
 2. **The signed transaction.** Upstream it is no longer a kind byte, a body
    and one authorization per signer: #455 removed the kind byte, and the
-   authorizations are now lists by role. Step 2 follows the reference at
-   `817082f`. It moved once while this work was in review and may again.
+   authorizations are now lists by role. The hash tag is `SNPQ/TX/v0`, a
+   transfer may name no recipient, a priority above the price is refused,
+   and a guardian signs with at most six keys. This follows the reference
+   at `00d34a7`. It may move again before the network is released.
 3. **The cost of decoding.** `L1Transaction::decode` verifies up to
-   twenty-four signatures for one call. Whether a decode that checks the
+   eighteen signatures for one call. Whether a decode that checks the
    shape only, and leaves verification to the caller, is also wanted is
    open.
 

@@ -51,7 +51,7 @@ def body(b):
     return out + opt(b.get('metadata'), hexb)
 
 def tx_hash(network, encoding):
-    return H('SNPQ/TX/ACTION/v0', u(network, 8) + encoding)
+    return H('SNPQ/TX/v0', u(network, 8) + encoding)
 
 A = lambda i: (bytes([i]) * 32).hex()
 # Scheme tags: 1 and 4 hash with SHA-256, 2 and 3 with BLAKE2s.
@@ -65,7 +65,7 @@ full = dict(
     transfer_triplets=[[False, 1, 0], [False, 12, 8], [True, 0, 1], [True, 1, 2], [True, 12, 3], [False, 2, 4]],
     change_config_triplets=[[False, 1, 11], [True, 0, 10], [True, 12, 9], [False, 12, 0], [True, 3, 5], [False, 3, 6]],
     guardian=A(0x20), watchers=[A(i) for i in range(0x10, 0x16)],
-    threshold_as_guardian=12, threshold_as_watcher=12)
+    threshold_as_guardian=6, threshold_as_watcher=12)
 mixed = dict(
     keys=[[[2, A(3)], [4, A(1)]], [[3, A(0)]], [[4, A(9)], [3, A(8)]]],
     transfer_triplets=[[False, 2, 0]], change_config_triplets=[[False, 3, 7]],

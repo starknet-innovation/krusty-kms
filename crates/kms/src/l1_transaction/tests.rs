@@ -106,7 +106,7 @@ fn full_policy() -> L1AccountPolicy {
         ],
         guardian: Some(address(0x20)),
         watchers: (0x10..0x16).map(address).collect(),
-        threshold_as_guardian: Some(12),
+        threshold_as_guardian: Some(6),
         threshold_as_watcher: Some(12),
     }
 }
@@ -265,8 +265,8 @@ fn a_policy_is_laid_out_field_by_field() {
 }
 
 /// The one body the reference pins in its own tests
-/// (`ledger_core/src/transaction_kinds_test.rs` at `817082f`): its bytes, and
-/// its hash on network 42 at two triplet positions.
+/// (`ledger_core/src/transaction_test.rs` at `00d34a7`): its bytes, and its
+/// hash on network 42 at two triplet positions.
 #[test]
 fn the_body_the_reference_pins_has_its_bytes_and_hashes() {
     let transfer = |triplet| L1ActionBody {
@@ -295,11 +295,11 @@ fn the_body_the_reference_pins_has_its_bytes_and_hashes() {
     assert_eq!(transfer(2).encode().unwrap(), expected);
     assert_eq!(
         hex::encode(transfer(2).tx_hash(42).unwrap()),
-        "e080c424854bb9647db900d56636672a6d63da92c9b7d329dcc37a2b0366fc32"
+        "4f3034876fb7944f10bc2b08507fa1f58f015bcc3b0bb5c09037d9bcbf83b258"
     );
     assert_eq!(
         hex::encode(transfer(1).tx_hash(42).unwrap()),
-        "a71358eb768f8e23ed2f0dfcb422f7137ced3ed01a9800e9e0c43df8afaf9798"
+        "cca73e2c02eaa807f4f5cef093c9565f8694cb38a2e40b033fe27163762b3d07"
     );
 }
 
@@ -308,8 +308,8 @@ fn the_body_the_reference_pins_has_its_bytes_and_hashes() {
 #[test]
 fn the_hash_is_of_the_tag_the_network_and_the_body() {
     let body = one_transfer();
-    let mut preimage = 17u32.to_le_bytes().to_vec();
-    preimage.extend_from_slice(b"SNPQ/TX/ACTION/v0");
+    let mut preimage = 10u32.to_le_bytes().to_vec();
+    preimage.extend_from_slice(b"SNPQ/TX/v0");
     preimage.extend_from_slice(&0x0102_0304_0506_0708u64.to_le_bytes());
     preimage.extend_from_slice(&body.encode().unwrap());
     let expected: [u8; 32] = Blake2s256::digest(&preimage).into();

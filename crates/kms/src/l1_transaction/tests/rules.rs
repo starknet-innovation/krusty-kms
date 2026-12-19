@@ -130,6 +130,7 @@ fn broken_triplets_and_roles() -> Vec<(L1ActionBody, &'static str)> {
             edited(|p| p.threshold_as_guardian = Some(3)),
             "role threshold of 3",
         ),
+        (edited(|p| p.threshold_as_guardian = Some(7)), "above the 6"),
         (
             edited(|p| p.threshold_as_watcher = Some(0)),
             "role threshold of 0",
@@ -150,7 +151,27 @@ fn broken_triplets_and_roles() -> Vec<(L1ActionBody, &'static str)> {
 fn bodies_that_break_a_rule_neither_encode_nor_decode() {
     let mut rules = vec![
         (transfers(6, &[1]), "triplet 6"),
-        (transfers(0, &[]), "no recipient"),
+        (
+            L1ActionBody {
+                priority: 2_000_000_001,
+                ..transfers(0, &[])
+            },
+            "priority above the price",
+        ),
+        (
+            L1ActionBody {
+                priority: 2_000_000_001,
+                ..transfers(0, &[1])
+            },
+            "priority above the price",
+        ),
+        (
+            L1ActionBody {
+                priority: 2_000_000_001,
+                ..transfers(0, &[0])
+            },
+            "priority above the price",
+        ),
         (transfers(0, &[1; 17]), "17 transfers"),
         (transfers(0, &[1, 0]), "no amount"),
         (with_metadata([7; 32], transfers(0, &[0])), "no amount"),
@@ -214,6 +235,11 @@ fn bodies_at_the_edge_of_a_rule_encode() {
         change(0, policy()),
         change(5, policy()),
         transfers(5, &[1; 16]),
+        transfers(0, &[]),
+        L1ActionBody {
+            priority: 2_000_000_000,
+            ..transfers(0, &[1])
+        },
         // Either side of the sender, and the order is of whole addresses,
         // from the first byte: as little-endian integers the second pair would
         // descend.

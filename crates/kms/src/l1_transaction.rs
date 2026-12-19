@@ -31,7 +31,7 @@
 //! public key  = scheme tag (1 byte, 1 to 4) || 32 bytes
 //! triplet row = guardian required (0 | 1) || owner threshold (1 byte) || delay
 //! delay   = 1 byte, 0 to 11
-//! tx_hash = BLAKE2s-256(u32le(17) || "SNPQ/TX/ACTION/v0" || network (u64) || body)
+//! tx_hash = BLAKE2s-256(u32le(10) || "SNPQ/TX/v0" || network (u64) || body)
 //! ```
 //!
 //! The network's id is not in the body. It is in the hash, so a signature
@@ -47,15 +47,19 @@
 //!
 //! - a transfer or a policy change names a triplet by a position below
 //!   [`L1_MAX_TRIPLETS`];
-//! - transfers name at least one recipient and at most
-//!   [`L1_MAX_TRANSFERS`], and each moves a positive amount;
+//! - a priority above the price is refused before any other rule, so two
+//!   encodings are not two hashes of one fee;
+//! - transfers name at most [`L1_MAX_TRANSFERS`], and may name none: an
+//!   empty list still advances the nonce and pays the fee. Each named
+//!   recipient moves a positive amount;
 //! - no transfer pays the sender, and the recipients strictly increase as
 //!   byte strings, so none is paid twice;
 //! - an alert's level is zero or from two hours to two weeks;
 //! - a policy keeps the rules on the fields of [`L1AccountPolicy`] and
 //!   [`L1LogicalKey`]. Each of its triplets has someone sign, asks for no
 //!   more owners than the policy has keys, and asks for a guardian only if
-//!   the policy names one.
+//!   the policy names one. A guardian threshold is at most
+//!   [`L1_MAX_GUARDIAN_SIGNATURES`].
 //!
 //! Decoding takes untrusted bytes: no input makes it panic, a count is held
 //! to its cap before anything is allocated, and trailing bytes are an error.
@@ -78,9 +82,9 @@
 //! # Provisional
 //!
 //! The format tracks the network's reference implementation, the
-//! `ledger_core` crate, which is not released. It has changed several times
-//! without a change of its version byte or its hash tag. If it changes
-//! again, so does this module.
+//! `ledger_core` crate, which is not released. The version byte is still 1.
+//! The hash tag is `SNPQ/TX/v0`. If the format changes again, so does this
+//! module.
 
 mod codec;
 mod policy;
@@ -101,8 +105,12 @@ pub use triplet::{L1Delay, L1Triplet};
 pub(crate) const L1_HASH_BYTES: usize = 32;
 /// Most transfers in one transaction.
 pub const L1_MAX_TRANSFERS: usize = 16;
-/// Most keys in a policy.
+/// Most keys in a policy, and most authorizations in the sender's list.
 pub const L1_MAX_LOGICAL_KEYS: usize = 12;
+/// Most authorizations in the guardian's list, and the highest guardian
+/// threshold a policy may set. A guardian may hold more keys than this and
+/// still signs with at most this many of them.
+pub const L1_MAX_GUARDIAN_SIGNATURES: usize = 6;
 /// Most triplets a policy lists for transfers, and for policy changes.
 pub const L1_MAX_TRIPLETS: usize = 6;
 /// Most watchers in a policy.
@@ -112,7 +120,7 @@ pub const L1_MAX_WATCHERS: usize = 6;
 const VERSION: u8 = 1;
 /// Domain tag of a body's hash, framed by its length as the network's hash
 /// does.
-const ACTION_HASH_TAG: &[u8; 17] = b"SNPQ/TX/ACTION/v0";
+const TX_HASH_TAG: &[u8; 10] = b"SNPQ/TX/v0";
 const ACTION_TRANSFERS: u8 = 0;
 const ACTION_CHANGE_POLICY: u8 = 1;
 const ACTION_ALERT: u8 = 2;
@@ -136,7 +144,7 @@ pub enum L1Action {
         /// the one the signers meet. It is signed, so the signatures cannot
         /// be counted against another.
         triplet: u8,
-        /// At least one, and at most [`L1_MAX_TRANSFERS`], by strictly
+        /// At most [`L1_MAX_TRANSFERS`], and possibly none, by strictly
         /// increasing recipient, none of them the sender.
         transfers: Vec<L1Transfer>,
     },
@@ -182,9 +190,6 @@ fn triplet_out_of_range(triplet: u8) -> Option<String> {
 
 /// The first rule the transfers of `sender` break.
 fn transfers_broken_rule(sender: &[u8; 32], transfers: &[L1Transfer]) -> Option<String> {
-    if transfers.is_empty() {
-        return Some("transfers that name no recipient".into());
-    }
     if let Some(rule) = over_cap(transfers.len(), "transfers", L1_MAX_TRANSFERS) {
         return Some(rule);
     }
@@ -206,6 +211,9 @@ fn transfers_broken_rule(sender: &[u8; 32], transfers: &[L1Transfer]) -> Option<
 impl L1ActionBody {
     /// The first rule of the module documentation that the body breaks.
     fn broken_rule(&self) -> Option<String> {
+        if self.priority > self.price {
+            return Some("a priority above the price".into());
+        }
         match &self.action {
             L1Action::Transfers { triplet, transfers } => triplet_out_of_range(*triplet)
                 .or_else(|| transfers_broken_rule(&self.sender, transfers)),
@@ -318,8 +326,8 @@ impl L1ActionBody {
     /// As [`Self::check`].
     pub fn tx_hash(&self, network: u64) -> Result<[u8; 32]> {
         Ok(Blake2s256::new()
-            .chain_update((ACTION_HASH_TAG.len() as u32).to_le_bytes())
-            .chain_update(ACTION_HASH_TAG)
+            .chain_update((TX_HASH_TAG.len() as u32).to_le_bytes())
+            .chain_update(TX_HASH_TAG)
             .chain_update(network.to_le_bytes())
             .chain_update(self.encode()?)
             .finalize()

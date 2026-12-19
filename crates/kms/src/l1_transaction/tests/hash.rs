@@ -68,7 +68,7 @@ fn the_hash_commits_to_every_field_of_a_policy_and_to_the_alert_level() {
         |p| {
             p.watchers.pop();
         },
-        |p| p.threshold_as_guardian = Some(11),
+        |p| p.threshold_as_guardian = Some(5),
         |p| p.threshold_as_guardian = None,
         |p| p.threshold_as_watcher = Some(11),
         |p| p.threshold_as_watcher = None,
