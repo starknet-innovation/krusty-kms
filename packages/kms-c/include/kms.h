@@ -13,7 +13,7 @@ extern "C" {
 /* ====================================================================== */
 
 #define KMS_ABI_VERSION_MAJOR 3
-#define KMS_ABI_VERSION_MINOR 0
+#define KMS_ABI_VERSION_MINOR 1
 
 /* ====================================================================== */
 /* Error codes (positive integers, matching Rust)                          */
@@ -197,6 +197,23 @@ int32_t kms_elgamal_decrypt(const KmsProjectivePoint* ciphertext_l, const KmsPro
 
 int32_t kms_stark_sign(const KmsFelt* hash, const KmsFelt* private_key, KmsFelt* out_r, KmsFelt* out_s);
 int32_t kms_eth_sign(const KmsFelt* hash, const uint8_t eth_private_key_bytes[32], KmsEthSignature* out_signature);
+
+/* ====================================================================== */
+/* Starknet L1 (keys, addresses, transaction authorizations)               */
+/* ====================================================================== */
+
+/*
+ * scheme_tag: 1 SLH-DSA-SHA2-128s, 2 SLH-BLAKE2s-128s, 3 SLH-BLAKE2s-128f,
+ * 4 SLH-DSA-SHA2-128f. A public key, an address and a transaction hash are
+ * 32 bytes. kms_l1_authorize_tx with out NULL, or out_len too small, writes
+ * the needed length and signs nothing. kms_l1_verify_tx writes 1 or 0 to
+ * out_valid, and fails with KMS_ERR_INVALID_INPUT for an unknown scheme tag.
+ */
+int32_t kms_l1_authorization_len(uint8_t scheme_tag, size_t* out_len);
+int32_t kms_l1_public_key(const char* mnemonic, uint8_t scheme_tag, uint32_t account_index, const char* passphrase, uint8_t out[32]);
+int32_t kms_l1_address(uint8_t scheme_tag, const uint8_t public_key[32], uint8_t out[32]);
+int32_t kms_l1_authorize_tx(const char* mnemonic, uint8_t scheme_tag, uint32_t account_index, const char* passphrase, const uint8_t tx_hash[32], uint8_t* out, size_t out_len, size_t* out_written);
+int32_t kms_l1_verify_tx(const uint8_t* authorization, size_t authorization_len, const uint8_t tx_hash[32], uint8_t* out_valid);
 
 /* ====================================================================== */
 /* Calldata encoding (JSON in/out via two-call pattern)                    */

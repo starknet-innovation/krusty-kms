@@ -29,3 +29,6 @@ zeroize = { workspace = true }
 borrow_as_ptr = "allow"
 dbg_macro = "deny"
 todo = "deny"
+
+[dev-dependencies]
+sha2.workspace = true

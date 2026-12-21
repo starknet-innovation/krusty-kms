@@ -4,6 +4,14 @@ All notable changes to the published Rust crates are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- C ABI functions `kms_l1_authorization_len`, `kms_l1_public_key`,
+  `kms_l1_address`, `kms_l1_authorize_tx` and `kms_l1_verify_tx` for Starknet
+  L1 keys, addresses and transaction authorizations, and their Swift wrappers.
+  The ABI minor version is 1. See
+  `docs/design/2026-12-22-starknet-l1-c-abi.md`.
+
 ## [4.3.0] - 2026-12-21
 
 ### Added
