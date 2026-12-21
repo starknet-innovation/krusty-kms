@@ -42,6 +42,7 @@ All notable changes to the published Rust crates are documented here.
   compatibility contract from this release on. The address is provisional:
   it tracks the unreleased network's reference implementation and changes if
   the network's does.
+
 - `l1_authorize_tx` and `l1_authorize_tx_from_seed` in `krusty-kms` sign a
   32-byte Starknet L1 transaction hash and return the authorization the
   transaction carries (tag, public key and signature). The context string is
@@ -51,6 +52,7 @@ All notable changes to the published Rust crates are documented here.
   `Ok(true)` is acceptance. `L1Scheme::signature_bytes`,
   `L1Scheme::authorization_bytes`, `L1_TX_HASH_BYTES` and
   `L1_MAX_AUTHORIZATION_BYTES` give the sizes.
+
 - `l1_transaction` in `krusty-kms`: the body of a Starknet L1 transaction
   (`L1ActionBody`: transfers, a new policy for the account
   (`L1AccountPolicy`), or an alert, and 32 optional bytes of metadata), with
@@ -63,6 +65,7 @@ All notable changes to the published Rust crates are documented here.
   price is refused. The hash is BLAKE2s-256 of `u32le(10)`, `SNPQ/TX/v0`,
   the network's id and the body. The format is provisional: it tracks the network's
   unreleased reference implementation and changes if that does.
+
 - `L1Transaction` in `krusty-kms`: a signed Starknet L1 transaction, a body
   followed by the authorizations of the sender's keys and those of its
   guardian's keys, with `encode(network)` and `decode(bytes, network)`. Each
