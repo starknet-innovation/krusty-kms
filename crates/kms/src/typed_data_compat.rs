@@ -62,6 +62,9 @@ pub(super) fn compute_typed_data_message_hash_impl(
     let serde_json::Value::Object(types) = envelope.types else {
         return Err(invalid_typed_data_error());
     };
+    if !guard::names_parse_alike(revision, &types, &envelope.primary_type) {
+        return Err(invalid_typed_data_error());
+    }
     let (typed_data, definition) =
         decode(revision, types, envelope.primary_type, envelope.message)?;
     if !guard::member_names_are_unique(typed_data.encoder().types(), &type_names) {

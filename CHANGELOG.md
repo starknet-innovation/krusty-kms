@@ -112,6 +112,18 @@ All notable changes to the published Rust crates are documented here.
   numeric revision `0`, and an explicit `null` domain `name`, `version` or
   `chainId` (#276).
 
+- `compute_typed_data_message_hash` also refuses SNIP-12 documents the pinned
+  parser reads differently from starknet.js, instead of returning a hash the
+  dapp cannot verify (#275):
+  - a declared type whose name is empty, ends in `*`, contains `(`, `)` or
+    `,`, or has surrounding whitespace;
+  - a type or field name containing `"`, `\`, a control character, U+2028,
+    U+2029 or a character above U+FFFF;
+  - a field name containing `:`, `(`, `)` or `,` (hardening);
+  - an enum variant type with spaces around its parts, such as `(felt, felt)`;
+  - on revision 0, a reference to `u256`, `TokenAmount`, `NftId` or `enum`, or
+    an enum definition, all of which exist only in revision 1.
+
 ## [4.2.0] - 2026-12-09
 
 ### Added

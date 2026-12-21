@@ -371,7 +371,7 @@ fn type_names_ending_in_star_cannot_be_declared() {
 #[test]
 fn whitespace_padded_type_names_cannot_be_declared() {
     // starknet.js looks up `( Foo)`'s element as ` Foo`; the pinned decoder
-    // trims it to `Foo`.
+    // trims it to `Foo`. names_parse_alike refuses the variant itself.
     for (padded, element, value) in [
         (" Foo", "Foo", json!({"x": "0x5"})),
         ("felt ", "felt", json!("0x5")),
@@ -388,7 +388,7 @@ fn whitespace_padded_type_names_cannot_be_declared() {
             "domain": {"name": "Example", "version": "1", "chainId": "SN_MAIN", "revision": "1"},
             "message": {"e": {"V": [value]}}
         });
-        hash(&document).expect("control document must hash");
+        assert!(hash(&document).is_err(), "({padded})");
         for definition in [json!([]), json!([{"name": "x", "type": element}])] {
             document["types"][padded] = definition.clone();
             assert!(hash(&document).is_err(), "{padded:?}: {definition}");
