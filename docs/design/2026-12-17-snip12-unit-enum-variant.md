@@ -45,7 +45,7 @@ refusing the others is left to a follow-up.
 
 ## Verification
 
-Three vectors in `crates/kms/tests/fixtures/snip12_starknet_js_10_8_vectors.json`,
+Three vectors in `crates/kms/tests/fixtures/snip12_starknet_js_vectors.json`,
 generated with starknet.js 10.8.0 `getMessageHash`, cover a unit variant at
 index 0, one at a later index beside another field, and a unit variant inside
 an array of structs next to a payload variant. The Rust test fails without the

@@ -1,5 +1,5 @@
 {
-  "source": "starknet.js 10.8.0 getMessageHash",
+  "source": "starknet.js getMessageHash: generated with 10.8.0, re-verified by cross-tests/src/verify-snip12-vectors.ts with the starknet 11.x pinned in cross-tests/package-lock.json",
   "vectors": [
     {
       "name": "i128_positive_number",
