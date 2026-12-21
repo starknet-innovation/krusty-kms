@@ -39,12 +39,17 @@ The ABI minor version goes from 0 to 1: the change only adds functions.
 
 ## Wrappers
 
-The Swift package gains `L1Scheme` and `Kms.l1PublicKey`, `l1Address`,
-`l1AuthorizeTx` and `l1VerifyTx`.
+- **Swift.** `L1Scheme` and `Kms.l1PublicKey`, `l1Address`, `l1AuthorizeTx`
+  and `l1VerifyTx`.
+- **Dart.** `Kms.l1PublicKey`, `l1Address`, `l1AuthorizeTx` and `l1VerifyTx`,
+  with the scheme as its tag. The FFI surface check requires a Dart binding
+  for every function of `kms.h`.
+- **JVM.** Not in this change. The JNI bridge and the Kotlin functions are a
+  follow-up.
 
-The Dart and JVM bindings are not written yet. The FFI surface check requires
-every function of `kms.h` in both, so this change is not complete without
-them.
+The wrappers return `false` for an empty authorization themselves, so that no
+zero-length buffer crosses the boundary. A wrong-length key or hash is refused
+before the call.
 
 ## What is not here
 
@@ -60,6 +65,9 @@ give the same keys, addresses and authorization digests as the native and
 WASM builds. They also cover the sizing calls (which must not sign, shown by
 passing an invalid mnemonic), unknown tags, NULL pointers, and the split
 between an invalid authorization and one that cannot be judged.
+
+The Dart tests replay the keys and addresses of the eight cases, and sign and
+verify under the two 128f schemes.
 
 The Swift wrapper was built against the library and run over the same eight
 cases by hand. The package has no test target.

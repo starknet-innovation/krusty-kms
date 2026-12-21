@@ -166,11 +166,10 @@ fn l1_authorize_sizes_without_signing_and_reads_null_as_no_passphrase() {
 }
 
 #[test]
-fn l1_refuses_unknown_tags_and_null_pointers() {
+fn l1_refuses_unknown_tags() {
     let mnemonic = CString::new(MNEMONIC).unwrap();
     let mut key = [0u8; 32];
     let mut len = 0usize;
-    let mut valid = 9u8;
     for tag in [0u8, 5, 255] {
         unsafe {
             assert_eq!(
@@ -194,6 +193,14 @@ fn l1_refuses_unknown_tags_and_null_pointers() {
             assert_eq!(rc, KMS_ERR_INVALID_INPUT);
         }
     }
+}
+
+#[test]
+fn l1_refuses_null_pointers() {
+    let mnemonic = CString::new(MNEMONIC).unwrap();
+    let mut key = [0u8; 32];
+    let mut len = 0usize;
+    let mut valid = 9u8;
     unsafe {
         assert_eq!(
             kms_l1_authorization_len(1, null_mut()),
