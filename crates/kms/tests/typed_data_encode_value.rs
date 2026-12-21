@@ -226,3 +226,26 @@ fn refuses_paths_through_a_domain_typed_field() {
         assert!(encode(&document, path).is_err(), "{path:?}");
     }
 }
+
+#[test]
+fn follows_the_value_checks_of_the_message_hash() {
+    let mut document = fixture().documents.remove("1").unwrap();
+    document["types"]["Order"] = json!([
+        {"name": "s", "type": "selector"},
+        {"name": "f", "type": "felt"}
+    ]);
+    document["message"] = json!({"s": "__default__", "f": "5"});
+    // starknet.js hashes `__default__` from its name, not as zero.
+    assert_eq!(
+        encode(&document, &["s"]).unwrap(),
+        starknet_rust_core::utils::starknet_keccak(b"__default__")
+    );
+    // A value string or JSON number the message hash refuses is refused here
+    // too, whichever value the path selects.
+    for value in [json!(" 5"), json!(9_007_199_254_740_993_u64)] {
+        document["message"]["f"] = value.clone();
+        assert!(compute_typed_data_message_hash(&document.to_string(), &Felt::ZERO).is_err());
+        assert!(encode(&document, &["s"]).is_err(), "{value}");
+        assert!(encode(&document, &["f"]).is_err(), "{value}");
+    }
+}
