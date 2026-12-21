@@ -46,6 +46,18 @@ per outcome. NIST is the source of these vectors; each file is a subset of
 them with fields renamed. Regenerate them with `tools/l1-acvp-vectors.py`,
 not by hand.
 
+`l1_account_mnemonic_vectors.json` holds, under each of the four Starknet L1
+schemes, two accounts of the BIP-39 test mnemonic (account 1, and account 0
+under the passphrase `TREZOR`) with their public key, address and the SHA-256
+of the authorization of one hash. Krusty's native build recorded it. The keys
+are among those `derivation_from_the_test_mnemonic_is_pinned` holds to other
+implementations; the addresses and authorizations are held only to Krusty,
+whose signing `l1_account_vectors.json` holds to the reference from a seed. A
+native test and the WASM build replay it, so that the two derive and sign
+alike. Regenerate it with
+`cargo test -p krusty-kms --release --lib print_the_test_mnemonic_vectors -- --ignored --nocapture`,
+not by hand.
+
 `l1_transaction_vectors.json` holds bodies of Starknet L1 transactions with
 their canonical encoding and hash. It is the output of
 `tools/l1-transaction-vectors.py`, an implementation written from the source

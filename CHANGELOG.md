@@ -49,6 +49,13 @@ All notable changes to the published Rust crates are documented here.
   `Ok(true)` is acceptance. `L1Scheme::signature_bytes`,
   `L1Scheme::authorization_bytes`, `L1_TX_HASH_BYTES` and
   `L1_MAX_AUTHORIZATION_BYTES` give the sizes.
+- WASM exports of `l1_account` (#323): `l1PublicKey`, `l1Address`,
+  `authorizeL1Transaction` and `verifyL1Authorization`. The scheme is its tag
+  on the wire, and a key, an address, a transaction hash and an authorization
+  are `0x` and lowercase hex. The WASM build is held to the same vectors as
+  the native one, in
+  `crates/kms/tests/fixtures/l1_account_mnemonic_vectors.json`. The
+  transaction body has no WASM export yet.
 - `l1_transaction` in `krusty-kms`: the body of a Starknet L1 transaction
   (`L1ActionBody`: transfers, a new policy for the account
   (`L1AccountPolicy`), or an alert, and 32 optional bytes of metadata), with
