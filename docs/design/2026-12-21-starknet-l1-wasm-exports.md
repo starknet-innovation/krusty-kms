@@ -39,10 +39,8 @@ for every byte string leaves no choice to get wrong.
 
 ## What is not here
 
-- The transaction body. `l1_transaction` (`encode`, `decode`, `tx_hash`) has
-  no WASM export yet, so a browser caller must still get the 32-byte hash it
-  signs from elsewhere. That export needs a JSON shape for a body and a policy
-  and comes as its own change.
+- The transaction body. Its encoding and hash came after, in
+  [their own note](2026-12-21-starknet-l1-transaction-body-wasm.md).
 - The seed forms (`l1_public_key_from_seed`, `l1_authorize_tx_from_seed`). The
   extension holds a mnemonic. They can be added when a caller needs them.
 - The C ABI and the mobile wrappers (#324), and signing-time measurements
