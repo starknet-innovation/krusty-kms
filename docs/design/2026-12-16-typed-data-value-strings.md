@@ -2,7 +2,9 @@
 
 `compute_typed_data_message_hash` refuses a typed-data value that starknet.js
 10.8.0 would read differently from the pinned encoder, instead of hashing it
-(a `0X` hex value is normalised to `0x` rather than refused).
+(a `0X` hex value is normalised to `0x` rather than refused). Text holding a
+character below U+0010 stays refused even though starknet.js 11.x encodes it
+as the pinned encoder does, because 10.x and 11.x disagree on it.
 starknet.js reads a value string with `BigInt` first and falls back to a short
 string; the pinned encoder applies narrower rules. A string the two read
 differently would produce a digest that does not match starknet.js, so the

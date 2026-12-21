@@ -1,5 +1,7 @@
 //! String values starknet.js 10.8.0 encodes differently from the pinned
-//! encoder must be refused; the forms both read alike keep their digests.
+//! encoder must be refused (characters below U+0010 too, though 11.x encodes those
+//! alike, because the two majors disagree); the forms both read alike keep
+//! their digests.
 
 use krusty_kms::compute_typed_data_message_hash;
 use serde_json::{json, Value};

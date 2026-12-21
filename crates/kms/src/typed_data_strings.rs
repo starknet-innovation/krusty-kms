@@ -3,10 +3,12 @@
 //! `encode_primitive`.
 //!
 //! starknet.js reads a felt-like string with JavaScript's `BigInt` and falls
-//! back to a short string only if that throws. Its short-string encoder writes
-//! each character as unpadded hex and leaves line terminators unencoded. The
-//! pinned encoder reads only plain decimal and `0x` hex as numbers, and encodes
-//! text byte for byte. Where the two would differ, the value is refused.
+//! back to a short string only if that throws. Its 10.x short-string encoder
+//! writes each character as unpadded hex and leaves line terminators
+//! unencoded; 11.x encodes text byte for byte. The pinned encoder reads only
+//! plain decimal and `0x` hex as numbers, and encodes text byte for byte.
+//! Where starknet.js 10.x or 11.x would read a value string differently, it
+//! is refused.
 
 use starknet_rust_core::types::typed_data::{CommonTypeReference, Revision, Value};
 use starknet_types_core::felt::Felt;
@@ -145,8 +147,9 @@ fn bigint_parses(text: &str) -> bool {
     !digits.is_empty() && digits.chars().all(|c| c.is_digit(radix))
 }
 
-/// starknet.js encodes a character below U+0010 as one hex digit, and leaves
-/// `\n` and `\r` unencoded, so text holding one is hashed differently.
+/// starknet.js 10.x encodes a character below U+0010 as one hex digit, and
+/// leaves `\n` and `\r` unencoded; 11.x encodes them byte for byte. Text
+/// holding one hashes differently across the two, so it is refused.
 fn has_unpadded_char(text: &str) -> bool {
     text.chars().any(|c| c < '\u{10}')
 }
