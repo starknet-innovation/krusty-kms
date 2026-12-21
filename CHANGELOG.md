@@ -4,6 +4,8 @@ All notable changes to the published Rust crates are documented here.
 
 ## [Unreleased]
 
+## [4.3.0] - 2026-12-21
+
 ### Added
 
 - `encode_typed_data_value` returns the felt the SNIP-12 message hash commits
