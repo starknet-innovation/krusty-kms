@@ -115,10 +115,12 @@ fn str_of<'a>(field: &'a Value, key: &str) -> Option<&'a str> {
 
 /// starknet.js resolves a type string against the declared names verbatim, so
 /// it agrees with the pinned parser only on names that parser reads back as
-/// the same custom type: not an array (`*`) or enum tuple, and without
-/// surrounding whitespace, which the parser trims in enum variants.
+/// the same custom type: not empty (starknet.js reads a unit variant `()` as
+/// depending on a type named `""`), not an array (`*`) or enum tuple, and
+/// without surrounding whitespace, which the parser trims in enum variants.
 fn is_plain_custom_type_name(name: &str) -> bool {
-    !name.ends_with('*')
+    !name.is_empty()
+        && !name.ends_with('*')
         && !name.contains(['(', ')', ','])
         && name.trim() == name
         && is_portable_name(name)
@@ -133,10 +135,12 @@ fn is_plain_field_name(name: &str) -> bool {
 /// Revision 1 escapes `"`, `\` and control characters in type signatures
 /// where starknet.js does not, and the two sort dependency names differently
 /// (UTF-8 bytes versus UTF-16 units) only for characters above U+FFFF.
+/// starknet.js also reads some enum variant types differently when they hold
+/// U+2028 or U+2029; field names are refused them only as a safety margin.
 fn is_portable_name(name: &str) -> bool {
-    !name
-        .chars()
-        .any(|c| c == '"' || c == '\\' || !(' '..='\u{FFFF}').contains(&c))
+    !name.chars().any(|c| {
+        matches!(c, '"' | '\\' | '\u{2028}' | '\u{2029}') || !(' '..='\u{FFFF}').contains(&c)
+    })
 }
 
 /// The pinned parser trims each type in an enum variant tuple such as

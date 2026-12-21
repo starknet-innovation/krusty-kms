@@ -216,3 +216,47 @@ fn rejects_field_names_holding_signature_delimiters() {
         }
     }
 }
+
+#[test]
+fn rejects_type_names_that_change_enum_dependencies() {
+    // starknet.js 10.8.0 treats a unit variant `()` as depending on a type
+    // named `""`, and does not read a variant holding U+2028 or U+2029 as a
+    // tuple. Either changes its enum type hash, even for an unselected variant.
+    let account = Felt::from_hex_unchecked("0x1234");
+    let document = |extra_type: &str, variant: &str| {
+        let mut typed_data = vector("revision_1_struct").typed_data;
+        typed_data["primaryType"] = serde_json::json!("P");
+        let types = typed_data["types"].as_object_mut().unwrap();
+        types.retain(|name, _| name == "StarknetDomain");
+        types.insert(
+            extra_type.into(),
+            serde_json::json!([{"name": "x", "type": "felt"}]),
+        );
+        types.insert(
+            "E".into(),
+            serde_json::json!([
+                {"name": "Some", "type": "(felt)"},
+                {"name": "Other", "type": variant},
+            ]),
+        );
+        types.insert(
+            "P".into(),
+            serde_json::json!([{"name": "e", "type": "enum", "contains": "E"}]),
+        );
+        typed_data["message"] = serde_json::json!({"e": {"Some": ["0x1"]}});
+        typed_data.to_string()
+    };
+    // Controls: a plain extra type hashes.
+    assert!(compute_typed_data_message_hash(&document("A", "()"), &account).is_ok());
+    assert!(compute_typed_data_message_hash(&document("AB", "(AB)"), &account).is_ok());
+    for (extra_type, variant) in [
+        ("", "()"),
+        ("A\u{2028}B", "(A\u{2028}B)"),
+        ("A\u{2029}B", "(A\u{2029}B)"),
+    ] {
+        assert!(
+            compute_typed_data_message_hash(&document(extra_type, variant), &account).is_err(),
+            "{extra_type:?} {variant:?}"
+        );
+    }
+}
