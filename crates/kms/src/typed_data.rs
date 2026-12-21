@@ -9,7 +9,7 @@ use starknet_types_core::felt::Felt;
 use std::{collections::HashSet, fmt};
 
 #[path = "typed_data_compat.rs"]
-mod compat;
+pub(crate) mod compat;
 #[path = "typed_data_domain.rs"]
 mod domain;
 use domain::CanonicalTypedDataDomain;

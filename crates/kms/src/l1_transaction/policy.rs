@@ -3,7 +3,10 @@
 
 use super::codec::{malformed, over_cap, write_list, write_option, Reader};
 use super::triplet::L1Triplet;
-use super::{L1_HASH_BYTES, L1_MAX_LOGICAL_KEYS, L1_MAX_TRIPLETS, L1_MAX_WATCHERS};
+use super::{
+    L1_HASH_BYTES, L1_MAX_GUARDIAN_SIGNATURES, L1_MAX_LOGICAL_KEYS, L1_MAX_TRIPLETS,
+    L1_MAX_WATCHERS,
+};
 use crate::l1_account::{L1Scheme, L1_PUBLIC_KEY_BYTES};
 use krusty_kms_common::Result;
 
@@ -108,11 +111,11 @@ pub struct L1AccountPolicy {
     /// delays: at most [`L1_MAX_WATCHERS`], in increasing order.
     pub watchers: Vec<[u8; L1_HASH_BYTES]>,
     /// How many of the account's keys sign when it acts as another
-    /// account's guardian: one to the number of keys. `None` means it does
-    /// not.
+    /// account's guardian: one to the number of keys, and at most
+    /// [`L1_MAX_GUARDIAN_SIGNATURES`]. `None` means it does not.
     pub threshold_as_guardian: Option<u8>,
-    /// How many of the account's keys sign an alert, likewise. `None` means
-    /// the account sends none.
+    /// How many of the account's keys sign an alert: one to the number of
+    /// keys, with no separate cap. `None` means the account sends none.
     pub threshold_as_watcher: Option<u8>,
 }
 
@@ -220,6 +223,13 @@ impl L1AccountPolicy {
         }
         if !self.watchers.windows(2).all(|pair| pair[0] < pair[1]) {
             return Some("watchers that are not in increasing order".into());
+        }
+        if let Some(threshold) = self.threshold_as_guardian {
+            if usize::from(threshold) > L1_MAX_GUARDIAN_SIGNATURES {
+                return Some(format!(
+                    "a guardian threshold of {threshold}, above the {L1_MAX_GUARDIAN_SIGNATURES} a guardian signs with"
+                ));
+            }
         }
         let thresholds = [self.threshold_as_guardian, self.threshold_as_watcher];
         if let Some(threshold) = thresholds

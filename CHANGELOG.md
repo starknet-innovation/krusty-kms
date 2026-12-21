@@ -6,6 +6,13 @@ All notable changes to the published Rust crates are documented here.
 
 ### Added
 
+- `encode_typed_data_value` returns the felt the SNIP-12 message hash commits
+  to for one value of a document's message, located by a path such as
+  `["legs", "2", "tree"]`: a `merkletree` root, a revision 1 `string`'s
+  ByteArray hash, or any struct field, array element, merkle leaf or enum
+  tuple member, matching starknet.js `typedData.encodeValue`. It refuses
+  every document `compute_typed_data_message_hash` refuses (#280).
+
 - Native Starknet Falcon multisig account and
   `krusty_kms::pq_account::multisig::FalconPolicy` for policy-bound approvals,
   signature assembly and verification. Supports up to three signatures,
@@ -50,15 +57,19 @@ All notable changes to the published Rust crates are documented here.
   body's bytes. Encoding and decoding hold a body to the rules the network
   applies with no state and no network parameter. Among them, no transfer
   pays the sender and the recipients strictly increase as 32-byte strings,
-  so none repeats. The format is provisional: it tracks the network's
+  so none repeats. A transfer may name no recipient. A priority above the
+  price is refused. The hash is BLAKE2s-256 of `u32le(10)`, `SNPQ/TX/v0`,
+  the network's id and the body. The format is provisional: it tracks the network's
   unreleased reference implementation and changes if that does.
 - `L1Transaction` in `krusty-kms`: a signed Starknet L1 transaction, a body
   followed by the authorizations of the sender's keys and those of its
   guardian's keys, with `encode(network)` and `decode(bytes, network)`. Each
-  list has a one-byte count and at most 12 authorizations, by strictly
-  increasing public key (scheme tag, then key). Both functions verify every
-  authorization on the body's hash for that network: decoding verifies up
-  to 24 signatures, after the bytes are found well-formed. They do not check
+  list has a one-byte count. The sender's has at most 12 authorizations
+  and the guardian's at most 6, by strictly increasing public key (scheme
+  tag, then key). A policy's guardian threshold is at most 6 as well. Both
+  functions verify every authorization on the body's hash for that network:
+  decoding verifies up to 18 signatures, after the bytes are found
+  well-formed. They do not check
   that the keys are the sender's or the guardian's, that there are as many
   as the triplet asks for, or that the network has enabled a scheme: those
   need the network's state or parameters. A broken rule is
@@ -107,6 +118,31 @@ All notable changes to the published Rust crates are documented here.
   ending in `*` (such as `felt*`) or with leading or trailing whitespace, a
   numeric revision `0`, and an explicit `null` domain `name`, `version` or
   `chainId` (#276).
+
+- `compute_typed_data_message_hash` also refuses SNIP-12 documents the pinned
+  parser reads differently from starknet.js, instead of returning a hash the
+  dapp cannot verify (#275):
+  - a declared type whose name is empty, ends in `*`, contains `(`, `)` or
+    `,`, or has surrounding whitespace;
+  - a type or field name containing `"`, `\`, a control character, U+2028,
+    U+2029 or a character above U+FFFF;
+  - a field name containing `:`, `(`, `)` or `,` (hardening);
+  - an enum variant type with spaces around its parts, such as `(felt, felt)`;
+  - on revision 0, a reference to `u256`, `TokenAmount`, `NftId` or `enum`, or
+    an enum definition, all of which exist only in revision 1.
+
+- Typed-data hashing hardening: `compute_typed_data_message_hash` and the WASM
+  `computeTypedDataMessageHash` refuse some string values that starknet.js
+  10.8.0 encodes differently (or that 10.x and 11.x encode differently from
+  each other), and JSON numbers that are not integers of at
+  most 2^53 - 1 in magnitude, instead of hashing them. A `selector` value of
+  `__default__` or `__l1_default__` is now hashed from its name, as
+  starknet.js does, instead of as zero. Numeric felt and shortstring values
+  and hex `selector` values must be below the field prime; `ContractAddress`
+  and `ClassHash` values must be plain decimal or `0x` hex below it. The
+  members of `u256`, `TokenAmount` and `NftId` values are checked the same
+  way. A document may declare at most 128 types. Digests of other documents
+  that are still accepted are unchanged (#333).
 
 ## [4.2.0] - 2026-12-09
 
