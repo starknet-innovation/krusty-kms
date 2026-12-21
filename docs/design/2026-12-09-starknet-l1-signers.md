@@ -13,7 +13,8 @@ commit before the last, part of it is not built yet:
 7. `l1_account`: signing and verifying.
 8. `l1_account`: the SLH-BLAKE2s-128s scheme.
 
-The WASM exports follow and are not built yet.
+The WASM exports came later:
+[2026-12-21](2026-12-21-starknet-l1-wasm-exports.md).
 
 Later: [2026-12-14](2026-12-14-starknet-l1-128f-signers.md) adds the 128f
 schemes. Where this note says two schemes, 128s alone or 7,889 bytes, read
@@ -257,8 +258,10 @@ BLAKE2s scheme.
   commit `ca09052`, which was not in its public repository then).
 - The engine, before any L1 code: `pq_account`'s recorded vectors pass byte
   for byte at every step.
-- Still to do, with the WASM exports: the WASM build reproduces every vector
-  byte for byte.
+- With the WASM exports ([2026-12-21](2026-12-21-starknet-l1-wasm-exports.md)):
+  the WASM build reproduces eight vectors from the test mnemonic byte for
+  byte. It does not replay the vectors above, which start from a
+  key-generation seed that no export takes.
 - Still to do: signing time, measured natively and in WASM for both schemes.
   128s makes millions of hash calls per signature, and this figure shapes
   the wallet's signing flow.

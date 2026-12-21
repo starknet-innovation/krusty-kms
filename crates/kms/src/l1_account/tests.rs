@@ -247,3 +247,74 @@ fn an_address_commits_to_its_scheme() {
         assert!(!addresses[i + 1..].contains(address), "{:?}", SCHEMES[i]);
     }
 }
+
+/// `tests/fixtures/l1_account_mnemonic_vectors.json`: under each scheme, two
+/// accounts of the BIP-39 test mnemonic, one of them under a passphrase, with
+/// the authorization of one hash. Recorded from this implementation by
+/// `print_the_test_mnemonic_vectors`; the keys are among those
+/// `derivation_from_the_test_mnemonic_is_pinned` holds to other
+/// implementations. The WASM build replays the same file.
+#[test]
+fn keys_addresses_and_authorizations_from_the_test_mnemonic_are_pinned() {
+    #[derive(Deserialize)]
+    struct MnemonicVector {
+        tag: u8,
+        passphrase: String,
+        account_index: u32,
+        tx_hash: String,
+        public_key: String,
+        address: String,
+        authorization_sha256: String,
+    }
+    let vectors: Vec<MnemonicVector> = serde_json::from_str(include_str!(
+        "../../tests/fixtures/l1_account_mnemonic_vectors.json"
+    ))
+    .unwrap();
+    assert_eq!(vectors.len(), 2 * SCHEMES.len());
+    for vector in vectors {
+        let scheme = L1Scheme::from_tag(vector.tag).unwrap();
+        let passphrase = Some(vector.passphrase.as_str()).filter(|text| !text.is_empty());
+        let index = vector.account_index;
+        let tx_hash = bytes(&vector.tx_hash);
+        let key = l1_public_key(MNEMONIC, passphrase, scheme, index).unwrap();
+        assert_eq!(hex::encode(key), vector.public_key, "{scheme:?}");
+        assert_eq!(
+            hex::encode(l1_address(scheme, &key)),
+            vector.address,
+            "{scheme:?}"
+        );
+        let authorization = l1_authorize_tx(MNEMONIC, passphrase, scheme, index, &tx_hash).unwrap();
+        assert_eq!(
+            hex::encode(Sha256::digest(&authorization)),
+            vector.authorization_sha256,
+            "{scheme:?}"
+        );
+        assert!(l1_verify_tx(&authorization, &tx_hash).unwrap());
+    }
+}
+
+/// Prints `tests/fixtures/l1_account_mnemonic_vectors.json`. Run it to
+/// regenerate the file, as `tests/fixtures/README.md` says.
+#[test]
+#[ignore = "prints a fixture; run by hand"]
+fn print_the_test_mnemonic_vectors() {
+    let tx_hash: [u8; L1_TX_HASH_BYTES] = core::array::from_fn(|i| (7 * i + 3) as u8);
+    let mut vectors = Vec::new();
+    for scheme in SCHEMES {
+        for (passphrase, index) in [(None, 1), (Some("TREZOR"), 0)] {
+            let key = l1_public_key(MNEMONIC, passphrase, scheme, index).unwrap();
+            let authorization =
+                l1_authorize_tx(MNEMONIC, passphrase, scheme, index, &tx_hash).unwrap();
+            vectors.push(serde_json::json!({
+                "tag": scheme.tag(),
+                "passphrase": passphrase.unwrap_or(""),
+                "account_index": index,
+                "tx_hash": hex::encode(tx_hash),
+                "public_key": hex::encode(key),
+                "address": hex::encode(l1_address(scheme, &key)),
+                "authorization_sha256": hex::encode(Sha256::digest(&authorization)),
+            }));
+        }
+    }
+    println!("{}", serde_json::to_string_pretty(&vectors).unwrap());
+}
