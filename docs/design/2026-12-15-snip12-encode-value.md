@@ -25,7 +25,8 @@ attacker-controlled names are echoed.
 
 The vectors in `snip12_encode_value_starknet_js_vectors.json` come from
 starknet.js 10.8.0 `typedData.encodeValue`, and `npm run verify:snip12`
-re-checks them with starknet.js in cross-compat CI. The walk lives in
+re-checks them in cross-compat CI with the pinned starknet.js (11.14.0 when
+this landed). The walk lives in
 `typed_data_value.rs` and the shared decode in `typed_data_decode.rs`, so
 `typed_data.rs` does not grow and `typed_data_compat.rs` (already out of the
 file-size baseline since #278) shrinks further. The shared decode includes

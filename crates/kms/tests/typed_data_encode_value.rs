@@ -1,4 +1,5 @@
-//! `encode_typed_data_value` against starknet.js 10.8 `typedData.encodeValue`.
+//! `encode_typed_data_value` against starknet.js `typedData.encodeValue`
+//! (vectors generated with 10.8.0, re-verified with the pinned cross-tests version).
 
 use krusty_kms::{compute_typed_data_message_hash, encode_typed_data_value};
 use serde_json::{json, Value};
@@ -183,4 +184,45 @@ fn follows_the_declared_domain_type() {
         .retain(|field| field["name"] != "version");
     assert!(compute_typed_data_message_hash(&undeclared.to_string(), &Felt::ZERO).is_err());
     assert!(encode(&undeclared, &["root"]).is_err());
+}
+
+#[test]
+fn encodes_a_selected_unit_variant() {
+    // starknet.js 11.14.0 `encodeValue` on the revision 1 document with
+    // `choice` set to the unit variant `Skip`.
+    let mut document = fixture().documents.remove("1").unwrap();
+    document["message"]["choice"] = json!({"Skip": []});
+    for (path, expected) in [
+        (
+            &["choice"][..],
+            "0xa93bf5e58b9378d093aa86ddc2f61a3295a1d1e665bd0ef3384dd07b30e033",
+        ),
+        (
+            &[][..],
+            "0x32785fd7a73a6d7fea0d5bc2a5d4a0af07a33b7e251ad729e5914f38509598",
+        ),
+    ] {
+        assert_eq!(
+            encode(&document, path).unwrap(),
+            Felt::from_hex(expected).unwrap(),
+            "{path:?}"
+        );
+    }
+    assert!(encode(&document, &["choice", "Skip", "0"]).is_err());
+}
+
+#[test]
+fn refuses_paths_through_a_domain_typed_field() {
+    let mut document = fixture().documents.remove("1").unwrap();
+    document["types"]["Order"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"name": "d", "type": "StarknetDomain"}));
+    document["message"]["d"] = document["domain"].clone();
+    // The message hash refuses a field typed as the domain, so no path into
+    // the document reaches the domain type through a struct field.
+    assert!(compute_typed_data_message_hash(&document.to_string(), &Felt::ZERO).is_err());
+    for path in [&["d"][..], &["d", "name"], &["note"]] {
+        assert!(encode(&document, path).is_err(), "{path:?}");
+    }
 }
