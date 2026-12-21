@@ -1,0 +1,368 @@
+{
+  "source": "starknet.js 10.8.0 typedData.encodeValue",
+  "documents": {
+    "0": {
+      "types": {
+        "StarkNetDomain": [
+          {
+            "name": "name",
+            "type": "felt"
+          },
+          {
+            "name": "version",
+            "type": "felt"
+          },
+          {
+            "name": "chainId",
+            "type": "felt"
+          }
+        ],
+        "Leg": [
+          {
+            "name": "amount",
+            "type": "felt"
+          },
+          {
+            "name": "tree",
+            "type": "merkletree",
+            "contains": "Leaf"
+          }
+        ],
+        "Leaf": [
+          {
+            "name": "who",
+            "type": "felt"
+          },
+          {
+            "name": "n",
+            "type": "felt"
+          }
+        ],
+        "Order": [
+          {
+            "name": "legs",
+            "type": "Leg*"
+          },
+          {
+            "name": "root",
+            "type": "merkletree",
+            "contains": "felt"
+          }
+        ]
+      },
+      "primaryType": "Order",
+      "domain": {
+        "name": "Krusty",
+        "version": "1",
+        "chainId": "SN_SEPOLIA"
+      },
+      "message": {
+        "legs": [
+          {
+            "amount": "5",
+            "tree": [
+              {
+                "who": "0x1",
+                "n": "1"
+              },
+              {
+                "who": "0x2",
+                "n": "8"
+              },
+              {
+                "who": "0x3",
+                "n": "15"
+              }
+            ]
+          },
+          {
+            "amount": "6",
+            "tree": [
+              {
+                "who": "0x1",
+                "n": "1"
+              },
+              {
+                "who": "0x2",
+                "n": "8"
+              },
+              {
+                "who": "0x3",
+                "n": "15"
+              },
+              {
+                "who": "0x4",
+                "n": "22"
+              }
+            ]
+          }
+        ],
+        "root": [
+          "0x11",
+          "0x22",
+          "0x33",
+          "0x44",
+          "0x55"
+        ]
+      }
+    },
+    "1": {
+      "types": {
+        "StarknetDomain": [
+          {
+            "name": "name",
+            "type": "shortstring"
+          },
+          {
+            "name": "version",
+            "type": "shortstring"
+          },
+          {
+            "name": "chainId",
+            "type": "shortstring"
+          },
+          {
+            "name": "revision",
+            "type": "shortstring"
+          }
+        ],
+        "Leg": [
+          {
+            "name": "amount",
+            "type": "felt"
+          },
+          {
+            "name": "tree",
+            "type": "merkletree",
+            "contains": "Leaf"
+          },
+          {
+            "name": "memo",
+            "type": "string"
+          }
+        ],
+        "Leaf": [
+          {
+            "name": "who",
+            "type": "felt"
+          },
+          {
+            "name": "n",
+            "type": "u128"
+          }
+        ],
+        "Choice": [
+          {
+            "name": "Pay",
+            "type": "(felt,string)"
+          },
+          {
+            "name": "Skip",
+            "type": "()"
+          }
+        ],
+        "Order": [
+          {
+            "name": "legs",
+            "type": "Leg*"
+          },
+          {
+            "name": "root",
+            "type": "merkletree",
+            "contains": "felt"
+          },
+          {
+            "name": "note",
+            "type": "string"
+          },
+          {
+            "name": "choice",
+            "type": "enum",
+            "contains": "Choice"
+          }
+        ]
+      },
+      "primaryType": "Order",
+      "domain": {
+        "name": "Krusty",
+        "version": "1",
+        "chainId": "SN_SEPOLIA",
+        "revision": "1"
+      },
+      "message": {
+        "legs": [
+          {
+            "amount": "5",
+            "tree": [
+              {
+                "who": "0x1",
+                "n": "1"
+              },
+              {
+                "who": "0x2",
+                "n": "8"
+              },
+              {
+                "who": "0x3",
+                "n": "15"
+              }
+            ],
+            "memo": "hi"
+          },
+          {
+            "amount": "6",
+            "tree": [
+              {
+                "who": "0x1",
+                "n": "1"
+              }
+            ],
+            "memo": "This memo is longer than thirty-one bytes so it spans several ByteArray words."
+          }
+        ],
+        "root": [
+          "0x11",
+          "0x22",
+          "0x33"
+        ],
+        "note": "This memo is longer than thirty-one bytes so it spans several ByteArray words.",
+        "choice": {
+          "Pay": [
+            "0x9",
+            "tip"
+          ]
+        }
+      }
+    }
+  },
+  "vectors": [
+    {
+      "revision": "0",
+      "path": [
+        "root"
+      ],
+      "expected": "0x157af37f8929c9b237943485a8699850f5ea3b533c3a073c11caed2865e3d9d"
+    },
+    {
+      "revision": "0",
+      "path": [
+        "legs",
+        "0",
+        "tree"
+      ],
+      "expected": "0x23fefaacded20ca9a9bf2adf59893bc0e0f398c4904be28651d889d169fabda"
+    },
+    {
+      "revision": "0",
+      "path": [
+        "legs",
+        "1",
+        "tree"
+      ],
+      "expected": "0x77c2494a414159ed167020631fbcee1db4dc727af26b36d3b179cf1659747ac"
+    },
+    {
+      "revision": "0",
+      "path": [
+        "legs",
+        "0",
+        "tree",
+        "2"
+      ],
+      "expected": "0x6981441d9fdd01a9a9ffb315703ac7ad9e0dc4858d0df795568969311f4007d"
+    },
+    {
+      "revision": "0",
+      "path": [
+        "legs",
+        "1"
+      ],
+      "expected": "0x27e318aad791abb3a9905307d256fc075f0e66574341d3ed67f67c57974293a"
+    },
+    {
+      "revision": "0",
+      "path": [],
+      "expected": "0x1470fd081c2363761ab884229c518e3274ff3f1767b749577e0757b05d3edd6"
+    },
+    {
+      "revision": "1",
+      "path": [
+        "root"
+      ],
+      "expected": "0x3f7a1078e0118126c942fd6bad0711110479205741df02db4c4804bc27950d6"
+    },
+    {
+      "revision": "1",
+      "path": [
+        "legs",
+        "0",
+        "tree"
+      ],
+      "expected": "0x4016841df8da66948c59f62f7cf9aaa8820e2541a648bedcc384c10ce1fea52"
+    },
+    {
+      "revision": "1",
+      "path": [
+        "legs",
+        "1",
+        "tree"
+      ],
+      "expected": "0x2fda66e704ec1bfce2007be0a15486733489505fcb331baa575fd7769ea421f"
+    },
+    {
+      "revision": "1",
+      "path": [
+        "legs",
+        "0",
+        "tree",
+        "2"
+      ],
+      "expected": "0x72a406546fcee16c6a6379ef8a263dc6981eef3c52d953f8df67a7971d71f6"
+    },
+    {
+      "revision": "1",
+      "path": [
+        "legs",
+        "1"
+      ],
+      "expected": "0x37b5566905f7db0c32c3de7e19e729cd5ce155a8dcc7a9433584465693a7842"
+    },
+    {
+      "revision": "1",
+      "path": [],
+      "expected": "0x561f2dec98bdab8e65ec33ffab0996de11307996a208adce27d14b87a43bf11"
+    },
+    {
+      "revision": "1",
+      "path": [
+        "note"
+      ],
+      "expected": "0x6c3c886601402301324c4c0f65d17c5b8d1dfe346232889aa200f1c5b99fd26"
+    },
+    {
+      "revision": "1",
+      "path": [
+        "legs",
+        "0",
+        "memo"
+      ],
+      "expected": "0x5239721033f0fa05322fca5da2bc96ed05a62ac2a9547f24e51f97545902495"
+    },
+    {
+      "revision": "1",
+      "path": [
+        "choice",
+        "Pay",
+        "1"
+      ],
+      "expected": "0x4c42c22c8fba516a90974b2a77d83ee4ea43a9073c2f59f8af954134737f311"
+    },
+    {
+      "revision": "1",
+      "path": [
+        "choice"
+      ],
+      "expected": "0x26c7cffc158c77dc3766ea99cdb2bea742f13848a3dfa8a8212bd546ebb0e83"
+    }
+  ]
+}
