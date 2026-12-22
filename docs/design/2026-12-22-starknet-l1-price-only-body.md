@@ -85,6 +85,9 @@ its hash.
 
 ## Verification
 
+- The WASM export snapshot records the complete TypeScript declaration of
+  `L1TransactionBody` without `priority`. The export freeze check compares
+  that snapshot with the declaration in the WASM source.
 - `tools/l1-transaction-vectors.py`, the second implementation of the body
   written from the reference's source, drops the field, and
   `tests/fixtures/l1_transaction_vectors.json` is its new output. The native
