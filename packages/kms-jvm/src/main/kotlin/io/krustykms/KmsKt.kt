@@ -156,3 +156,28 @@ fun deriveOzAccountAddress(
     classHash: Felt,
     salt: Felt? = null,
 ): Felt = Kms.deriveOzAccountAddress(publicKeyX, classHash, salt)
+
+// ---------------------------------------------------------------------------
+// Starknet L1 (with defaults)
+// ---------------------------------------------------------------------------
+
+fun l1PublicKey(
+    mnemonic: String,
+    scheme: L1Scheme,
+    accountIndex: Int,
+    passphrase: String = "",
+): ByteArray = Kms.l1PublicKey(mnemonic, scheme, accountIndex, passphrase)
+
+fun l1Address(scheme: L1Scheme, publicKey: ByteArray): ByteArray =
+    Kms.l1Address(scheme, publicKey)
+
+fun l1AuthorizeTx(
+    mnemonic: String,
+    scheme: L1Scheme,
+    accountIndex: Int,
+    txHash: ByteArray,
+    passphrase: String = "",
+): ByteArray = Kms.l1AuthorizeTx(mnemonic, scheme, accountIndex, passphrase, txHash)
+
+fun l1VerifyTx(authorization: ByteArray, txHash: ByteArray): Boolean =
+    Kms.l1VerifyTx(authorization, txHash)

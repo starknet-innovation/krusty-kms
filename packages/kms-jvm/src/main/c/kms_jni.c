@@ -1209,6 +1209,138 @@ JNIEXPORT jobjectArray JNICALL Java_io_krustykms_KmsNative_ethSign(
 }
 
 /* ====================================================================== */
+/* Starknet L1                                                             */
+/* ====================================================================== */
+
+/* Copies a 32-byte Java array. Returns non-zero with an exception pending. */
+static int jbytearray_to_bytes32(JNIEnv *env, jbyteArray arr, uint8_t out[32]) {
+    if (arr == NULL || (*env)->GetArrayLength(env, arr) != 32) {
+        throw_kms_error(env, arr == NULL ? KMS_ERR_NULL_POINTER : KMS_ERR_INVALID_INPUT);
+        return -1;
+    }
+    (*env)->GetByteArrayRegion(env, arr, 0, 32, (jbyte *)out);
+    return (*env)->ExceptionCheck(env) ? -1 : 0;
+}
+
+static jbyteArray bytes_to_jbytearray(JNIEnv *env, const uint8_t *bytes, size_t len) {
+    jbyteArray arr = (*env)->NewByteArray(env, (jsize)len);
+    if (arr == NULL) return NULL;
+    (*env)->SetByteArrayRegion(env, arr, 0, (jsize)len, (const jbyte *)bytes);
+    return arr;
+}
+
+/* A scheme tag is one byte and an account index is unsigned: a Java int out
+ * of range is refused here, never narrowed to another scheme or account. */
+static int l1_ints_in_range(JNIEnv *env, jint schemeTag, jint accountIndex) {
+    if (schemeTag < 0 || schemeTag > 255 || accountIndex < 0) {
+        throw_kms_error(env, KMS_ERR_INVALID_INPUT);
+        return 0;
+    }
+    return 1;
+}
+
+JNIEXPORT jbyteArray JNICALL Java_io_krustykms_KmsNative_l1PublicKey(
+    JNIEnv *env, jclass cls, jstring mnemonic, jint schemeTag,
+    jint accountIndex, jstring passphrase) {
+    (void)cls;
+    if (!l1_ints_in_range(env, schemeTag, accountIndex)) return NULL;
+    size_t m_cap = 0;
+    char *m = require_utf8_chars(env, mnemonic, &m_cap);
+    if (m == NULL) return NULL;
+    size_t pp_cap = 0;
+    char *pp = optional_utf8_chars(env, passphrase, &pp_cap);
+    if (pp == NULL) {
+        secure_free(m, m_cap);
+        return NULL;
+    }
+
+    uint8_t out[32];
+    int32_t rc = kms_l1_public_key(m, (uint8_t)schemeTag, (uint32_t)accountIndex, pp, out);
+    secure_free(m, m_cap);
+    secure_free(pp, pp_cap);
+    if (rc != KMS_OK) { throw_kms_error(env, rc); return NULL; }
+    return bytes_to_jbytearray(env, out, sizeof(out));
+}
+
+JNIEXPORT jbyteArray JNICALL Java_io_krustykms_KmsNative_l1Address(
+    JNIEnv *env, jclass cls, jint schemeTag, jbyteArray publicKey) {
+    (void)cls;
+    if (!l1_ints_in_range(env, schemeTag, 0)) return NULL;
+    uint8_t key[32], out[32];
+    if (jbytearray_to_bytes32(env, publicKey, key)) return NULL;
+    int32_t rc = kms_l1_address((uint8_t)schemeTag, key, out);
+    if (rc != KMS_OK) { throw_kms_error(env, rc); return NULL; }
+    return bytes_to_jbytearray(env, out, sizeof(out));
+}
+
+JNIEXPORT jbyteArray JNICALL Java_io_krustykms_KmsNative_l1AuthorizeTx(
+    JNIEnv *env, jclass cls, jstring mnemonic, jint schemeTag,
+    jint accountIndex, jstring passphrase, jbyteArray txHash) {
+    (void)cls;
+    if (!l1_ints_in_range(env, schemeTag, accountIndex)) return NULL;
+    uint8_t hash[32];
+    if (jbytearray_to_bytes32(env, txHash, hash)) return NULL;
+    size_t len = 0;
+    int32_t rc = kms_l1_authorization_len((uint8_t)schemeTag, &len);
+    if (rc != KMS_OK) { throw_kms_error(env, rc); return NULL; }
+
+    size_t m_cap = 0;
+    char *m = require_utf8_chars(env, mnemonic, &m_cap);
+    if (m == NULL) return NULL;
+    size_t pp_cap = 0;
+    char *pp = optional_utf8_chars(env, passphrase, &pp_cap);
+    uint8_t *out = pp != NULL ? malloc(len) : NULL;
+    if (out == NULL) {
+        if (pp != NULL) throw_kms_error(env, KMS_ERR_INTERNAL);
+        secure_free(m, m_cap);
+        secure_free(pp, pp_cap);
+        return NULL;
+    }
+
+    size_t written = 0;
+    rc = kms_l1_authorize_tx(m, (uint8_t)schemeTag, (uint32_t)accountIndex, pp, hash,
+                             out, len, &written);
+    secure_free(m, m_cap);
+    secure_free(pp, pp_cap);
+    jbyteArray result = NULL;
+    if (rc != KMS_OK) {
+        throw_kms_error(env, rc);
+    } else {
+        result = bytes_to_jbytearray(env, out, written);
+    }
+    free(out);
+    return result;
+}
+
+JNIEXPORT jboolean JNICALL Java_io_krustykms_KmsNative_l1VerifyTx(
+    JNIEnv *env, jclass cls, jbyteArray authorization, jbyteArray txHash) {
+    (void)cls;
+    uint8_t hash[32];
+    if (jbytearray_to_bytes32(env, txHash, hash)) return JNI_FALSE;
+    if (authorization == NULL) {
+        throw_kms_error(env, KMS_ERR_NULL_POINTER);
+        return JNI_FALSE;
+    }
+    size_t len = (size_t)(*env)->GetArrayLength(env, authorization);
+    /* malloc(0) may return NULL: an empty authorization still goes to the library. */
+    uint8_t *bytes = malloc(len > 0 ? len : 1);
+    if (bytes == NULL) {
+        throw_kms_error(env, KMS_ERR_INTERNAL);
+        return JNI_FALSE;
+    }
+    (*env)->GetByteArrayRegion(env, authorization, 0, (jsize)len, (jbyte *)bytes);
+    if ((*env)->ExceptionCheck(env)) {
+        free(bytes);
+        return JNI_FALSE;
+    }
+    uint8_t valid = 0;
+    int32_t rc = kms_l1_verify_tx(bytes, len, hash, &valid);
+    free(bytes);
+    if (rc != KMS_OK) { throw_kms_error(env, rc); return JNI_FALSE; }
+    return valid == 1 ? JNI_TRUE : JNI_FALSE;
+}
+
+/* ====================================================================== */
 /* Calldata encoding                                                       */
 /* ====================================================================== */
 
