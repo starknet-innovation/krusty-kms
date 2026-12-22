@@ -47,7 +47,7 @@ On this CPU the SHA-2 schemes sign about twice as fast as the BLAKE2s ones
 natively, because the `sha2` crate uses the CPU's SHA-2 instructions. Built
 without them (`RUSTFLAGS='--cfg sha2_backend="soft"'`), the native example
 signed in 302 ms and 16 ms under the SHA-2 schemes against 266 ms and 14 ms
-under the BLAKE2s ones: the gap is gone, as it is in WASM. Do not assume it on
+under the BLAKE2s ones: the advantage is gone, as it is in WASM. Do not assume it on
 a CPU without those instructions.
 
 ### Phone
@@ -58,9 +58,9 @@ Not measured.
 
 - One machine, one run of each program. Treat the figures as orders of
   magnitude, not as a benchmark of the schemes.
-- The figures are medians of warm calls. In a fresh Node process the first
-  key derivation took 50 ms against 44 ms under tag 1, and 9 ms against 2.5 ms
-  under tag 4.
+- The figures are medians of warm calls. When a key derivation was the first
+  call of a fresh Node process, it took 50 ms under tag 1, against 42 to 45 ms
+  for the calls after it, and 9 ms under tag 4, against 2.5 ms.
 - Node is not a browser. A browser's WASM engine may differ, and a busy page
   will be slower.
 - The programs time whole calls. They do not separate key derivation from
