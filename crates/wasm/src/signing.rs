@@ -7,15 +7,16 @@
 //! - Starknet L1 keys and transaction authorizations ([`l1_account`])
 //! - The body of a Starknet L1 transaction and the hash signed ([`l1_transaction`])
 //!
-//! Private keys are taken as owned strings and wiped when the call returns,
-//! and so are the parsed keys (see [`crate`] for what this does not cover).
+//! The private key text and parsed keys are wiped on drop. See [`crate`].
 
 pub mod l1_account;
 pub mod l1_transaction;
 pub mod pq_account;
 
+use crate::secret_input;
 use crate::secret_input::{decode_secret_hex, parse_secret_felt, SecretHexError};
 use crate::types::{WasmNostrSignature, WasmStarkSignature};
+use js_sys::JsString;
 use wasm_bindgen::prelude::*;
 use zeroize::Zeroizing;
 
@@ -31,8 +32,8 @@ use zeroize::Zeroizing;
 /// # Returns
 /// The public key as a hex string (0x-prefixed)
 #[wasm_bindgen(js_name = "starkPublicKey")]
-pub fn stark_public_key(private_key: String) -> Result<String, JsValue> {
-    let sk = parse_secret_felt(&Zeroizing::new(private_key), "Invalid private key")?;
+pub fn stark_public_key(private_key: JsString) -> Result<String, JsValue> {
+    let sk = parse_secret_felt(&secret_input::text(private_key)?, "Invalid private key")?;
 
     let pk = krusty_kms::stark_public_key(sk.expose_secret())
         .map_err(|e| JsValue::from_str(&format!("Invalid private key: {e}")))?;
@@ -50,8 +51,11 @@ pub fn stark_public_key(private_key: String) -> Result<String, JsValue> {
 /// # Returns
 /// Signature with r, s components and public key (all 0x-prefixed hex)
 #[wasm_bindgen(js_name = "signStarkHash")]
-pub fn sign_stark_hash(private_key: String, msg_hash: &str) -> Result<WasmStarkSignature, JsValue> {
-    let sk = parse_secret_felt(&Zeroizing::new(private_key), "Invalid private key")?;
+pub fn sign_stark_hash(
+    private_key: JsString,
+    msg_hash: &str,
+) -> Result<WasmStarkSignature, JsValue> {
+    let sk = parse_secret_felt(&secret_input::text(private_key)?, "Invalid private key")?;
     let hash = crate::felt_input::parse_felt(msg_hash)
         .map_err(|e| JsValue::from_str(&format!("Invalid message hash: {e}")))?;
 
@@ -125,8 +129,8 @@ fn nostr_sig_to_wasm(sig: krusty_kms::NostrSignature) -> WasmNostrSignature {
 /// # Returns
 /// x-only public key as 64 hex chars (no 0x prefix)
 #[wasm_bindgen(js_name = "nostrPublicKey")]
-pub fn nostr_public_key(private_key: String) -> Result<String, JsValue> {
-    let sk = parse_nostr_private_key(&Zeroizing::new(private_key))?;
+pub fn nostr_public_key(private_key: JsString) -> Result<String, JsValue> {
+    let sk = parse_nostr_private_key(&secret_input::text(private_key)?)?;
     let pk = krusty_kms::nostr_public_key(&sk)
         .map_err(|e| JsValue::from_str(&format!("Nostr public key derivation failed: {e}")))?;
     Ok(hex::encode(pk))
@@ -142,10 +146,10 @@ pub fn nostr_public_key(private_key: String) -> Result<String, JsValue> {
 /// Signature result with public key and signature (both hex, no 0x prefix)
 #[wasm_bindgen(js_name = "signNostrEventId")]
 pub fn sign_nostr_event_id(
-    private_key: String,
+    private_key: JsString,
     event_id: &str,
 ) -> Result<WasmNostrSignature, JsValue> {
-    let sk = parse_nostr_private_key(&Zeroizing::new(private_key))?;
+    let sk = parse_nostr_private_key(&secret_input::text(private_key)?)?;
     let eid = parse_nostr_event_id(event_id)?;
 
     let sig = krusty_kms::sign_nostr_event_id(&sk, &eid)
@@ -166,10 +170,10 @@ pub fn sign_nostr_event_id(
 /// Signature result with public key and signature (both hex, no 0x prefix)
 #[wasm_bindgen(js_name = "signNostrMessage")]
 pub fn sign_nostr_message(
-    private_key: String,
+    private_key: JsString,
     message: &str,
 ) -> Result<WasmNostrSignature, JsValue> {
-    let sk = parse_nostr_private_key(&Zeroizing::new(private_key))?;
+    let sk = parse_nostr_private_key(&secret_input::text(private_key)?)?;
     let msg = parse_hex_message(message)?;
 
     let sig = krusty_kms::sign_nostr_message(&sk, &msg)

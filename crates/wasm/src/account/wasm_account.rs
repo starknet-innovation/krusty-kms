@@ -3,10 +3,11 @@
 use super::helpers::{decrypted_point_to_wasm, parse_ciphertext, parse_felt, parse_u128_decimal};
 use crate::error::from_sdk_result;
 use crate::numeric_input;
+use crate::secret_input;
 use crate::types::{WasmAccountState, WasmCiphertext, WasmDecryptedPoint};
+use js_sys::JsString;
 use krusty_kms_common::SecretFelt;
 use wasm_bindgen::prelude::*;
-use zeroize::Zeroizing;
 
 /// WASM-accessible Tongo account.
 ///
@@ -32,18 +33,16 @@ impl WasmAccount {
     /// New WasmAccount instance or error
     #[wasm_bindgen(js_name = "fromMnemonic")]
     pub fn from_mnemonic(
-        mnemonic: String,
+        mnemonic: JsString,
         #[wasm_bindgen(unchecked_param_type = "number")] address_index: JsValue,
         #[wasm_bindgen(unchecked_param_type = "number")] account_index: JsValue,
         contract_address: &str,
-        passphrase: Option<String>,
+        passphrase: Option<JsString>,
     ) -> Result<WasmAccount, JsValue> {
-        // Wrap before anything fallible, so a rejected call wipes both.
-        let mnemonic = Zeroizing::new(mnemonic);
-        let passphrase = passphrase.map(Zeroizing::new);
         let (address_index, account_index) =
             numeric_input::derivation_indices(address_index, account_index)?;
         let contract_felt = parse_felt(contract_address)?;
+        let (mnemonic, passphrase) = secret_input::credentials(mnemonic, passphrase)?;
         let passphrase_ref = passphrase.as_deref().map(String::as_str);
 
         let inner = from_sdk_result(krusty_kms_sdk::TongoAccount::from_mnemonic(
@@ -64,10 +63,10 @@ impl WasmAccount {
     /// * `contract_address` - Tongo contract address in the same format
     #[wasm_bindgen(js_name = "fromPrivateKey")]
     pub fn from_private_key(
-        private_key: String,
+        private_key: JsString,
         contract_address: &str,
     ) -> Result<WasmAccount, JsValue> {
-        let sk = SecretFelt::new(parse_felt(&Zeroizing::new(private_key))?);
+        let sk = SecretFelt::new(parse_felt(&secret_input::text(private_key)?)?);
         let contract_felt = parse_felt(contract_address)?;
 
         let inner = from_sdk_result(krusty_kms_sdk::TongoAccount::from_private_key(

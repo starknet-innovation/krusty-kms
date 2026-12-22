@@ -231,7 +231,7 @@ def oversized_rust_files(root: Path | None = None, min_lines: int | None = None)
 
 
 _DECL_RE = re.compile(
-    r"^\s*(pub\s+)?(async\s+)?(unsafe\s+)?(fn|struct|enum|type|const|static)\b"
+    r"^\s*(pub(?:\s*\([^)]*\))?\s+)?(async\s+)?(unsafe\s+)?(fn|struct|enum|type|const|static)\b"
 )
 _IMPL_RE = re.compile(r"^\s*impl\b")
 _PUB_FN_RE = re.compile(
@@ -1884,6 +1884,8 @@ def _place_wasm_attr(bare: list[str], start: int) -> int | None:
         if closed is None:
             raise WasmSurfaceError(f"line {line + 1}: attribute never closes")
         end, rest = closed
+        if rest.strip() and "typescript_custom_section" in "\n".join(bare[line : end + 1]):
+            raise WasmSurfaceError(f"line {line + 1}: place the TypeScript constant on a new line")
         follow, at = rest.strip(), end
         while not follow and at + 1 < len(bare):
             at += 1
@@ -1900,6 +1902,22 @@ def _place_wasm_attr(bare: list[str], start: int) -> int | None:
             f"line {start + 1}: #[wasm_bindgen] is followed by neither a parameter "
             f"nor an item ({shown!r})"
         )
+
+
+def _typescript_section(code: list[str], bare: list[str], start: int) -> str:
+    """Record the entire section as one line, including spaces inside literal types."""
+    literal = r'\s*(?:pub(?:\s*\([^)]*\))?\s+)?const\s+\w+\s*:[^=]+=\s*(?:r(#*))?"\s*"(?(1)\1)\s*'
+    for end in range(start, len(bare)):
+        # The masked view hides TypeScript punctuation, including semicolons.
+        if ";" not in bare[end]:
+            continue
+        stop = bare[end].index(";")
+        masked = "\n".join([*bare[start:end], bare[end][:stop]])
+        if not re.fullmatch(literal, masked):
+            raise WasmSurfaceError(f"line {start + 1}: expected a literal TypeScript section")
+        section = "\n".join([*code[start:end], code[end][:stop]])
+        return json.dumps(section.strip() + ";")
+    raise WasmSurfaceError(f"line {start + 1}: unterminated TypeScript section")
 
 
 def extract_wasm_exports(root: Path | None = None) -> list[str]:
@@ -1941,13 +1959,19 @@ def extract_wasm_exports(root: Path | None = None) -> list[str]:
                     j = len(lines)
                     break
                 j += 1
+            typescript = re.search(r"\btypescript_custom_section\b", "\n".join(bare[i:j]))
             if j >= len(lines):
+                if typescript:
+                    raise WasmSurfaceError(f"{rel}:{i + 1}: missing TypeScript constant")
                 i += 1
                 continue
             preceding = _collect_preceding_api_attrs(code, i)
             bindgen_attrs = "\n".join(code[i:j])
             attrs = f"{preceding}\n{bindgen_attrs}" if preceding else bindgen_attrs
-            signature = _collect_rust_signature(lines, j, views)
+            if typescript:
+                signature = _typescript_section(code, bare, j)
+            else:
+                signature = _collect_rust_signature(lines, j, views)
             exports.append(_format_wasm_export(rel, attrs, signature))
             if _IMPL_RE.match(bare[j]):
                 end = _find_impl_block_end(bare, j)
@@ -3254,7 +3278,55 @@ pub fn bad(
         raise AssertionError(f"non-identifier parameter was placed: {exports}")
 
 
+def _assert_typescript_sections() -> None:
+    source = '''
+#[wasm_bindgen(typescript_custom_section)]
+const TYPES: &'static str = r##"
+export interface Example {
+  first: string;
+  next?: "x  y" | null;
+}
+export type Last = "end;";
+"##; // Rust comment
+
+#[wasm_bindgen(js_name = "following")]
+pub fn following() {}
+'''
+    section, following = _wasm_exports_of(source)
+    assert "first: string;" in section and "export type Last" in section
+    assert "Rust comment" not in section and "following" not in section
+    assert "pub fn following()" in following
+    for old, new in [("next?", "next"), ("x  y", "x y"), ("end;", "end")]:
+        changed, unchanged = _wasm_exports_of(source.replace(old, new))
+        assert changed != section and unchanged == following
+    quoted = r'''
+#[wasm_bindgen(typescript_custom_section)]
+const TYPES: &str = "export type X = \";\";\nexport type After = number;";
+'''
+    assert "After" in _wasm_exports_of(quoted)[0]
+    for invalid in [
+        quoted[:quoted.rindex(";")],
+        quoted.replace(")]\nconst", ")] const"),
+        source.replace('r##"', 'include_str!("a.ts");'),
+    ]:
+        try:
+            _wasm_exports_of(invalid)
+        except WasmSurfaceError:
+            continue
+        raise AssertionError("incomplete or indirect TypeScript section accepted")
+
+
 def _assert_surfaces_self_checks() -> None:
+    _assert_typescript_sections()
+    imports = _wasm_exports_of('''
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(catch)]
+    pub(crate) fn read() -> Result<bool, JsValue>;
+}
+impl Local {}
+''')
+    assert len(imports) == 1 and "fn read()" in imports[0] and "Local" not in imports[0]
     assert (
         _format_field('#[wasm_bindgen(skip)]', "pub foo: String")
         == "wasm_bindgen(skip) | pub foo: String"

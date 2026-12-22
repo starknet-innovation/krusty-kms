@@ -15,17 +15,14 @@
 //! memory on entry, and its length is checked in JS before it is converted; an
 //! index array is borrowed and its length checked before any element is read.
 //!
-//! The mnemonic and passphrase are taken as owned strings, the buffers
-//! wasm-bindgen copied them into, and wiped (`Zeroizing`) when the call
-//! returns. They are not length-bounded: they come from the wallet's own
-//! secret store rather than from a transaction assembler, and BIP-39 sets no
-//! passphrase limit. The JS strings cannot be wiped, and wasm-bindgen may leave
-//! a partial copy in freed memory when it re-allocates while encoding a
-//! non-ASCII string.
+//! The mnemonic and passphrase are decoded into wiped buffers. They come
+//! from the wallet's secret store and BIP-39 sets no passphrase limit.
+//! The caller retains its JS strings. See the [crate documentation][crate].
 
 #[cfg(test)]
 mod tests;
 
+use crate::secret_input;
 use js_sys::JsString;
 use krusty_kms::qsb_hors::{QSB_MAX_TRANSACTION_SIZE, QSB_ROUND0_REVEALS, QSB_ROUND1_REVEALS};
 use krusty_kms::{QsbRevealIndices, QsbVault};
@@ -60,8 +57,8 @@ fn js_error(message: impl core::fmt::Display) -> JsValue {
 }
 
 fn exact<T: DeserializeOwned>(value: JsValue, label: &str) -> Result<T, JsValue> {
-    serde_wasm_bindgen::from_value(value)
-        .map_err(|_| js_error(format!("Invalid {label}: expected an integer in range")))
+    crate::numeric_input::integer(value)
+        .ok_or_else(|| js_error(format!("Invalid {label}: expected an integer in range")))
 }
 
 fn vault(net: JsValue, vault_index: JsValue) -> Result<QsbVault, JsValue> {
@@ -80,16 +77,15 @@ fn reveal_indices(round0: JsValue, round1: JsValue) -> Result<QsbRevealIndices, 
 /// not copied, and its length is checked before any element is read.
 fn reveal_round(value: &JsValue, round: u8, expected: usize) -> Result<Vec<u16>, JsValue> {
     let label = format!("QSB round {round} indices");
-    let array = value
-        .dyn_ref::<js_sys::Array>()
+    let array = crate::js_input::InputArray::new(value)
         .ok_or_else(|| js_error(format!("Invalid {label}: expected a plain array")))?;
-    let len = array.length();
+    let len = array.len();
     if usize::try_from(len).ok() != Some(expected) {
         return Err(js_error(format!(
             "Invalid {label}: expected exactly {expected}, got {len}"
         )));
     }
-    (0..len).map(|at| exact(array.get(at), &label)).collect()
+    (0..len).map(|at| exact(array.get(at)?, &label)).collect()
 }
 
 /// Strict transaction hex: a JS string no longer than the largest valid `T`,
@@ -131,14 +127,13 @@ fn transaction_bytes(transaction_hex: &JsString) -> Result<Vec<u8>, JsValue> {
 /// * `passphrase` - Optional BIP-39 passphrase
 #[wasm_bindgen(js_name = "deriveQsbCommitments")]
 pub fn derive_qsb_commitments(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_param_type = "number")] net: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] vault_index: JsValue,
-    passphrase: Option<String>,
+    passphrase: Option<JsString>,
 ) -> Result<WasmQsbCommitments, JsValue> {
-    let mnemonic = Zeroizing::new(mnemonic);
-    let passphrase = passphrase.map(Zeroizing::new);
     let vault = vault(net, vault_index)?;
+    let (mnemonic, passphrase) = secret_input::credentials(mnemonic, passphrase)?;
     let commitments = krusty_kms::derive_qsb_commitments(
         &mnemonic,
         vault,
@@ -186,17 +181,16 @@ pub fn qsb_reveal_digest(
 /// encoding are wiped before returning; the JS strings cannot be wiped.
 #[wasm_bindgen(js_name = "revealQsbPreimages", unchecked_return_type = "string[]")]
 pub fn reveal_qsb_preimages(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_param_type = "number")] net: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] vault_index: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number[]")] round0: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number[]")] round1: JsValue,
-    passphrase: Option<String>,
+    passphrase: Option<JsString>,
 ) -> Result<js_sys::Array, JsValue> {
-    let mnemonic = Zeroizing::new(mnemonic);
-    let passphrase = passphrase.map(Zeroizing::new);
     let vault = vault(net, vault_index)?;
     let indices = reveal_indices(round0, round1)?;
+    let (mnemonic, passphrase) = secret_input::credentials(mnemonic, passphrase)?;
     let preimages = krusty_kms::reveal_qsb_preimages(
         &mnemonic,
         vault,

@@ -1,11 +1,11 @@
 //! WASM bindings for STRK20 privacy-pool key derivation.
 //!
-//! Private keys and the signature folded into a viewing key are taken as
-//! owned strings and wiped when the call returns, and so are the parsed felts.
-//! The returned viewing keys are secret and stay in the JS heap (see
-//! [`crate`]).
+//! Private key and signature inputs and their parsed felts are wiped on
+//! drop. Returned viewing keys remain in the JS heap. See [`crate`].
 
+use crate::secret_input;
 use crate::secret_input::parse_secret_felt;
+use js_sys::JsString;
 use krusty_kms_common::SecretFelt;
 use starknet_types_core::felt::Felt;
 use wasm_bindgen::prelude::*;
@@ -53,8 +53,8 @@ fn is_unreduced_hex(digits: &str, felt: &Felt) -> bool {
 /// # Returns
 /// The viewing key as a `0x`-prefixed hex string.
 #[wasm_bindgen(js_name = "deriveStrk20ViewingKey")]
-pub fn derive_strk20_viewing_key(private_key: String) -> Result<String, JsValue> {
-    let pk = parse_secret_felt(&Zeroizing::new(private_key), "Invalid private key")?;
+pub fn derive_strk20_viewing_key(private_key: JsString) -> Result<String, JsValue> {
+    let pk = parse_secret_felt(&secret_input::text(private_key)?, "Invalid private key")?;
     let viewing_key = krusty_kms::strk20::derive_strk20_viewing_key(pk.expose_secret());
     Ok(format!("{:#x}", viewing_key))
 }
@@ -62,11 +62,12 @@ pub fn derive_strk20_viewing_key(private_key: String) -> Result<String, JsValue>
 /// Derive a chain- and pool-scoped STRK20 viewing key.
 #[wasm_bindgen(js_name = "deriveScopedStrk20ViewingKey")]
 pub fn derive_scoped_strk20_viewing_key(
-    private_key: String,
+    private_key: JsString,
     chain_id: &str,
     pool_address: &str,
 ) -> Result<String, JsValue> {
-    let private_key = parse_felt_without_reduction(&Zeroizing::new(private_key), "private key")?;
+    let private_key =
+        parse_felt_without_reduction(&secret_input::text(private_key)?, "private key")?;
     let viewing_key = krusty_kms::strk20::derive_scoped_strk20_viewing_key(
         private_key.expose_secret(),
         chain_id,
@@ -94,11 +95,11 @@ pub fn strk20_viewing_key_message_hash(
 pub fn fold_strk20_viewing_key(
     public_key: &str,
     message_hash: &str,
-    r: String,
-    s: String,
+    r: JsString,
+    s: JsString,
 ) -> Result<String, JsValue> {
     // The viewing key is a function of `(r, s)` alone: both are secret.
-    let (r, s) = (Zeroizing::new(r), Zeroizing::new(s));
+    let (r, s) = (secret_input::text(r)?, secret_input::text(s)?);
     let public_key = parse_felt_without_reduction(public_key, "public key")?;
     let message_hash = parse_felt_without_reduction(message_hash, "message hash")?;
     let r = parse_felt_without_reduction(&r, "signature r")?;
@@ -143,8 +144,8 @@ mod tests {
         let folded = fold_strk20_viewing_key(
             &format!("{:#x}", signature.public_key),
             &message_hash,
-            format!("{:#x}", signature.r),
-            format!("{:#x}", signature.s),
+            format!("{:#x}", signature.r).into(),
+            format!("{:#x}", signature.s).into(),
         )
         .unwrap();
 

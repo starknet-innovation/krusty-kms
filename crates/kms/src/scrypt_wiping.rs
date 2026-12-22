@@ -35,7 +35,7 @@ pub(crate) fn scrypt(
     params: &Params,
     output: &mut [u8],
 ) -> Result<()> {
-    if output.is_empty() || output.len() / 32 > 0xffff_ffff {
+    if output.is_empty() || u32::try_from(output.len() / 32).is_err() {
         return Err(KmsError::CryptoError(
             "Invalid scrypt output length".to_string(),
         ));

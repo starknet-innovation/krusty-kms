@@ -3,10 +3,11 @@
 
 use crate::error::from_sdk_result;
 use crate::numeric_input;
+use crate::secret_input;
 use crate::types::{WasmKeypair, WasmPublicKey, WasmStarkXOnlyKeypair, WasmStarkXOnlyPublicKey};
+use js_sys::JsString;
 use krusty_kms_common::SecretFelt;
 use wasm_bindgen::prelude::*;
-use zeroize::Zeroizing;
 
 /// Generate a new random mnemonic phrase.
 ///
@@ -26,8 +27,8 @@ pub fn generate_mnemonic(
 
 /// Validate a mnemonic phrase.
 #[wasm_bindgen(js_name = "validateMnemonic")]
-pub fn validate_mnemonic(mnemonic: String) -> bool {
-    krusty_kms::validate_mnemonic(&Zeroizing::new(mnemonic)).is_ok()
+pub fn validate_mnemonic(mnemonic: JsString) -> bool {
+    secret_input::text(mnemonic).is_ok_and(|text| krusty_kms::validate_mnemonic(&text).is_ok())
 }
 
 /// Derive a keypair from mnemonic (for external use).
@@ -40,15 +41,14 @@ pub fn validate_mnemonic(mnemonic: String) -> bool {
 /// JS property access still exposes it.
 #[wasm_bindgen(js_name = "deriveKeypair")]
 pub fn derive_keypair(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_param_type = "number")] address_index: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] account_index: JsValue,
-    passphrase: Option<String>,
+    passphrase: Option<JsString>,
 ) -> Result<WasmKeypair, JsValue> {
-    let mnemonic = Zeroizing::new(mnemonic);
-    let passphrase = passphrase.map(Zeroizing::new);
     let (address_index, account_index) =
         numeric_input::derivation_indices(address_index, account_index)?;
+    let (mnemonic, passphrase) = secret_input::credentials(mnemonic, passphrase)?;
     let kp = from_sdk_result(krusty_kms::derive_keypair(
         &mnemonic,
         address_index,
@@ -76,15 +76,14 @@ pub fn derive_keypair(
 /// Prefer this over [`derive_keypair`] when private key material is not needed.
 #[wasm_bindgen(js_name = "derivePublicKey")]
 pub fn derive_public_key(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_param_type = "number")] address_index: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] account_index: JsValue,
-    passphrase: Option<String>,
+    passphrase: Option<JsString>,
 ) -> Result<WasmPublicKey, JsValue> {
-    let mnemonic = Zeroizing::new(mnemonic);
-    let passphrase = passphrase.map(Zeroizing::new);
     let (address_index, account_index) =
         numeric_input::derivation_indices(address_index, account_index)?;
+    let (mnemonic, passphrase) = secret_input::credentials(mnemonic, passphrase)?;
     let kp = from_sdk_result(krusty_kms::derive_keypair(
         &mnemonic,
         address_index,
@@ -124,15 +123,14 @@ pub fn derive_public_key(
 /// Keypair with private key and public key coordinates
 #[wasm_bindgen(js_name = "deriveStarknetKeypair")]
 pub fn derive_starknet_keypair(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_param_type = "number")] address_index: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] account_index: JsValue,
-    passphrase: Option<String>,
+    passphrase: Option<JsString>,
 ) -> Result<WasmKeypair, JsValue> {
-    let mnemonic = Zeroizing::new(mnemonic);
-    let passphrase = passphrase.map(Zeroizing::new);
     let (address_index, account_index) =
         numeric_input::derivation_indices(address_index, account_index)?;
+    let (mnemonic, passphrase) = secret_input::credentials(mnemonic, passphrase)?;
     let kp = from_sdk_result(krusty_kms::derive_keypair_with_coin_type(
         &mnemonic,
         address_index,
@@ -162,15 +160,14 @@ pub fn derive_starknet_keypair(
 /// not needed (e.g. address derivation).
 #[wasm_bindgen(js_name = "deriveStarknetPublicKey")]
 pub fn derive_starknet_public_key(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_param_type = "number")] address_index: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] account_index: JsValue,
-    passphrase: Option<String>,
+    passphrase: Option<JsString>,
 ) -> Result<WasmPublicKey, JsValue> {
-    let mnemonic = Zeroizing::new(mnemonic);
-    let passphrase = passphrase.map(Zeroizing::new);
     let (address_index, account_index) =
         numeric_input::derivation_indices(address_index, account_index)?;
+    let (mnemonic, passphrase) = secret_input::credentials(mnemonic, passphrase)?;
     let kp = from_sdk_result(krusty_kms::derive_keypair_with_coin_type(
         &mnemonic,
         address_index,
@@ -232,13 +229,13 @@ pub fn get_nostr_coin_type() -> u32 {
 /// * `account_index` - HD wallet account index (default: 0)
 #[wasm_bindgen(js_name = "deriveArgentLegacyKeypair")]
 pub fn derive_argent_legacy_keypair(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_param_type = "number")] address_index: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] account_index: JsValue,
 ) -> Result<WasmStarkXOnlyKeypair, JsValue> {
-    let mnemonic = Zeroizing::new(mnemonic);
     let (address_index, account_index) =
         numeric_input::derivation_indices(address_index, account_index)?;
+    let mnemonic = secret_input::text(mnemonic)?;
     let pk = SecretFelt::new(
         krusty_kms::derive_argent_legacy_private_key(&mnemonic, address_index, account_index)
             .map_err(|e| JsValue::from_str(&format!("Argent legacy derivation failed: {e}")))?,
@@ -259,13 +256,13 @@ pub fn derive_argent_legacy_keypair(
 /// `stark_public_key` is x-only (not a full affine point).
 #[wasm_bindgen(js_name = "deriveArgentLegacyPublicKey")]
 pub fn derive_argent_legacy_public_key(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_param_type = "number")] address_index: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] account_index: JsValue,
 ) -> Result<WasmStarkXOnlyPublicKey, JsValue> {
-    let mnemonic = Zeroizing::new(mnemonic);
     let (address_index, account_index) =
         numeric_input::derivation_indices(address_index, account_index)?;
+    let mnemonic = secret_input::text(mnemonic)?;
     let pk = SecretFelt::new(
         krusty_kms::derive_argent_legacy_private_key(&mnemonic, address_index, account_index)
             .map_err(|e| JsValue::from_str(&format!("Argent legacy derivation failed: {e}")))?,

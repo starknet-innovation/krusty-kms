@@ -43,29 +43,24 @@ fn numbers(values: &[f64]) -> JsValue {
 }
 
 fn derive(account: JsValue, change: JsValue, index: JsValue) -> Result<String, String> {
-    derive_bitcoin_p2wpkh_keypair(BIP84_MNEMONIC.to_string(), account, change, index, None)
+    derive_bitcoin_p2wpkh_keypair(BIP84_MNEMONIC.into(), account, change, index, None)
         .map(|keypair| keypair.address.clone())
         .map_err(js_error_message)
 }
 
 fn sign_psbt(indices: JsValue) -> Result<String, String> {
-    sign_bitcoin_psbt_inputs(BIP84_KEY.to_string(), PSBT, indices).map_err(js_error_message)
+    sign_bitcoin_psbt_inputs(BIP84_KEY.into(), PSBT, indices).map_err(js_error_message)
 }
 
 fn sign_message(key: &str, legacy_unprefixed: JsValue) -> Result<String, String> {
-    sign_bip322_simple(
-        key.to_string(),
-        BIP322_ADDRESS,
-        "Hello World",
-        legacy_unprefixed,
-    )
-    .map_err(js_error_message)
+    sign_bip322_simple(key.into(), BIP322_ADDRESS, "Hello World", legacy_unprefixed)
+        .map_err(js_error_message)
 }
 
 #[wasm_bindgen_test]
 fn derives_the_bip84_vector() {
     let keypair = derive_bitcoin_p2wpkh_keypair(
-        BIP84_MNEMONIC.to_string(),
+        BIP84_MNEMONIC.into(),
         number(0.0),
         number(0.0),
         number(0.0),
@@ -150,7 +145,7 @@ fn signs_listed_psbt_inputs_like_the_core_crate() {
         .unwrap_err()
         .contains("PSBT input 1"));
     let error =
-        sign_bitcoin_psbt_inputs(BIP84_KEY.to_string(), "cHNidP8=", numbers(&[0.0])).unwrap_err();
+        sign_bitcoin_psbt_inputs(BIP84_KEY.into(), "cHNidP8=", numbers(&[0.0])).unwrap_err();
     assert!(js_error_message(error).starts_with("Bitcoin PSBT signing failed:"));
 }
 

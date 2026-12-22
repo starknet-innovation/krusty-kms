@@ -139,13 +139,7 @@ fn test_derive_argent_account_address_with_guardian() {
     let raw = calculate_contract_address(
         pk,
         krusty_kms::ArgentAccount::CLASS_HASH,
-        vec![
-            "0x0".into(),
-            pk.into(),
-            "0x0".into(),
-            "0x0".into(),
-            guardian.into(),
-        ],
+        crate::test_strings(["0x0", pk, "0x0", "0x0", guardian]),
         "0x0",
     )
     .unwrap();
@@ -154,7 +148,7 @@ fn test_derive_argent_account_address_with_guardian() {
     let v031 = krusty_kms::ArgentAccount::CLASS_HASH_V031;
     assert_eq!(
         derive_argent_account_address_with_guardian(pk, guardian, Some(v031.to_string())).unwrap(),
-        calculate_contract_address(pk, v031, vec![pk.into(), guardian.into()], "0x0").unwrap()
+        calculate_contract_address(pk, v031, crate::test_strings([pk, guardian]), "0x0").unwrap()
     );
     // A zero guardian is "no guardian" on every class, never the undeployable
     // literal [0, pk, 0, 0, 0] on v0.4.0+.
@@ -175,7 +169,7 @@ fn test_inspect_account_deployment_distinguishes_derivable_from_not() {
     let pk = BRAAVOS_V100_OWNER_KEY;
     let base_v100 = krusty_kms::BraavosAccount::BASE_CLASS_HASH_V100;
     let derivable: serde_json::Value = serde_json::from_str(
-        &inspect_account_deployment(base_v100, pk, vec![pk.to_string()]).unwrap(),
+        &inspect_account_deployment(base_v100, pk, crate::test_strings([pk])).unwrap(),
     )
     .unwrap();
     assert_eq!(derivable["derivability"], "from_seed");
@@ -194,7 +188,7 @@ fn test_inspect_account_deployment_distinguishes_derivable_from_not() {
         &inspect_account_deployment(
             krusty_kms::BraavosAccount::LEGACY_CLASS_HASH,
             pk,
-            vec![pk.to_string()],
+            crate::test_strings([pk]),
         )
         .unwrap(),
     )
@@ -212,13 +206,7 @@ fn test_inspect_account_deployment_reports_guardians_and_unknown_targets() {
         &inspect_account_deployment(
             krusty_kms::ArgentAccount::CLASS_HASH,
             pk,
-            vec![
-                "0x0".into(),
-                pk.into(),
-                "0x0".into(),
-                "0x0".into(),
-                "0x1234".into(),
-            ],
+            crate::test_strings(["0x0", pk, "0x0", "0x0", "0x1234"]),
         )
         .unwrap(),
     )
@@ -232,7 +220,7 @@ fn test_inspect_account_deployment_reports_guardians_and_unknown_targets() {
     assert_eq!(guarded["guardianPublicKey"], "0x1234");
 
     let unknown: serde_json::Value = serde_json::from_str(
-        &inspect_account_deployment("0xabcd", pk, vec![pk.to_string()]).unwrap(),
+        &inspect_account_deployment("0xabcd", pk, crate::test_strings([pk])).unwrap(),
     )
     .unwrap();
     assert_eq!(unknown["derivability"], "unknown_class");
@@ -241,13 +229,8 @@ fn test_inspect_account_deployment_reports_guardians_and_unknown_targets() {
 
     // A known proxy pointing at an unknown implementation is not an unknown
     // class: the state stays consistent (`known` true, its own reason).
-    let proxy_calldata = vec![
-        "0xabcd".to_string(),
-        format!("{:#x}", krusty_kms::ArgentCairo0::initialize_selector()),
-        "0x2".to_string(),
-        pk.to_string(),
-        "0x0".to_string(),
-    ];
+    let selector = format!("{:#x}", krusty_kms::ArgentCairo0::initialize_selector());
+    let proxy_calldata = crate::test_strings(["0xabcd", &selector, "0x2", pk, "0x0"]);
     let unknown_target: serde_json::Value = serde_json::from_str(
         &inspect_account_deployment(
             krusty_kms::ArgentCairo0::PROXY_CLASS_HASH,
@@ -267,7 +250,7 @@ fn test_inspect_account_deployment_reports_guardians_and_unknown_targets() {
         &inspect_account_deployment(
             krusty_kms::ArgentCairo0::IMPL_CLASS_HASH_V024,
             pk,
-            vec![pk.to_string()],
+            crate::test_strings([pk]),
         )
         .unwrap(),
     )

@@ -8,8 +8,8 @@
 //! length is checked in JS before it is copied into WASM (the four characters
 //! that hold an authorization's tag excepted).
 //!
-//! The mnemonic and passphrase are taken as owned strings and wiped when the
-//! call returns (see [`crate`] for what this does not cover). Numbers must be
+//! The mnemonic and passphrase are decoded into wiped buffers as described
+//! in the [crate documentation][crate]. Numbers must be
 //! exact integers in range: wasm-bindgen's own `u8`/`u32` conversions wrap.
 //!
 //! Signing is slow next to an elliptic-curve signature, and slowest under the
@@ -19,13 +19,13 @@
 mod tests;
 
 use crate::numeric_input;
+use crate::secret_input;
 use js_sys::JsString;
 use krusty_kms::l1_account::{
     L1_ADDRESS_BYTES, L1_MAX_AUTHORIZATION_BYTES, L1_PUBLIC_KEY_BYTES, L1_TX_HASH_BYTES,
 };
 use krusty_kms::L1Scheme;
 use wasm_bindgen::prelude::*;
-use zeroize::Zeroizing;
 
 /// The length of the text of `bytes` bytes: `0x` and two digits a byte.
 const fn text_length(bytes: usize) -> u32 {
@@ -75,15 +75,14 @@ fn fixed<const L: usize>(value: &JsValue, label: &str) -> Result<[u8; L], JsValu
 /// the mnemonic: 32 bytes, `PK.seed || PK.root`.
 #[wasm_bindgen(js_name = "l1PublicKey")]
 pub fn l1_public_key(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_param_type = "number")] scheme_tag: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] account_index: JsValue,
-    passphrase: Option<String>,
+    passphrase: Option<JsString>,
 ) -> Result<String, JsValue> {
-    let mnemonic = Zeroizing::new(mnemonic);
-    let passphrase = passphrase.map(Zeroizing::new);
     let scheme = scheme(scheme_tag)?;
     let account_index = numeric_input::u32(account_index, "account index")?;
+    let (mnemonic, passphrase) = secret_input::credentials(mnemonic, passphrase)?;
     let key = krusty_kms::l1_public_key(
         &mnemonic,
         passphrase.as_deref().map(String::as_str),
@@ -122,17 +121,16 @@ pub fn l1_address(
 /// user that transaction, not the hash.
 #[wasm_bindgen(js_name = "authorizeL1Transaction")]
 pub fn authorize_l1_transaction(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_param_type = "number")] scheme_tag: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] account_index: JsValue,
     #[wasm_bindgen(unchecked_param_type = "string")] tx_hash: JsValue,
-    passphrase: Option<String>,
+    passphrase: Option<JsString>,
 ) -> Result<String, JsValue> {
-    let mnemonic = Zeroizing::new(mnemonic);
-    let passphrase = passphrase.map(Zeroizing::new);
     let scheme = scheme(scheme_tag)?;
     let account_index = numeric_input::u32(account_index, "account index")?;
     let tx_hash = fixed::<L1_TX_HASH_BYTES>(&tx_hash, "Starknet L1 transaction hash")?;
+    let (mnemonic, passphrase) = secret_input::credentials(mnemonic, passphrase)?;
     let authorization = krusty_kms::l1_authorize_tx(
         &mnemonic,
         passphrase.as_deref().map(String::as_str),

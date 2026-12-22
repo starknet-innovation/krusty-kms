@@ -1,9 +1,7 @@
 //! Secret inputs remain owned and wiped. Felt strings use decimal digits or
 //! prefixed hexadecimal; byte strings retain their own formats.
 //!
-//! Every secret argument is passed with `.into()`, so this file compiles
-//! against both the borrowed (`&str`) and the owned (`String`) signature, and
-//! it originally ran against both.
+//! The same fixtures exercise the JavaScript string handle boundary.
 
 use krusty_kms_wasm::{account, encryption, signing, strk20, utils, WasmAccount};
 use starknet_types_core::felt::Felt;
@@ -307,10 +305,11 @@ fn mnemonics_and_passwords_are_handled_as_before() {
         hex::encode(krusty_kms_crypto::random_bytes::<16>())
     );
     let sealed =
-        encryption::encrypt_keystore(MNEMONIC.into(), password.clone(), SCRYPT_N.into()).unwrap();
-    let opened = encryption::decrypt_keystore(&sealed, password.clone()).unwrap();
+        encryption::encrypt_keystore(MNEMONIC.into(), password.as_str().into(), SCRYPT_N.into())
+            .unwrap();
+    let opened = encryption::decrypt_keystore(&sealed, password.as_str().into()).unwrap();
     assert_eq!(opened, MNEMONIC);
-    let error = encryption::decrypt_keystore(&sealed, format!("{password}x")).unwrap_err();
+    let error = encryption::decrypt_keystore(&sealed, format!("{password}x").into()).unwrap_err();
     assert_eq!(
         message(error),
         "Crypto error: Decryption failed: aead::Error"
@@ -318,12 +317,13 @@ fn mnemonics_and_passwords_are_handled_as_before() {
 
     let key = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
     let sealed =
-        encryption::encrypt_private_key(key.into(), password.clone(), SCRYPT_N.into()).unwrap();
+        encryption::encrypt_private_key(key.into(), password.as_str().into(), SCRYPT_N.into())
+            .unwrap();
     let opened = encryption::decrypt_private_key(
         &sealed.nonce,
         &sealed.salt,
         &sealed.encrypted_key,
-        password,
+        password.into(),
         SCRYPT_N.into(),
     );
     assert_eq!(opened.unwrap(), key);

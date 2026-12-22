@@ -35,14 +35,13 @@ pub fn pedersen_hash(a: &str, b: &str) -> Result<String, JsValue> {
 /// # Returns
 /// The hash as a hex string
 #[wasm_bindgen(js_name = "pedersenHashMany")]
-pub fn pedersen_hash_many(felts: Vec<String>) -> Result<String, JsValue> {
-    let felt_vec: Vec<Felt> = felts
-        .iter()
-        .map(|s| {
-            crate::felt_input::parse_felt(s)
-                .map_err(|e| JsValue::from_str(&format!("Invalid felt input: {e}")))
-        })
-        .collect::<Result<Vec<_>, _>>()?;
+pub fn pedersen_hash_many(
+    #[wasm_bindgen(unchecked_param_type = "string[]")] felts: JsValue,
+) -> Result<String, JsValue> {
+    let felt_vec = crate::js_input::felts(&felts, |s| {
+        crate::felt_input::parse_felt(s)
+            .map_err(|e| JsValue::from_str(&format!("Invalid felt input: {e}")))
+    })?;
 
     let hash = krusty_kms::hash_elements(&felt_vec);
     Ok(format!("{:#x}", hash))
@@ -115,18 +114,14 @@ mod tests {
 
     #[wasm_bindgen_test]
     fn test_pedersen_hash_many() {
-        let result = pedersen_hash_many(vec!["0x1".to_string()]);
+        let result = pedersen_hash_many(crate::test_strings(["0x1"]));
         assert!(result.is_ok());
         let hash = result.unwrap();
         assert!(hash.starts_with("0x"));
         assert_ne!(hash, "0x0");
 
         // Multiple elements
-        let result2 = pedersen_hash_many(vec![
-            "0x1".to_string(),
-            "0x2".to_string(),
-            "0x3".to_string(),
-        ]);
+        let result2 = pedersen_hash_many(crate::test_strings(["0x1", "0x2", "0x3"]));
         assert!(result2.is_ok());
         let hash2 = result2.unwrap();
         assert!(hash2.starts_with("0x"));

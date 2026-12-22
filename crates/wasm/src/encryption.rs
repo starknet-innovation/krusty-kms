@@ -3,12 +3,13 @@
 //! Thin wrappers around `krusty_kms::encryption` and `krusty_kms::keystore`
 //! that convert between hex strings and the internal byte representations.
 //!
-//! Passwords, private keys, mnemonics, symmetric keys, and plaintexts are
-//! taken as owned strings and wiped when the call returns, and so is a decoded
-//! symmetric key. Decrypted secrets are returned to the JS heap (see
-//! [`crate`]).
+//! Passwords, private keys, mnemonics, symmetric keys and plaintexts are
+//! decoded into wiped buffers. Decrypted secrets remain in the JS heap.
+//! See [`crate`].
 
+use crate::secret_input;
 use crate::secret_input::{decode_secret_hex, SecretHexError};
+use js_sys::JsString;
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 use zeroize::Zeroizing;
@@ -76,12 +77,13 @@ fn parse_scrypt_n(value: &JsValue) -> Result<u32, JsValue> {
 /// @returns Encrypted key with hex-encoded nonce, salt, and ciphertext
 #[wasm_bindgen(js_name = "encryptPrivateKey")]
 pub fn encrypt_private_key(
-    private_key_hex: String,
-    password: String,
+    private_key_hex: JsString,
+    password: JsString,
     #[wasm_bindgen(unchecked_param_type = "number")] scrypt_n: JsValue,
 ) -> Result<WasmEncryptedKey, JsValue> {
-    let (private_key_hex, password) = (Zeroizing::new(private_key_hex), Zeroizing::new(password));
     let scrypt_n = parse_scrypt_n(&scrypt_n)?;
+    let password = secret_input::text(password)?;
+    let private_key_hex = secret_input::text(private_key_hex)?;
     let result = encryption::encrypt_private_key(&private_key_hex, &password, scrypt_n)
         .map_err(|e| JsValue::from(crate::error::WasmError::from(e)))?;
 
@@ -107,11 +109,11 @@ pub fn decrypt_private_key(
     nonce: &str,
     salt: &str,
     encrypted_key: &str,
-    password: String,
+    password: JsString,
     #[wasm_bindgen(unchecked_param_type = "number")] scrypt_n: JsValue,
 ) -> Result<String, JsValue> {
-    let password = Zeroizing::new(password);
     let scrypt_n = parse_scrypt_n(&scrypt_n)?;
+    let password = secret_input::text(password)?;
     decrypt_private_key_inner(nonce, salt, encrypted_key, password, scrypt_n, false)
 }
 
@@ -122,11 +124,11 @@ pub fn decrypt_private_key_high_cost(
     nonce: &str,
     salt: &str,
     encrypted_key: &str,
-    password: String,
+    password: JsString,
     #[wasm_bindgen(unchecked_param_type = "number")] scrypt_n: JsValue,
 ) -> Result<String, JsValue> {
-    let password = Zeroizing::new(password);
     let scrypt_n = parse_scrypt_n(&scrypt_n)?;
+    let password = secret_input::text(password)?;
     decrypt_private_key_inner(nonce, salt, encrypted_key, password, scrypt_n, true)
 }
 
@@ -192,11 +194,11 @@ fn decrypt_private_key_inner(
 /// @returns Encrypted payload with hex-encoded nonce and ciphertext
 #[wasm_bindgen(js_name = "encryptWithKey")]
 pub fn encrypt_with_key(
-    plaintext: String,
-    key_hex: String,
+    plaintext: JsString,
+    key_hex: JsString,
 ) -> Result<WasmEncryptedPayload, JsValue> {
-    let plaintext = Zeroizing::new(plaintext);
-    let key = parse_symmetric_key(&Zeroizing::new(key_hex))?;
+    let key = parse_symmetric_key(&secret_input::text(key_hex)?)?;
+    let plaintext = secret_input::text(plaintext)?;
 
     let result = encryption::encrypt_with_key(plaintext.as_bytes(), &key)
         .map_err(|e| JsValue::from(crate::error::WasmError::from(e)))?;
@@ -214,8 +216,12 @@ pub fn encrypt_with_key(
 /// @param keyHex - Hex-encoded 32-byte key (64 hex chars)
 /// @returns Decrypted plaintext as a UTF-8 string
 #[wasm_bindgen(js_name = "decryptWithKey")]
-pub fn decrypt_with_key(nonce: &str, ciphertext: &str, key_hex: String) -> Result<String, JsValue> {
-    let key = parse_symmetric_key(&Zeroizing::new(key_hex))?;
+pub fn decrypt_with_key(
+    nonce: &str,
+    ciphertext: &str,
+    key_hex: JsString,
+) -> Result<String, JsValue> {
+    let key = parse_symmetric_key(&secret_input::text(key_hex)?)?;
 
     let payload = EncryptedPayload {
         nonce: hex::decode(nonce)
@@ -257,12 +263,13 @@ fn parse_symmetric_key(key_hex: &str) -> Result<Zeroizing<[u8; 32]>, JsValue> {
 /// @returns JSON keystore string
 #[wasm_bindgen(js_name = "encryptKeystore")]
 pub fn encrypt_keystore(
-    mnemonic: String,
-    password: String,
+    mnemonic: JsString,
+    password: JsString,
     #[wasm_bindgen(unchecked_param_type = "number")] scrypt_n: JsValue,
 ) -> Result<String, JsValue> {
-    let (mnemonic, password) = (Zeroizing::new(mnemonic), Zeroizing::new(password));
     let scrypt_n = parse_scrypt_n(&scrypt_n)?;
+    let password = secret_input::text(password)?;
+    let mnemonic = secret_input::text(mnemonic)?;
     keystore::encrypt_keystore(&mnemonic, &password, scrypt_n)
         .map_err(|e| JsValue::from(crate::error::WasmError::from(e)))
 }
@@ -273,8 +280,8 @@ pub fn encrypt_keystore(
 /// @param password - The password used during encryption
 /// @returns Decrypted mnemonic phrase
 #[wasm_bindgen(js_name = "decryptKeystore")]
-pub fn decrypt_keystore(keystore_json: &str, password: String) -> Result<String, JsValue> {
-    keystore::decrypt_keystore(keystore_json, &Zeroizing::new(password))
+pub fn decrypt_keystore(keystore_json: &str, password: JsString) -> Result<String, JsValue> {
+    keystore::decrypt_keystore(keystore_json, &secret_input::text(password)?)
         .map_err(|e| JsValue::from(crate::error::WasmError::from(e)))
 }
 
@@ -284,8 +291,8 @@ pub fn decrypt_keystore(keystore_json: &str, password: String) -> Result<String,
 /// @param password - The password used during encryption
 /// @returns Decrypted content as hex string (typically a private key)
 #[wasm_bindgen(js_name = "decryptEthersKeystore")]
-pub fn decrypt_ethers_keystore(keystore_json: &str, password: String) -> Result<String, JsValue> {
-    keystore::decrypt_ethers_keystore(keystore_json, &Zeroizing::new(password))
+pub fn decrypt_ethers_keystore(keystore_json: &str, password: JsString) -> Result<String, JsValue> {
+    keystore::decrypt_ethers_keystore(keystore_json, &secret_input::text(password)?)
         .map_err(|e| JsValue::from(crate::error::WasmError::from(e)))
 }
 

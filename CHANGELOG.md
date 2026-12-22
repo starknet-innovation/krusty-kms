@@ -26,6 +26,11 @@ All notable changes to the published Rust crates are documented here.
 - Retired the repository-only Dart wrapper. The C ABI and the Swift and JVM
   packages remain available.
 
+### Fixed
+
+- Hardened WASM input handling and extended compatibility checks for the
+  generated package. See `docs/design/2026-12-22-wallet-bindings.md`.
+
 ## [4.3.0] - 2026-12-21
 
 ### Added

@@ -61,12 +61,25 @@ pass it to `signNostrEventId`.
 
 ## Secrets
 
-Exports that take a secret (mnemonic, passphrase, password, private key,
-seed, symmetric key, plaintext) wipe their WASM copy of it when the call
-returns. They cannot wipe your JavaScript string, and a non-ASCII string can
-leave a partial copy in freed WASM memory. Secrets an export returns (derived
-or decrypted keys, mnemonics, plaintexts, viewing keys) are plain JavaScript
-strings: keep them out of logs and persistent storage.
+Pass primitive strings for mnemonics, passphrases, passwords, private keys,
+seeds, symmetric keys and plaintext. The bindings check their types and
+decode them into buffers that are wiped on return. Invalid UTF-16 is
+rejected. A keypair retains its private key until replacement or disposal.
+Call `free()` as soon as you finish using it.
+
+JavaScript strings cannot be reliably erased. Keep inputs and returned
+keys, mnemonics, plaintexts and viewing keys out of logs and persistent
+storage. Prefer public-only derivation when possible.
+
+## JavaScript inputs
+
+Pass plain objects with own properties and dense arrays. For V3 transaction
+resource bounds, use either snake case or camel case for each field. Supply
+amounts and prices as strings. An omitted, `null` or `undefined` data gas
+bound defaults to zero. Unreadable fields or duplicate spellings are errors.
+
+Ship the generated JavaScript and WebAssembly binary together from one build.
+Use the JavaScript exports in the package for stable application interfaces.
 
 This package is generated with `wasm-pack --target web` and is intended for
 browser-oriented ESM toolchains that support loading WebAssembly modules.

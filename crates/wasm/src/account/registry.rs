@@ -2,7 +2,6 @@
 
 use super::helpers::parse_felt;
 use krusty_kms::{inspect_deployment, known_account_classes, Derivability, NotDerivableReason};
-use starknet_types_core::felt::Felt;
 use wasm_bindgen::prelude::*;
 
 /// Every account class this crate knows, labelled by the role it plays.
@@ -103,14 +102,11 @@ pub fn get_account_class_registry() -> Result<String, JsValue> {
 pub fn inspect_account_deployment(
     class_hash: &str,
     salt: &str,
-    constructor_calldata: Vec<String>,
+    #[wasm_bindgen(unchecked_param_type = "string[]")] constructor_calldata: JsValue,
 ) -> Result<String, JsValue> {
     let class_hash = parse_felt(class_hash)?;
     let salt = parse_felt(salt)?;
-    let calldata: Vec<Felt> = constructor_calldata
-        .iter()
-        .map(|s| parse_felt(s))
-        .collect::<Result<Vec<_>, _>>()?;
+    let calldata = crate::js_input::felts(&constructor_calldata, parse_felt)?;
 
     let inspection = inspect_deployment(&class_hash, &salt, &calldata);
     let (derivability, reason) = match inspection.derivability {

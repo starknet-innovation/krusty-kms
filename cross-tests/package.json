@@ -15,6 +15,7 @@
     "verify:selectors": "tsx src/verify-selector-vectors.ts",
     "verify:tx-hashes": "tsx src/generate-tx-hash-vectors.ts",
     "test": "npm run verify",
+    "verify:wasm-inputs": "node src/verify-wasm-inputs.mjs",
     "verify:pqb-wasm": "node src/verify-pqb-wasm.mjs"
   },
   "dependencies": {

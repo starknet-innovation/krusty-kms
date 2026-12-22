@@ -1,4 +1,5 @@
 //! Validate values before JS numeric narrowing or bulk transaction copies.
+use crate::js_input::InputArray;
 use krusty_kms::pqb::PqbNetwork;
 use wasm_bindgen::prelude::*;
 
@@ -16,29 +17,26 @@ pub(super) fn network(name: &js_sys::JsString) -> Result<PqbNetwork, JsValue> {
         _ => Err(error("PQB network must be main, testnet4 or regtest")),
     }
 }
-fn array(value: &JsValue, min: u32, max: u32) -> Result<(&js_sys::Array, u32), JsValue> {
-    let a = value
-        .dyn_ref::<js_sys::Array>()
-        .ok_or_else(|| error("Expected a plain index array"))?;
-    let len = a.length();
-    if !(min..=max).contains(&len) {
+fn array(value: &JsValue, min: u32, max: u32) -> Result<InputArray<'_>, JsValue> {
+    let a = InputArray::new(value).ok_or_else(|| error("Expected a plain index array"))?;
+    if !(min..=max).contains(&a.len()) {
         return Err(error("Invalid index array length"));
     }
-    Ok((a, len))
+    Ok(a)
 }
 pub(super) fn indices<const N: usize>(value: &JsValue) -> Result<[u8; N], JsValue> {
-    let (a, _) = array(value, N as u32, N as u32)?;
+    let a = array(value, N as u32, N as u32)?;
     let mut out = [0; N];
     for (i, slot) in out.iter_mut().enumerate() {
-        *slot = crate::numeric_input::u8(a.get(i as u32), "PQB selection")?;
+        *slot = crate::numeric_input::u8(a.get(i as u32)?, "PQB selection")?;
     }
     Ok(out)
 }
 pub(super) fn deposit_indices(value: &JsValue) -> Result<Vec<u32>, JsValue> {
     // A PSBT cannot contain more than 100,000 inputs (the Rust parser's limit).
-    let (a, len) = array(value, 1, 100_000)?;
-    (0..len)
-        .map(|i| crate::numeric_input::u32(a.get(i), "deposit input index"))
+    let a = array(value, 1, 100_000)?;
+    (0..a.len())
+        .map(|i| crate::numeric_input::u32(a.get(i)?, "deposit input index"))
         .collect()
 }
 pub(super) fn hash(text: &js_sys::JsString) -> Result<[u8; 32], JsValue> {

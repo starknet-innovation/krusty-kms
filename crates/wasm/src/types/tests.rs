@@ -39,7 +39,7 @@ fn wasm_keypair_debug_redacts_private_key() {
     let g = krusty_kms_crypto::StarkCurve::generator();
     let affine = krusty_kms_crypto::StarkCurve::projective_to_affine(&g).unwrap();
     let kp = WasmKeypair::new(
-        "0xdeadbeef".to_string(),
+        "0xdeadbeef".into(),
         format!("{:#x}", affine.x()),
         format!("{:#x}", affine.y()),
     )
@@ -69,7 +69,7 @@ fn wasm_public_key_rejects_off_curve_coordinates() {
 
 #[wasm_bindgen_test]
 fn wasm_nostr_keypair_debug_redacts_private_key() {
-    let kp = WasmNostrKeypair::new("aabbccdd".to_string(), "11223344".to_string());
+    let kp = WasmNostrKeypair::new("aabbccdd".into(), "11223344".to_string()).unwrap();
     let debug = format!("{kp:?}");
     assert!(debug.contains("***"));
     assert!(!debug.contains("aabbccdd"));
@@ -108,7 +108,7 @@ fn wasm_keypair_zeroize_wipes_only_the_private_key() {
     assert!(x_only.private_key.is_empty());
     assert_eq!(x_only.public_key_x, "0x1");
 
-    let mut nostr = WasmNostrKeypair::new("aabbccdd".to_string(), "11223344".to_string());
+    let mut nostr = WasmNostrKeypair::new("aabbccdd".into(), "11223344".to_string()).unwrap();
     nostr.zeroize();
     assert!(nostr.private_key.is_empty());
     assert_eq!(nostr.public_key, "11223344");
