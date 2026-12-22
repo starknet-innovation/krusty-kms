@@ -22,9 +22,13 @@
 #[cfg(test)]
 mod tests;
 
+use crate::js_input::InputArray;
 use crate::secret_input;
 use js_sys::JsString;
-use krusty_kms::qsb_hors::{QSB_MAX_TRANSACTION_SIZE, QSB_ROUND0_REVEALS, QSB_ROUND1_REVEALS};
+use krusty_kms::qsb_hors::{
+    QSB_MAX_TRANSACTION_SIZE, QSB_ROUND0_REVEALS, QSB_ROUND1_REVEALS, QSB_SECRETS_PER_ROUND,
+    QSB_SECRET_LEN,
+};
 use krusty_kms::{QsbRevealIndices, QsbVault};
 use serde::de::DeserializeOwned;
 use wasm_bindgen::prelude::*;
@@ -35,11 +39,76 @@ use zeroize::Zeroizing;
 #[wasm_bindgen(getter_with_clone)]
 pub struct WasmQsbCommitments {
     /// The 150 round-0 commitments `c[v][0][i]`, in index order (40 lowercase hex chars each).
+    #[wasm_bindgen(skip)]
     pub round0: Vec<String>,
     /// The 150 round-1 commitments `c[v][1][i]`, in index order (40 lowercase hex chars each).
+    #[wasm_bindgen(skip)]
     pub round1: Vec<String>,
     /// The commitment root `R[v]` (64 lowercase hex chars).
     pub root: String,
+}
+
+/// Keep the writable JS properties. Only replace a round after validating
+/// every commitment, so a failed read leaves the object unchanged.
+fn commitment_round(value: &JsValue) -> Result<Vec<String>, JsValue> {
+    let invalid = || js_error("Invalid QSB commitment round");
+    let array = InputArray::new(value).ok_or_else(invalid)?;
+    if array.len() as usize != QSB_SECRETS_PER_ROUND {
+        return Err(invalid());
+    }
+    let mut out = Vec::with_capacity(QSB_SECRETS_PER_ROUND);
+    for i in 0..array.len() {
+        let text = array
+            .get(i)
+            .map_err(|_| invalid())?
+            .dyn_into::<JsString>()
+            .map_err(|_| invalid())?;
+        if text.length() as usize != 2 * QSB_SECRET_LEN {
+            return Err(invalid());
+        }
+        let text = String::from(text);
+        if !text
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        {
+            return Err(invalid());
+        }
+        out.push(text);
+    }
+    Ok(out)
+}
+
+#[wasm_bindgen]
+impl WasmQsbCommitments {
+    /// The 150 round-0 commitments in order, each 40 lowercase hex digits.
+    #[wasm_bindgen(getter)]
+    pub fn round0(&self) -> Vec<String> {
+        self.round0.clone()
+    }
+
+    #[wasm_bindgen(setter)]
+    pub fn set_round0(
+        &mut self,
+        #[wasm_bindgen(unchecked_param_type = "string[]")] value: JsValue,
+    ) -> Result<(), JsValue> {
+        self.round0 = commitment_round(&value)?;
+        Ok(())
+    }
+
+    /// The 150 round-1 commitments in order, each 40 lowercase hex digits.
+    #[wasm_bindgen(getter)]
+    pub fn round1(&self) -> Vec<String> {
+        self.round1.clone()
+    }
+
+    #[wasm_bindgen(setter)]
+    pub fn set_round1(
+        &mut self,
+        #[wasm_bindgen(unchecked_param_type = "string[]")] value: JsValue,
+    ) -> Result<(), JsValue> {
+        self.round1 = commitment_round(&value)?;
+        Ok(())
+    }
 }
 
 /// The transaction binding of a disclosure request.
@@ -77,7 +146,7 @@ fn reveal_indices(round0: JsValue, round1: JsValue) -> Result<QsbRevealIndices, 
 /// not copied, and its length is checked before any element is read.
 fn reveal_round(value: &JsValue, round: u8, expected: usize) -> Result<Vec<u16>, JsValue> {
     let label = format!("QSB round {round} indices");
-    let array = crate::js_input::InputArray::new(value)
+    let array = InputArray::new(value)
         .ok_or_else(|| js_error(format!("Invalid {label}: expected a plain array")))?;
     let len = array.len();
     if usize::try_from(len).ok() != Some(expected) {

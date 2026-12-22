@@ -13,6 +13,7 @@
 //! Credentials use the [crate's guarded input path][crate].
 
 use crate::error::from_sdk_result;
+use crate::js_input::{InputArray, MAX_PSBT_INPUTS};
 use crate::secret_input;
 use js_sys::JsString;
 use krusty_kms::Bip322Encoding;
@@ -121,7 +122,7 @@ pub fn sign_bitcoin_psbt_inputs(
     psbt_base64: &str,
     #[wasm_bindgen(unchecked_param_type = "number[]")] input_indices: JsValue,
 ) -> Result<String, JsValue> {
-    let input_indices = exact_u32_array(input_indices, "PSBT input indices")?;
+    let input_indices = psbt_indices(&input_indices)?;
     let private_key = secret_input::text(private_key)?;
     let key = parse_private_key(&private_key)?;
     krusty_kms::sign_bitcoin_psbt_inputs(&key, psbt_base64, &input_indices)
@@ -165,17 +166,23 @@ fn exact_u32(value: JsValue, label: &str) -> Result<u32, JsValue> {
     })
 }
 
-/// Read a plain JS array of exact `u32` numbers. Typed arrays are refused
-/// because their values were already wrapped when they were built.
-fn exact_u32_array(value: JsValue, label: &str) -> Result<Vec<u32>, JsValue> {
-    let array = crate::js_input::InputArray::new(&value).ok_or_else(|| {
-        JsValue::from_str(&format!("Invalid {label}: expected an array of numbers"))
+/// Check the PSBT selection size before any element reads or allocation
+/// based on it. Reject typed arrays whose values could already have wrapped.
+fn psbt_indices(value: &JsValue) -> Result<Vec<u32>, JsValue> {
+    let array = InputArray::new(value).ok_or_else(|| {
+        JsValue::from_str("Invalid PSBT input indices: expected an array of numbers")
     })?;
-    let mut out = Vec::new();
-    for i in 0..array.len() {
-        out.push(exact_u32(array.get(i)?, label)?);
+    if !(1..=MAX_PSBT_INPUTS).contains(&array.len()) {
+        return Err(JsValue::from_str(
+            "Invalid PSBT input indices: invalid array length",
+        ));
     }
-    Ok(out)
+    let index = |i| {
+        crate::numeric_input::integer(array.get(i)?).ok_or_else(|| {
+            JsValue::from_str("Invalid PSBT input indices: expected integers from 0 to 4294967295")
+        })
+    };
+    (0..array.len()).map(index).collect()
 }
 
 /// `undefined`, `null` or `false` select the prefixed form, `true` the

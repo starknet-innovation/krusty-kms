@@ -1933,9 +1933,11 @@ def extract_wasm_exports(root: Path | None = None) -> list[str]:
     exports: list[str] = []
     for path in sorted((root / "crates/wasm/src").rglob("*.rs")):
         text = path.read_text()
-        lines = text.splitlines()
+        # Only a physical newline separates Rust source lines. splitlines()
+        # also splits on Unicode characters inside TypeScript literals.
+        lines = text.split("\n")
         code_text, bare_text = _mask_rust_source(text)
-        views = (code_text.splitlines(), bare_text.splitlines())
+        views = (code_text.split("\n"), bare_text.split("\n"))
         code, bare = views
         if not len(lines) == len(code) == len(bare):
             raise WasmSurfaceError(f"{path}: masking changed the line count")
@@ -3299,6 +3301,10 @@ pub fn following() {}
     for old, new in [("next?", "next"), ("x  y", "x y"), ("end;", "end")]:
         changed, unchanged = _wasm_exports_of(source.replace(old, new))
         assert changed != section and unchanged == following
+    # JS treats Unicode line and paragraph separators as distinct characters.
+    line = _wasm_exports_of(source.replace("x  y", "x\u2028y"))[0]
+    paragraph = _wasm_exports_of(source.replace("x  y", "x\u2029y"))[0]
+    assert line != paragraph
     quoted = r'''
 #[wasm_bindgen(typescript_custom_section)]
 const TYPES: &str = "export type X = \";\";\nexport type After = number;";

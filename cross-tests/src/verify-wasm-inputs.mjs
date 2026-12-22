@@ -168,6 +168,38 @@ function checkArrays() {
   refused(() => kms.revealQsbPreimages(mnemonic, 0, 0, round, []), 'Expected a readable');
 }
 
+function checkPsbtIndices() {
+  const sign = input => kms.signBitcoinPsbtInputs('01'.repeat(32), '', input);
+  refused(() => sign([0.5]), 'Invalid PSBT input indices: expected integers');
+  refused(() => sign([]), 'Invalid PSBT input indices: invalid array length');
+  let reads = 0;
+  const indices = Object.defineProperty(Array(100001), 0, {
+    get() { reads++; return 0; },
+  });
+  refused(() => sign(indices), 'Invalid PSBT input indices: invalid array length');
+  assert.equal(reads, 0);
+}
+
+function checkCommitments() {
+  const commitments = kms.deriveQsbCommitments(mnemonic, 0, 0);
+  try {
+    for (const round of ['round0', 'round1']) {
+      const original = commitments[round];
+      const copy = original.toReversed();
+      commitments[round] = copy;
+      assert.deepEqual(commitments[round], copy);
+      const bad = Object.defineProperty([...original], 149, { get: unreadable });
+      for (const invalid of [bad, original.slice(1), original.with(0, '00')]) {
+        assert.throws(() => { commitments[round] = invalid; }, /Invalid QSB commitment round/);
+        assert.deepEqual(commitments[round], copy);
+      }
+      commitments[round] = original;
+    }
+  } finally {
+    commitments.free();
+  }
+}
+
 function checkOptionalFields() {
   const v = vectors.invoke_v3[0];
   assert.equal(invoke({ ...v, proof_facts: null }, snake(v)), invoke(v, snake(v)));
@@ -203,6 +235,8 @@ for (const v of vectors.invoke_v3) checkBounds(invoke, v);
 for (const v of vectors.deploy_account_v3) checkBounds(deploy, v);
 for (const v of vectors.declare_v3) checkBounds(declare, v);
 checkArrays();
+checkPsbtIndices();
+checkCommitments();
 checkOptionalFields();
 checkBodyLists();
 console.log('WASM web package passed text, resource bounds, array and hash parity checks.');

@@ -1,5 +1,5 @@
 //! Validate values before JS numeric narrowing or bulk transaction copies.
-use crate::js_input::InputArray;
+use crate::js_input::{InputArray, MAX_PSBT_INPUTS};
 use krusty_kms::pqb::PqbNetwork;
 use wasm_bindgen::prelude::*;
 
@@ -33,8 +33,7 @@ pub(super) fn indices<const N: usize>(value: &JsValue) -> Result<[u8; N], JsValu
     Ok(out)
 }
 pub(super) fn deposit_indices(value: &JsValue) -> Result<Vec<u32>, JsValue> {
-    // A PSBT cannot contain more than 100,000 inputs (the Rust parser's limit).
-    let a = array(value, 1, 100_000)?;
+    let a = array(value, 1, MAX_PSBT_INPUTS)?;
     (0..a.len())
         .map(|i| crate::numeric_input::u32(a.get(i)?, "deposit input index"))
         .collect()

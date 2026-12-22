@@ -5,6 +5,11 @@ use js_sys::{Object, Reflect};
 use starknet_types_core::felt::Felt;
 use wasm_bindgen::prelude::*;
 
+/// Both PSBT signers accept at most 4 MiB. Even an empty-script input
+/// needs 41 transaction bytes and at least one byte for its PSBT map.
+/// A valid selection of distinct indices therefore fits this ceiling.
+pub(crate) const MAX_PSBT_INPUTS: u32 = 100_000;
+
 #[wasm_bindgen]
 extern "C" {
     /// Unlike a type check on a primitive, this can throw for a revoked proxy.

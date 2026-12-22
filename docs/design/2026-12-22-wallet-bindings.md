@@ -53,8 +53,11 @@ Array inputs must be actual arrays with own elements. Check the length once
 as an exact unsigned integer, enforce any protocol count before traversal,
 then read each item with fallible operations. Parse variable-length felt
 lists incrementally. This avoids a second list of strings and an allocation
-sized by an unverified length. The L1 body reader retains its existing
-depth, size and shape checks. A proxy can still supply a different value.
+sized by an unverified length. The PSBT signers share an upper bound of
+100,000 indices, above the number of distinct inputs a 4 MiB PSBT can
+contain. A writable QSB commitment round is replaced only after all 150
+entries meet its documented format. The L1 body reader retains its depth,
+size and shape checks. A proxy can still supply a different value.
 Callers should pass stable data from a trusted source.
 
 ## Verification
