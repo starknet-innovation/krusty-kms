@@ -100,6 +100,8 @@ transaction lifecycle are documented in
 Architecture, trust boundaries, upgrade assumptions, and transaction-ordering
 limits are documented in
 [`docs/architecture-and-trust-boundaries.md`](docs/architecture-and-trust-boundaries.md).
+Measured Starknet L1 signing times, native and WASM, are in
+[`docs/l1-signing-times.md`](docs/l1-signing-times.md).
 
 ### WASM
 
