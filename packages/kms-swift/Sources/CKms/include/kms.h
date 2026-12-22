@@ -210,8 +210,9 @@ int32_t kms_eth_sign(const KmsFelt* hash, const uint8_t eth_private_key_bytes[32
  *
  * kms_l1_authorize_tx with out NULL (KMS_OK), or out_len too small
  * (KMS_ERR_BUFFER_TOO_SMALL), writes the needed length to out_written if it
- * is not NULL and signs nothing. That answer depends on scheme_tag alone: it
- * does not say the mnemonic or the index is valid.
+ * is not NULL and signs nothing. It still needs a non-NULL, UTF-8 mnemonic
+ * and a non-NULL tx_hash, and its answer does not say the mnemonic or the
+ * index is valid. kms_l1_authorization_len needs no mnemonic.
  *
  * kms_l1_verify_tx writes 1 or 0 to out_valid. 0 covers an empty
  * authorization (NULL is accepted with length 0) and one of the wrong length.

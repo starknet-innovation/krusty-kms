@@ -271,43 +271,6 @@ fn l1_refuses_null_pointers() {
     assert_eq!(rc, KMS_OK);
 }
 
-/// Invalid is 0; a tag this build does not have is an error, whatever
-/// follows it.
-#[test]
-fn l1_verify_tells_invalid_from_cannot_judge() {
-    let authorization = authorize(3, 0, null(), &HASH);
-    assert_eq!(verify(&authorization, &HASH), (KMS_OK, 1));
-    assert_eq!(verify(&authorization, &[8; 32]), (KMS_OK, 0));
-    let mut tampered = authorization.clone();
-    *tampered.last_mut().unwrap() ^= 1;
-    assert_eq!(verify(&tampered, &HASH), (KMS_OK, 0));
-    assert_eq!(
-        verify(&authorization[..authorization.len() - 1], &HASH),
-        (KMS_OK, 0)
-    );
-    assert_eq!(verify(&authorization[..1], &HASH), (KMS_OK, 0));
-    assert_eq!(verify(&authorization[..0], &HASH), (KMS_OK, 0));
-    let mut long = authorization.clone();
-    long.push(0);
-    assert_eq!(verify(&long, &HASH), (KMS_OK, 0));
-    // The same bytes under another known tag are of the wrong length or do not verify.
-    let mut retagged = authorization.clone();
-    retagged[0] = 4;
-    assert_eq!(verify(&retagged, &HASH), (KMS_OK, 0));
-    for unknown in [0u8, 5, 9, 255] {
-        for len in [1, 2, authorization.len(), 100_000] {
-            let mut bytes = vec![0u8; len];
-            bytes[0] = unknown;
-            let (rc, valid) = verify(&bytes, &HASH);
-            assert_eq!(
-                (rc, valid),
-                (KMS_ERR_INVALID_INPUT, 9),
-                "tag {unknown} len {len}"
-            );
-        }
-    }
-}
-
 /// The edges of the output buffer: nothing is written past `out_len`, and a
 /// NULL `out_written` is not written to.
 #[test]
@@ -379,6 +342,17 @@ fn l1_refuses_a_hardened_index_and_text_that_is_not_utf8() {
         );
         assert_eq!(rc, KMS_ERR_CRYPTO);
         let rc = kms_l1_authorize_tx(
+            not_utf8.as_ptr(),
+            3,
+            0,
+            null(),
+            HASH.as_ptr(),
+            null_mut(),
+            0,
+            &mut written,
+        );
+        assert_eq!(rc, KMS_ERR_INVALID_INPUT);
+        let rc = kms_l1_authorize_tx(
             mnemonic.as_ptr(),
             3,
             1 << 31,
@@ -391,3 +365,5 @@ fn l1_refuses_a_hardened_index_and_text_that_is_not_utf8() {
         assert_eq!((rc, written), (KMS_OK, out.len()));
     }
 }
+
+mod verify;

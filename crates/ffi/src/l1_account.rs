@@ -133,15 +133,15 @@ pub unsafe extern "C" fn kms_l1_address(
 /// The two-call pattern costs no signature: with `out` NULL, or `out_len`
 /// below the authorization's length, the length is written to
 /// `out_written` (if it is not NULL) and nothing is signed: `KMS_OK` for
-/// NULL, `KMS_ERR_BUFFER_TOO_SMALL` otherwise. That answer depends on the
-/// scheme alone. It does not say the mnemonic or the account index is
-/// valid: they are only parsed when signing. The sizing call still needs a
-/// non-NULL mnemonic and `tx_hash`.
+/// NULL, `KMS_ERR_BUFFER_TOO_SMALL` otherwise. That answer does not say the
+/// mnemonic or the account index is valid: neither is checked before
+/// signing. [`kms_l1_authorization_len`] gives the length with no mnemonic.
 ///
-/// When signing: `KMS_ERR_NULL_POINTER` for a NULL mnemonic or `tx_hash`,
+/// In every call: `KMS_ERR_NULL_POINTER` for a NULL mnemonic or `tx_hash`,
 /// `KMS_ERR_INVALID_INPUT` for a tag no scheme has and for a mnemonic or
-/// passphrase that is not UTF-8, `KMS_ERR_CRYPTO` for an invalid mnemonic or
-/// an account index of 2^31 or more. Signing is deterministic.
+/// passphrase that is not UTF-8. When signing: `KMS_ERR_CRYPTO` for an
+/// invalid mnemonic or an account index of 2^31 or more. Signing is
+/// deterministic.
 ///
 /// The signature says the key approved these 32 bytes. What they stand for
 /// is the caller's to check before calling.
@@ -197,7 +197,8 @@ pub unsafe extern "C" fn kms_l1_authorize_tx(
 /// length for its tag.
 /// `KMS_ERR_INVALID_INPUT` is for a first byte that is the tag of no scheme
 /// this build has, whatever follows it, so that a later scheme's
-/// authorization is never called invalid.
+/// authorization is never called invalid. `KMS_ERR_CRYPTO` if the hash suite
+/// cannot be set up.
 ///
 /// 1 says the key in the authorization signed this hash. It says nothing
 /// about whose key it is.
@@ -224,10 +225,8 @@ pub unsafe extern "C" fn kms_l1_verify_tx(
         let authorization = slice::from_raw_parts(authorization, readable);
         let mut hash = [0u8; L1_TX_HASH_BYTES];
         hash.copy_from_slice(slice::from_raw_parts(tx_hash, L1_TX_HASH_BYTES));
-        if let Some(&tag) = authorization.first() {
-            if let Err(status) = scheme(tag) {
-                return status;
-            }
+        if let Err(status) = scheme(authorization[0]) {
+            return status;
         }
         match krusty_kms::l1_verify_tx(authorization, &hash) {
             Ok(valid) => {

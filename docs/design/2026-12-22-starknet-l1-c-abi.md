@@ -22,8 +22,9 @@ int32_t kms_l1_verify_tx(const uint8_t* authorization, size_t authorization_len,
   twice, and a signature under a 128s scheme is the slow operation of this
   module (its time on a phone is not measured yet, #326). `kms_l1_authorize_tx` checks the buffer before it signs: with `out`
   NULL or `out_len` too small it writes the length and signs nothing. That
-  answer depends on the scheme alone: the mnemonic and the account index are
-  only parsed when signing.
+  answer does not say the mnemonic or the account index is valid: neither is
+  checked before signing. NULL and text that is not UTF-8 are refused in
+  every call.
   `kms_l1_authorization_len` gives the same length without a mnemonic.
 - **Verification.** `kms_l1_verify_tx` returns `KMS_OK` and writes 1 or 0. 0 is
   for an invalid signature and for a malformed authorization of a known

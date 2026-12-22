@@ -956,7 +956,8 @@ class Kms {
   //
   // `schemeTag` is the scheme's tag on the wire: 1 SLH-DSA-SHA2-128s,
   // 2 SLH-BLAKE2s-128s, 3 SLH-BLAKE2s-128f, 4 SLH-DSA-SHA2-128f. A public key,
-  // an address and a transaction hash are 32 bytes.
+  // an address and a transaction hash are 32 bytes. A tag outside 0..255, an
+  // account index outside 0..2^31-1 or a wrong length throws an ArgumentError.
 
   void _checkL1Scheme(int schemeTag) {
     RangeError.checkValueInInterval(schemeTag, 0, 255, 'schemeTag');
