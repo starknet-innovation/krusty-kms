@@ -2,7 +2,9 @@
 //! who sign it.
 
 use super::codec::{malformed, over_cap, write_list, Reader};
-use super::{L1ActionBody, L1_MAX_GUARDIAN_SIGNATURES, L1_MAX_LOGICAL_KEYS};
+use super::{
+    hash_of_encoding, unbroken, L1TransactionBody, L1_MAX_GUARDIAN_SIGNATURES, L1_MAX_LOGICAL_KEYS,
+};
 use crate::l1_account::{l1_verify_tx, L1Scheme, L1_PUBLIC_KEY_BYTES};
 use krusty_kms_common::{KmsError, Result};
 
@@ -19,13 +21,13 @@ const KEY_BYTES: usize = 1 + L1_PUBLIC_KEY_BYTES;
 /// ```
 ///
 /// An authorization is what [`l1_authorize_tx`](crate::l1_authorize_tx)
-/// returns for the body's [`tx_hash`](L1ActionBody::tx_hash) on the network
-/// the transaction is sent to.
+/// returns for the body's [`tx_hash`](L1TransactionBody::tx_hash) on the
+/// network the transaction is sent to.
 ///
 /// [`Self::encode`] and [`Self::decode`] hold a transaction to the same
 /// rules, those a node applies without reading state:
 ///
-/// - the body keeps the rules of [`L1ActionBody`];
+/// - the body keeps the rules of [`L1TransactionBody`];
 /// - the sender's list holds at most [`L1_MAX_LOGICAL_KEYS`] authorizations
 ///   and the guardian's at most [`L1_MAX_GUARDIAN_SIGNATURES`], each a
 ///   scheme tag, a public key and a signature of the scheme's length;
@@ -41,9 +43,9 @@ const KEY_BYTES: usize = 1 + L1_PUBLIC_KEY_BYTES;
 /// and no policy accepts it. A node also refuses an authorization whose
 /// scheme its network has not enabled.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct L1Transaction {
+pub struct L1SignedTransaction {
     /// What the signers approved.
-    pub body: L1ActionBody,
+    pub body: L1TransactionBody,
     /// The authorizations of the sender's keys: its owners, or for an alert
     /// its keys as a watcher.
     pub sender: Vec<Vec<u8>>,
@@ -51,6 +53,9 @@ pub struct L1Transaction {
     /// triplet asks for the guardian. An alert has none.
     pub guardian: Vec<Vec<u8>>,
 }
+
+/// The sender's list of authorizations, then the guardian's.
+type Lists = (Vec<Vec<u8>>, Vec<Vec<u8>>);
 
 /// The scheme of an authorization of the right length for its tag.
 fn scheme_of(authorization: &[u8]) -> Option<L1Scheme> {
@@ -74,51 +79,89 @@ fn list_broken_rule(role: &str, list: &[Vec<u8>], cap: usize) -> Option<String> 
         .then(|| format!("{role} authorizations whose public keys do not strictly increase"))
 }
 
-impl L1Transaction {
-    /// The first rule the two lists break, before any signature is verified.
-    fn broken_rule(&self) -> Option<String> {
-        list_broken_rule("sender", &self.sender, L1_MAX_LOGICAL_KEYS)
-            .or_else(|| list_broken_rule("guardian", &self.guardian, L1_MAX_GUARDIAN_SIGNATURES))
-    }
+/// The first rule the two lists break, before any signature is verified.
+fn lists_broken_rule(sender: &[Vec<u8>], guardian: &[Vec<u8>]) -> Option<String> {
+    list_broken_rule("sender", sender, L1_MAX_LOGICAL_KEYS)
+        .or_else(|| list_broken_rule("guardian", guardian, L1_MAX_GUARDIAN_SIGNATURES))
+}
 
-    /// Whether each authorization verifies on the body's hash for `network`.
-    fn verify_signatures(&self, network: u64) -> Result<()> {
-        let tx_hash = self.body.tx_hash(network)?;
-        for authorization in self.sender.iter().chain(&self.guardian) {
-            if !l1_verify_tx(authorization, &tx_hash)? {
-                return Err(KmsError::CryptoError(
-                    "Starknet L1 transaction: an authorization does not verify on the body's hash"
-                        .to_string(),
-                ));
-            }
+/// Whether each authorization verifies on `tx_hash`, the body's hash.
+fn verify_signatures(tx_hash: &[u8; 32], sender: &[Vec<u8>], guardian: &[Vec<u8>]) -> Result<()> {
+    for authorization in sender.iter().chain(guardian) {
+        if !l1_verify_tx(authorization, tx_hash)? {
+            return Err(KmsError::CryptoError(
+                "Starknet L1 transaction: an authorization does not verify on the body's hash"
+                    .to_string(),
+            ));
         }
-        Ok(())
     }
+    Ok(())
+}
 
+/// The encoding of a transaction for `network`: `body`, the encoding of its
+/// body, then the two lists, held to their rules and verified.
+pub(super) fn encode_signed(
+    body: Vec<u8>,
+    network: u64,
+    sender: &[Vec<u8>],
+    guardian: &[Vec<u8>],
+) -> Result<Vec<u8>> {
+    unbroken(lists_broken_rule(sender, guardian))?;
+    verify_signatures(&hash_of_encoding(network, &body), sender, guardian)?;
+    let mut out = body;
+    for list in [sender, guardian] {
+        write_list(&mut out, list, |out, authorization| {
+            out.extend_from_slice(authorization);
+        });
+    }
+    Ok(out)
+}
+
+/// The sender's list and the guardian's, the rest of the bytes at the
+/// reader, held to their rules. No signature is verified.
+fn read_lists(reader: &mut Reader<'_>) -> Result<Lists> {
+    let sender = read_authorizations(reader, "sender authorizations", L1_MAX_LOGICAL_KEYS)?;
+    let guardian = read_authorizations(
+        reader,
+        "guardian authorizations",
+        L1_MAX_GUARDIAN_SIGNATURES,
+    )?;
+    if reader.remaining() != 0 {
+        return Err(malformed("bytes after the transaction"));
+    }
+    match lists_broken_rule(&sender, &guardian) {
+        None => Ok((sender, guardian)),
+        Some(rule) => Err(malformed(rule)),
+    }
+}
+
+/// The body that `read_body` reads from `bytes`, then the two lists, each
+/// authorization verified on the hash that `tx_hash` gives the body.
+pub(super) fn decode_signed<B>(
+    bytes: &[u8],
+    read_body: impl FnOnce(&mut Reader<'_>) -> Result<B>,
+    tx_hash: impl FnOnce(&B) -> Result<[u8; 32]>,
+) -> Result<(B, Lists)> {
+    let mut reader = Reader::new(bytes);
+    let body = read_body(&mut reader)?;
+    let lists = read_lists(&mut reader)?;
+    verify_signatures(&tx_hash(&body)?, &lists.0, &lists.1)?;
+    Ok((body, lists))
+}
+
+impl L1SignedTransaction {
     /// The transaction's canonical encoding, for the network with the id
     /// `network`. The id is not in the bytes: it is what the authorizations
     /// are verified against.
     ///
     /// # Errors
     ///
-    /// As [`L1ActionBody::check`] for the body.
+    /// As [`L1TransactionBody::check`] for the body.
     /// [`KmsError::SerializationError`] if a list breaks a rule of
-    /// [`L1Transaction`]. [`KmsError::CryptoError`] if an authorization does
-    /// not verify on the body's hash for `network`.
+    /// [`L1SignedTransaction`]. [`KmsError::CryptoError`] if an authorization
+    /// does not verify on the body's hash for `network`.
     pub fn encode(&self, network: u64) -> Result<Vec<u8>> {
-        let mut out = self.body.encode()?;
-        if let Some(rule) = self.broken_rule() {
-            return Err(KmsError::SerializationError(format!(
-                "Starknet L1 transaction: {rule}"
-            )));
-        }
-        self.verify_signatures(network)?;
-        for list in [&self.sender, &self.guardian] {
-            write_list(&mut out, list, |out, authorization| {
-                out.extend_from_slice(authorization);
-            });
-        }
-        Ok(out)
+        encode_signed(self.body.encode()?, network, &self.sender, &self.guardian)
     }
 
     /// The transaction that `bytes` encode: all of them, in canonical form,
@@ -135,28 +178,13 @@ impl L1Transaction {
     /// [`KmsError::CryptoError`] if an authorization does not verify on the
     /// body's hash for `network`.
     pub fn decode(bytes: &[u8], network: u64) -> Result<Self> {
-        let mut reader = Reader::new(bytes);
-        let body = L1ActionBody::read(&mut reader)?;
-        let sender =
-            read_authorizations(&mut reader, "sender authorizations", L1_MAX_LOGICAL_KEYS)?;
-        let guardian = read_authorizations(
-            &mut reader,
-            "guardian authorizations",
-            L1_MAX_GUARDIAN_SIGNATURES,
-        )?;
-        if reader.remaining() != 0 {
-            return Err(malformed("bytes after the transaction"));
-        }
-        let transaction = Self {
+        let (body, (sender, guardian)) =
+            decode_signed(bytes, L1TransactionBody::read, |body| body.tx_hash(network))?;
+        Ok(Self {
             body,
             sender,
             guardian,
-        };
-        if let Some(rule) = transaction.broken_rule() {
-            return Err(malformed(rule));
-        }
-        transaction.verify_signatures(network)?;
-        Ok(transaction)
+        })
     }
 }
 

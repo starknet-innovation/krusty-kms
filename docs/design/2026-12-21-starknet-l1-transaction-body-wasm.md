@@ -10,7 +10,7 @@ a policy. It fixes the shape that value has in JS.
 ## The shape
 
 A body is a plain object, declared for TypeScript as `L1TransactionBody`. Its
-fields have the names of `krusty_kms::L1ActionBody` and of the types under it,
+fields have the names of `krusty_kms::L1TransactionBody` and of the types under it,
 so one description serves both. Three names are not Rust's: `kind`, an
 alert's `level` (a tuple variant in Rust), and a public key's `scheme_tag`
 and `public_key` (`scheme` and `bytes` in Rust; `scheme_tag` is the name the
@@ -21,7 +21,6 @@ and `public_key` (`scheme` and `bytes` in Rust; `scheme_tag` is the name the
   "sender": "0xaa…aa",
   "nonce": "7",
   "price": "2000000000",
-  "priority": "1000000000",
   "action": {
     "kind": "transfers",
     "triplet": 0,
@@ -40,8 +39,8 @@ and `public_key` (`scheme` and `bytes` in Rust; `scheme_tag` is the name the
   is `{ guardian_required, owner_threshold, delay }`.
 - **Bytes.** An address, a public key and the metadata are `0x` followed by 64
   lowercase hex digits, as in the `l1_account` exports.
-- **Large integers.** The nonce (`u64`), and the price, the priority and an
-  amount (`u128`), are decimal strings. A JS number cannot hold them, and a
+- **Large integers.** The nonce (`u64`), and the price and an amount
+  (`u128`), are decimal strings. A JS number cannot hold them, and a
   `bigint` does not survive `JSON.stringify`, which a wallet uses to pass a
   request between its page, its service worker and a dapp. A string must be
   the integer's one decimal form: `"07"`, `"+7"` and `"7.0"` are refused, so
@@ -127,10 +126,10 @@ anything.
 
 ## Rules and errors
 
-The exports apply no rule of their own beyond the shape. `L1ActionBody`
-judges the body, and its message, which names the first rule broken, is the
-error thrown. An error about the shape starts with `Invalid Starknet L1
-transaction:`.
+The exports apply no rule of their own beyond the shape. The Rust
+`L1TransactionBody` judges the body, and its message, which names the first
+rule broken, is the error thrown. An error about the shape starts with
+`Invalid Starknet L1 transaction:`.
 
 ## Open before a release
 
@@ -148,14 +147,14 @@ maintainers' to confirm:
   body always has the same keys.
 
 The shape is as provisional as `l1_transaction` itself. It is built from
-`L1ActionBody` field by field with no default, so a field added to or removed
-from that type does not compile until the shape follows. A new kind of action
-would compile, and would have no `kind` here until one is added.
+the Rust `L1TransactionBody` field by field with no default, so a field added
+to or removed from that type does not compile until the shape follows. A new
+kind of action would compile, and would have no `kind` here until one is added.
 
 ## What is not here
 
 - Decoding a body, which a wallet needs to show a transaction it was handed as
-  bytes, and the signed transaction (`L1Transaction`), which it needs to
+  bytes, and the signed transaction (`L1SignedTransaction`), which it needs to
   submit one. They use this shape and come next. They are apart to keep each
   change small.
 - A builder for policies. `L1AccountPolicy::single_key` has no export: the

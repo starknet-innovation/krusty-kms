@@ -10,12 +10,11 @@ const NETWORK: u64 = 42;
 const SHA2: L1Scheme = L1Scheme::SlhDsaSha2_128f;
 const BLAKE2S: L1Scheme = L1Scheme::SlhBlake2s128f;
 
-fn body() -> L1ActionBody {
-    L1ActionBody {
+fn body() -> L1TransactionBody {
+    L1TransactionBody {
         sender: [0xaa; 32],
         nonce: 7,
         price: 2_000_000_000,
-        priority: 1_000_000_000,
         action: L1Action::Transfers {
             triplet: 1,
             transfers: vec![L1Transfer {
@@ -28,7 +27,7 @@ fn body() -> L1ActionBody {
 }
 
 /// The authorization of `body` on [`NETWORK`] by the key of `seed`.
-fn authorization(scheme: L1Scheme, seed: u8, body: &L1ActionBody) -> Vec<u8> {
+fn authorization(scheme: L1Scheme, seed: u8, body: &L1TransactionBody) -> Vec<u8> {
     let tx_hash = body.tx_hash(NETWORK).unwrap();
     l1_authorize_tx_from_seed(&[seed; 64], scheme, 0, &tx_hash).unwrap()
 }
@@ -46,21 +45,21 @@ fn sorted(seeds: &[(L1Scheme, u8)]) -> Vec<Vec<u8>> {
 
 /// Two keys of the sender and two of its guardian, signed once for all the
 /// tests.
-static SIGNED: LazyLock<L1Transaction> = LazyLock::new(|| L1Transaction {
+static SIGNED: LazyLock<L1SignedTransaction> = LazyLock::new(|| L1SignedTransaction {
     body: body(),
     sender: sorted(&[(SHA2, 0x11), (BLAKE2S, 0x12)]),
     guardian: sorted(&[(BLAKE2S, 0x21), (BLAKE2S, 0x22)]),
 });
 
 /// [`SIGNED`] after `edit`.
-fn edited(edit: impl FnOnce(&mut L1Transaction)) -> L1Transaction {
+fn edited(edit: impl FnOnce(&mut L1SignedTransaction)) -> L1SignedTransaction {
     let mut transaction = SIGNED.clone();
     edit(&mut transaction);
     transaction
 }
 
 /// The bytes of a transaction, whatever rule it breaks.
-fn written(transaction: &L1Transaction) -> Vec<u8> {
+fn written(transaction: &L1SignedTransaction) -> Vec<u8> {
     let mut out = transaction.body.write();
     for list in [&transaction.sender, &transaction.guardian] {
         out.push(list.len() as u8);
@@ -70,7 +69,7 @@ fn written(transaction: &L1Transaction) -> Vec<u8> {
 }
 
 fn decode_error(bytes: &[u8]) -> KmsError {
-    L1Transaction::decode(bytes, NETWORK).unwrap_err()
+    L1SignedTransaction::decode(bytes, NETWORK).unwrap_err()
 }
 
 #[test]
@@ -95,7 +94,10 @@ fn transactions_are_the_body_then_two_lists_and_decode() {
         let bytes = transaction.encode(NETWORK).unwrap();
         assert_eq!(bytes, written(&transaction));
         assert!(bytes.starts_with(&transaction.body.encode().unwrap()));
-        assert_eq!(L1Transaction::decode(&bytes, NETWORK).unwrap(), transaction);
+        assert_eq!(
+            L1SignedTransaction::decode(&bytes, NETWORK).unwrap(),
+            transaction
+        );
         if let Some(pin) = pin {
             assert_eq!(hex::encode(Sha256::digest(&bytes)), pin);
         }
@@ -115,9 +117,9 @@ fn transactions_are_the_body_then_two_lists_and_decode() {
 /// alone, and with the guardian's alone. These are Krusty's own encodings
 /// under `SNPQ/TX/v0`. The design note records an earlier match with the
 /// reference signer, for the previous hash tag.
-const PIN_BOTH: &str = "5111a1503fa5dd71010ff53aae8426277611e50d57075434270e5fb14456e14a";
-const PIN_SENDER: &str = "4ad184bbe262564ba5e4b0ba76ec3da59191a43d1c14d7537d248d3be973acdc";
-const PIN_GUARDIAN: &str = "e0a57f1e04ee45dca5a23a428ab28eda73d28476effe0d146b4724fbd3411860";
+const PIN_BOTH: &str = "fcf669b0899d77f57ca98e46164fba9a6162b28fc2d6160d20cd59c199386a99";
+const PIN_SENDER: &str = "ac913a2a8c6ae764406caabc4f251e42ec8f00cdcf901960425ce8fb1dd9ca3f";
+const PIN_GUARDIAN: &str = "a1ca79698048ddbdfb9cfd517f64e62808da6291e241069d253e1589408f0fd0";
 
 /// `count` well-formed entries by increasing key, with made-up keys.
 fn many(list: &mut Vec<Vec<u8>>, count: u8) {
@@ -228,7 +230,7 @@ fn authorizations_of_no_scheme_do_not_encode() {
 #[test]
 fn an_authorization_that_does_not_verify_is_refused() {
     let flip = |entry: &mut Vec<u8>| *entry.last_mut().unwrap() ^= 1;
-    let other_body = L1ActionBody { nonce: 8, ..body() };
+    let other_body = L1TransactionBody { nonce: 8, ..body() };
     let unverified = [
         edited(|t| flip(&mut t.sender[0])),
         edited(|t| flip(&mut t.sender[1])),
@@ -251,7 +253,7 @@ fn an_authorization_that_does_not_verify_is_refused() {
     for network in [NETWORK + 1, 0, u64::MAX] {
         let error = SIGNED.encode(network).unwrap_err();
         assert!(matches!(error, KmsError::CryptoError(_)), "{error}");
-        let error = L1Transaction::decode(&bytes, network).unwrap_err();
+        let error = L1SignedTransaction::decode(&bytes, network).unwrap_err();
         assert!(matches!(error, KmsError::CryptoError(_)), "{error}");
     }
 }

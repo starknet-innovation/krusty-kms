@@ -26,7 +26,7 @@ fn with_metadata_cut_short() -> Vec<u8> {
 
 fn refuses(malformed: &[(Vec<u8>, &str)]) {
     for (bytes, why) in malformed {
-        let error = L1ActionBody::decode(bytes).unwrap_err();
+        let error = L1TransactionBody::decode(bytes).unwrap_err();
         assert!(
             matches!(error, KmsError::DeserializationError(_)),
             "{error}"
@@ -37,10 +37,10 @@ fn refuses(malformed: &[(Vec<u8>, &str)]) {
 
 #[test]
 fn malformed_bodies_do_not_decode() {
-    // In a transfer the action is at 73, the triplet's position at 74, the
-    // count at 75 and the byte that says there is no metadata at 124.
+    // In a transfer the action is at 57, the triplet's position at 58, the
+    // count at 59 and the byte that says there is no metadata at 108.
     let valid = one_transfer().encode().unwrap();
-    assert_eq!(valid.len(), 125);
+    assert_eq!(valid.len(), 109);
     let mut trailing = valid.clone();
     trailing.push(0);
     let level = alert(3).encode().unwrap();
@@ -48,69 +48,83 @@ fn malformed_bodies_do_not_decode() {
         (vec![], "end early"),
         (with_byte(&valid, 0, 0), "version 0"),
         (with_byte(&valid, 0, 2), "version 2"),
-        (with_byte(&valid, 73, 3), "action byte 3"),
-        (with_byte(&valid, 74, 6), "triplet 6"),
-        (with_byte(&valid, 75, 17), "17 transfers"),
-        (with_byte(&valid, 75, 255), "255 transfers"),
-        (with_byte(&valid, 75, 2), "end early"),
+        (with_byte(&valid, 57, 3), "action byte 3"),
+        (with_byte(&valid, 58, 6), "triplet 6"),
+        (with_byte(&valid, 59, 17), "17 transfers"),
+        (with_byte(&valid, 59, 255), "255 transfers"),
+        (with_byte(&valid, 59, 2), "end early"),
         (valid[..valid.len() - 1].to_vec(), "end early"),
         (trailing, "bytes after the body"),
-        (with_byte(&level, 74, 12), "delay byte 12"),
-        (with_byte(&level, 74, 255), "delay byte 255"),
+        (with_byte(&level, 58, 12), "delay byte 12"),
+        (with_byte(&level, 58, 255), "delay byte 255"),
         (
-            with_byte(&valid, 124, 2),
+            with_byte(&valid, 108, 2),
             "byte 2 before the optional metadata",
         ),
         // Metadata announced, and none follows.
-        (with_byte(&valid, 124, 1), "end early"),
+        (with_byte(&valid, 108, 1), "end early"),
         (with_metadata_cut_short(), "end early"),
         (with_metadata_and_a_byte(), "bytes after the body"),
     ]);
 }
 
+/// The body had a priority after its price until the network dropped it.
+/// The first vector's encoding as it was then is not a body now: the
+/// priority's first bytes are read as the action, a triplet and a count
+/// of 154.
+#[test]
+fn the_first_vector_with_its_earlier_priority_does_not_decode() {
+    let valid = one_transfer().encode().unwrap();
+    let mut earlier = valid[..57].to_vec();
+    earlier.extend_from_slice(&1_000_000_000u128.to_le_bytes());
+    earlier.extend_from_slice(&valid[57..]);
+    assert_eq!(earlier.len(), 125);
+    refuses(&[(earlier, "154 transfers")]);
+}
+
 #[test]
 fn malformed_policies_do_not_decode() {
-    // After the action at 73 and the triplet's position at 74, a policy of
-    // one key has: the count of keys at 75, the count of the key's public
-    // keys at 76, the scheme tag at 77 and the key to 109; the transfer
-    // triplets' count at 110 and the one row at 111 to 113; the same for
-    // policy changes at 114 to 117; the guardian's option byte at 118, the
-    // watchers' count at 119, the threshold as guardian at 120 and 121, the
-    // threshold as watcher's option byte at 122 and the metadata's at 123.
+    // After the action at 57 and the triplet's position at 58, a policy of
+    // one key has: the count of keys at 59, the count of the key's public
+    // keys at 60, the scheme tag at 61 and the key to 93; the transfer
+    // triplets' count at 94 and the one row at 95 to 97; the same for
+    // policy changes at 98 to 101; the guardian's option byte at 102, the
+    // watchers' count at 103, the threshold as guardian at 104 and 105, the
+    // threshold as watcher's option byte at 106 and the metadata's at 107.
     let policy = L1AccountPolicy::single_key(public_key(2, 1));
     let valid = change(0, policy).encode().unwrap();
-    assert_eq!(valid.len(), 124);
+    assert_eq!(valid.len(), 108);
     refuses(&[
-        (with_byte(&valid, 75, 13), "13 keys"),
-        (with_byte(&valid, 76, 0), "a key of 0 public keys"),
-        (with_byte(&valid, 76, 3), "a key of 3 public keys"),
-        (with_byte(&valid, 77, 0), "scheme tag 0"),
-        (with_byte(&valid, 77, 5), "scheme tag 5"),
-        (with_byte(&valid, 110, 7), "7 transfer triplets"),
+        (with_byte(&valid, 59, 13), "13 keys"),
+        (with_byte(&valid, 60, 0), "a key of 0 public keys"),
+        (with_byte(&valid, 60, 3), "a key of 3 public keys"),
+        (with_byte(&valid, 61, 0), "scheme tag 0"),
+        (with_byte(&valid, 61, 5), "scheme tag 5"),
+        (with_byte(&valid, 94, 7), "7 transfer triplets"),
         (
-            with_byte(&valid, 111, 2),
+            with_byte(&valid, 95, 2),
             "byte 2 for the flag guardian required",
         ),
-        (with_byte(&valid, 113, 12), "delay byte 12"),
-        (with_byte(&valid, 114, 7), "7 policy change triplets"),
+        (with_byte(&valid, 97, 12), "delay byte 12"),
+        (with_byte(&valid, 98, 7), "7 policy change triplets"),
         (
-            with_byte(&valid, 118, 2),
+            with_byte(&valid, 102, 2),
             "byte 2 before the optional guardian",
         ),
-        (with_byte(&valid, 119, 7), "7 watchers"),
+        (with_byte(&valid, 103, 7), "7 watchers"),
         (
-            with_byte(&valid, 120, 2),
+            with_byte(&valid, 104, 2),
             "byte 2 before the optional threshold as guardian",
         ),
         (
-            with_byte(&valid, 122, 2),
+            with_byte(&valid, 106, 2),
             "byte 2 before the optional threshold as watcher",
         ),
         // A second public key announced, a guardian, a watcher: each takes
         // bytes the encoding does not have.
-        (with_byte(&valid, 76, 2), "end early"),
-        (with_byte(&valid, 118, 1), "end early"),
-        (with_byte(&valid, 119, 1), "end early"),
+        (with_byte(&valid, 60, 2), "end early"),
+        (with_byte(&valid, 102, 1), "end early"),
+        (with_byte(&valid, 103, 1), "end early"),
     ]);
 }
 
@@ -122,12 +136,15 @@ fn decoding_is_canonical_and_never_panics() {
     for (name, body) in cases() {
         let valid = body.encode().unwrap();
         for end in 0..valid.len() {
-            assert!(L1ActionBody::decode(&valid[..end]).is_err(), "{name} {end}");
+            assert!(
+                L1TransactionBody::decode(&valid[..end]).is_err(),
+                "{name} {end}"
+            );
         }
         for at in 0..valid.len() {
             for byte in 0..=255 {
                 let bytes = with_byte(&valid, at, byte);
-                if let Ok(decoded) = L1ActionBody::decode(&bytes) {
+                if let Ok(decoded) = L1TransactionBody::decode(&bytes) {
                     assert_eq!(decoded.encode().unwrap(), bytes, "{name} {at}");
                 }
             }

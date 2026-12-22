@@ -62,9 +62,10 @@ not by hand.
 their canonical encoding and hash. It is the output of
 `tools/l1-transaction-vectors.py`, an implementation written from the source
 of the network's reference implementation and apart from Krusty's. The
-reference, the `ledger_core` crate of `starknet-innovation/starknet-pq`.
-The hash tag is `SNPQ/TX/v0` and a full policy's guardian threshold is at
-most 6, as in that crate at `00d34a7`. A throwaway program last decoded
-every encoding back through `ledger_core` at `817082f`, before those two
-changes; that check has not been repeated. Regenerate the file with the
-tool, not by hand.
+reference is the `starknet-pq-ledger-core` crate (`ledger_core` until it was
+renamed) of `starknet-innovation/starknet-pq`. The body has a price and no
+priority, the hash tag is `SNPQ/TX/v0` and a full policy's guardian
+threshold is at most 6, as in that crate at `021ae68`. A throwaway program
+last decoded every encoding back through the reference at `817082f`, before
+those three changes; that check has not been repeated. Regenerate the file
+with the tool, not by hand.

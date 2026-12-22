@@ -4,13 +4,13 @@
 //!
 //! A body crosses as a plain object, the `L1TransactionBody` of the
 //! TypeScript declarations. Its fields have the names of
-//! `krusty_kms::L1ActionBody` and of the types under it, but for three: an
-//! action says which it is in `kind`, an alert's delay is its `level`, and a
+//! `krusty_kms::L1TransactionBody` and of the types under it, but for three:
+//! an action says which it is in `kind`, an alert's delay is its `level`, and a
 //! public key is `{ scheme_tag, public_key }`.
 //!
 //! - An address, a public key and the metadata are `0x` followed by 64
 //!   lowercase hex digits.
-//! - The nonce, the price, the priority and an amount are decimal strings,
+//! - The nonce, the price and an amount are decimal strings,
 //!   since a `u64` or a `u128` does not fit a JS number. A string is the
 //!   integer's one decimal form: digits only, no sign, no leading zero.
 //! - A triplet's position, a threshold, a scheme tag and a delay are
@@ -35,7 +35,7 @@ mod tests;
 
 use super::l1_account::{from_text, to_text};
 use krusty_kms::{
-    L1AccountPolicy, L1Action, L1ActionBody, L1Delay, L1LogicalKey, L1PublicKey, L1Scheme,
+    L1AccountPolicy, L1Action, L1Delay, L1LogicalKey, L1PublicKey, L1Scheme, L1TransactionBody,
     L1Transfer, L1Triplet,
 };
 use serde::{Deserialize, Serialize};
@@ -65,7 +65,6 @@ export interface L1TransactionBody {
   sender: string;
   nonce: string;
   price: string;
-  priority: string;
   action: L1Action;
   metadata?: string | null;
 }
@@ -138,7 +137,6 @@ struct Body {
     sender: String,
     nonce: String,
     price: String,
-    priority: String,
     action: Action,
     #[serde(default)]
     metadata: Option<String>,
@@ -239,13 +237,12 @@ fn action_in(action: &Action) -> Result<L1Action, String> {
     })
 }
 
-fn body_in(body: &Body) -> Result<L1ActionBody, String> {
+fn body_in(body: &Body) -> Result<L1TransactionBody, String> {
     let metadata = body.metadata.as_deref();
-    Ok(L1ActionBody {
+    Ok(L1TransactionBody {
         sender: bytes32(&body.sender, "the sender")?,
         nonce: integer(&body.nonce, "the nonce")?,
         price: integer(&body.price, "the price")?,
-        priority: integer(&body.priority, "the priority")?,
         action: action_in(&body.action)?,
         metadata: metadata.map(|m| bytes32(m, "the metadata")).transpose()?,
     })
@@ -281,7 +278,7 @@ fn without_nulls(value: Value) -> Value {
     }
 }
 
-fn read_body(object: &JsValue) -> Result<L1ActionBody, JsValue> {
+fn read_body(object: &JsValue) -> Result<L1TransactionBody, JsValue> {
     body_in(&read::<Body>(object)?).map_err(refused)
 }
 

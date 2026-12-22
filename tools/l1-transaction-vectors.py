@@ -3,9 +3,9 @@
 
 A second implementation of the body of a Starknet L1 transaction: its
 canonical encoding and its hash. It was written from the source of the
-network's reference implementation, the `ledger_core` crate, not from
-Krusty's `l1_transaction`, so the two agree only if both read the format the
-same way.
+network's reference implementation, the `starknet-pq-ledger-core` crate, not
+from Krusty's `l1_transaction`, so the two agree only if both read the
+format the same way.
 
 `crates/kms/src/l1_transaction/tests.rs` builds the same bodies by name and
 holds Krusty's encoding and hash to these.
@@ -40,7 +40,7 @@ def policy(p):
 
 def body(b):
     out = b'\x01' + hexb(b['sender']) + u(b['nonce'], 8)
-    out += u(b['price'], 16) + u(b['priority'], 16)
+    out += u(b['price'], 16)
     a = b['action']
     if 'transfers' in a:
         out += b'\x00' + u(a['triplet'], 1) + lst([hexb(r) + u(m, 16) for r, m in a['transfers']])
@@ -56,7 +56,7 @@ def tx_hash(network, encoding):
 A = lambda i: (bytes([i]) * 32).hex()
 # Scheme tags: 1 and 4 hash with SHA-256, 2 and 3 with BLAKE2s.
 # Delay tags: 0 none, 3 two hours, 8 one week, 9 two weeks, 11 eight weeks.
-base = dict(network=1, sender=A(0xaa), nonce=7, price=2_000_000_000, priority=1_000_000_000)
+base = dict(network=1, sender=A(0xaa), nonce=7, price=2_000_000_000)
 one = {'transfers': [[A(1), 1_000_000_000_000_000_000]], 'triplet': 0}
 single_key = dict(keys=[[[2, A(1)]]], transfer_triplets=[[False, 1, 0]],
     change_config_triplets=[[False, 1, 0]], threshold_as_guardian=1)
@@ -74,7 +74,7 @@ guardian_only = dict(keys=[[[1, A(1)]]], transfer_triplets=[[True, 0, 0]],
     change_config_triplets=[[True, 0, 0], [False, 1, 11]], guardian=A(0x20))
 cases = {
   'one_transfer': {**base, 'action': one},
-  'sixteen_transfers': {**base, 'network': 2**64-1, 'nonce': 2**64-1, 'price': 2**128-1, 'priority': 2**128-1,
+  'sixteen_transfers': {**base, 'network': 2**64-1, 'nonce': 2**64-1, 'price': 2**128-1,
       'action': {'triplet': 5, 'transfers': [[A(i), 2**128 - i] for i in range(1, 17)]}},
   'single_key_policy': {**base, 'action': {'triplet': 0, 'policy': single_key}},
   'full_policy': {**base, 'action': {'triplet': 5, 'policy': full}},
@@ -95,6 +95,6 @@ for name, b in cases.items():
                      'tx_hash': tx_hash(b['network'], enc).hex()}
 print(json.dumps({
     '_source': 'tools/l1-transaction-vectors.py, an implementation apart from Krusty\'s, '
-               'written from the source of the ledger_core crate.',
+               'written from the source of the starknet-pq-ledger-core crate.',
     'vectors': vectors,
 }, indent=2))

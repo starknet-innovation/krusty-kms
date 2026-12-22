@@ -4,7 +4,7 @@
 use super::*;
 
 /// Transfers of `amounts` to the addresses 1, 2 and so on.
-fn transfers(triplet: u8, amounts: &[u128]) -> L1ActionBody {
+fn transfers(triplet: u8, amounts: &[u128]) -> L1TransactionBody {
     let transfer = |(i, &amount): (usize, &u128)| L1Transfer {
         recipient: address((i as u8).wrapping_add(1)),
         amount,
@@ -16,7 +16,7 @@ fn transfers(triplet: u8, amounts: &[u128]) -> L1ActionBody {
 }
 
 /// A transfer of one unit to each of `recipients`, in that order.
-fn paying(recipients: &[u8]) -> L1ActionBody {
+fn paying(recipients: &[u8]) -> L1TransactionBody {
     let transfer = |&byte| L1Transfer {
         recipient: address(byte),
         amount: 1,
@@ -44,13 +44,13 @@ fn policy() -> L1AccountPolicy {
 }
 
 /// `policy()` after `edit`, as a policy change.
-fn edited(edit: impl FnOnce(&mut L1AccountPolicy)) -> L1ActionBody {
+fn edited(edit: impl FnOnce(&mut L1AccountPolicy)) -> L1TransactionBody {
     let mut policy = policy();
     edit(&mut policy);
     change(0, policy)
 }
 
-fn broken_keys() -> Vec<(L1ActionBody, &'static str)> {
+fn broken_keys() -> Vec<(L1TransactionBody, &'static str)> {
     let thirteen = (1..=13).map(|i| key(public_key(1, i), None)).collect();
     vec![
         (edited(|p| p.keys.clear()), "no key"),
@@ -75,7 +75,7 @@ fn broken_keys() -> Vec<(L1ActionBody, &'static str)> {
     ]
 }
 
-fn broken_triplets_and_roles() -> Vec<(L1ActionBody, &'static str)> {
+fn broken_triplets_and_roles() -> Vec<(L1TransactionBody, &'static str)> {
     vec![
         (
             edited(|p| p.transfer_triplets.clear()),
@@ -151,27 +151,6 @@ fn broken_triplets_and_roles() -> Vec<(L1ActionBody, &'static str)> {
 fn bodies_that_break_a_rule_neither_encode_nor_decode() {
     let mut rules = vec![
         (transfers(6, &[1]), "triplet 6"),
-        (
-            L1ActionBody {
-                priority: 2_000_000_001,
-                ..transfers(0, &[])
-            },
-            "priority above the price",
-        ),
-        (
-            L1ActionBody {
-                priority: 2_000_000_001,
-                ..transfers(0, &[1])
-            },
-            "priority above the price",
-        ),
-        (
-            L1ActionBody {
-                priority: 2_000_000_001,
-                ..transfers(0, &[0])
-            },
-            "priority above the price",
-        ),
         (transfers(0, &[1; 17]), "17 transfers"),
         (transfers(0, &[1, 0]), "no amount"),
         (with_metadata([7; 32], transfers(0, &[0])), "no amount"),
@@ -193,7 +172,7 @@ fn bodies_that_break_a_rule_neither_encode_nor_decode() {
         assert_eq!(body.encode().unwrap_err().to_string(), error.to_string());
         assert_eq!(body.tx_hash(1).unwrap_err().to_string(), error.to_string());
 
-        let error = L1ActionBody::decode(&body.write()).unwrap_err();
+        let error = L1TransactionBody::decode(&body.write()).unwrap_err();
         assert!(
             matches!(error, KmsError::DeserializationError(_)),
             "{error}"
@@ -236,10 +215,6 @@ fn bodies_at_the_edge_of_a_rule_encode() {
         change(5, policy()),
         transfers(5, &[1; 16]),
         transfers(0, &[]),
-        L1ActionBody {
-            priority: 2_000_000_000,
-            ..transfers(0, &[1])
-        },
         // Either side of the sender, and the order is of whole addresses,
         // from the first byte: as little-endian integers the second pair would
         // descend.
@@ -288,6 +263,6 @@ fn bodies_at_the_edge_of_a_rule_encode() {
     ];
     for body in kept {
         let encoding = body.encode().unwrap();
-        assert_eq!(L1ActionBody::decode(&encoding).unwrap(), body);
+        assert_eq!(L1TransactionBody::decode(&encoding).unwrap(), body);
     }
 }

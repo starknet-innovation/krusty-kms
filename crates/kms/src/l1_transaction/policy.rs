@@ -89,8 +89,8 @@ impl L1LogicalKey {
 /// A whole account policy, as a policy change proposes it. It replaces the
 /// one in force: nothing is kept from the earlier policy.
 ///
-/// [`L1ActionBody::check`](super::L1ActionBody::check) holds it to the
-/// rules the module documentation lists.
+/// [`L1TransactionBody::check`](super::L1TransactionBody::check) holds it to
+/// the rules the module documentation lists.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct L1AccountPolicy {
     /// The account's keys: at least one and at most

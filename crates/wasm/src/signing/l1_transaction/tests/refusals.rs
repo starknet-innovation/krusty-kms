@@ -66,6 +66,12 @@ fn l1_refuses_unknown_and_missing_fields() {
     let mut misspelt = one();
     misspelt["meta_data"] = json!(a(1));
     assert!(encode(&misspelt).is_err());
+    // The body had a `priority` until the network dropped it. A caller that
+    // still sends one is refused, not signed for without it.
+    let mut earlier = one();
+    earlier["priority"] = json!("1000000000");
+    let error = encode(&earlier).unwrap_err();
+    assert!(error.contains("priority"), "{error}");
     let mut extra = one();
     extra["action"]["policy"] = single_key_policy();
     assert!(encode(&extra).is_err());
@@ -210,8 +216,6 @@ fn l1_refuses_byte_strings_that_are_not_lowercase_hex_of_the_length() {
 /// A rule of the body is Krusty's to name.
 #[wasm_bindgen_test]
 fn l1_reports_the_rule_a_body_breaks() {
-    let error = encode(&with("/priority", json!("2000000001"))).unwrap_err();
-    assert!(error.contains("a priority above the price"), "{error}");
     let error = encode(&with("/action/transfers/0/recipient", json!(a(0xaa)))).unwrap_err();
     assert!(error.contains("a transfer to the sender"), "{error}");
     let error = encode(&body_of(alert(1), Value::Null)).unwrap_err();
