@@ -9,7 +9,7 @@
 
   "instructions": "You are reviewing a cryptographic key-management SDK (Krusty KMS). Focus exclusively on the Rust crates (crates/) and the C ABI boundary (crates/ffi/ + packages/kms-c/). Apply the CONTRIBUTING.md constraints strictly: information hiding, minimal public surface, compositional design, local reasoning, no incidental complexity, and correctness by construction. Reject cleverness that cannot be explained in one sentence. Treat every new pub symbol as a long-term commitment requiring explicit motivation.",
 
-  "ignorePatterns": "greptile.json\npackages/kms-ts/**\npackages/kms-py/**\npackages/kms-rs/**\npackages/kms-go/**\npackages/kms-swift/**\npackages/kms-jvm/**\npackages/kms-dart/**\n*.md\n*.txt\n*.lock\ntarget/**\nnode_modules/**\n.git/**",
+  "ignorePatterns": "greptile.json\npackages/kms-ts/**\npackages/kms-py/**\npackages/kms-rs/**\npackages/kms-go/**\npackages/kms-swift/**\npackages/kms-jvm/**\n*.md\n*.txt\n*.lock\ntarget/**\nnode_modules/**\n.git/**",
 
   "summarySection": {
     "included": true,

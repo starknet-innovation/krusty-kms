@@ -40,25 +40,18 @@ int32_t kms_l1_verify_tx(const uint8_t* authorization, size_t authorization_len,
   derivation functions: an invalid mnemonic, or an account index of 2^31 or
   more. Text that is not UTF-8 is `KMS_ERR_INVALID_INPUT`.
 
-The ABI minor version goes from 0 to 1: the change only adds functions. The
-Dart bindings look up every symbol when they load, so they now require 3.1 or
-later and say so, where an older library would fail on a missing symbol. The
-Swift package and the JNI bridge check the major only.
+The new functions increase the ABI version from 3.0 to 3.1. The Swift
+package and JNI bridge check only the major version.
 
 ## Wrappers
 
 - **Swift.** `L1Scheme` and `Kms.l1PublicKey`, `l1Address`, `l1AuthorizeTx`
   and `l1VerifyTx`.
-- **Dart.** `Kms.l1PublicKey`, `l1Address`, `l1AuthorizeTx` and `l1VerifyTx`,
-  with the scheme as its tag. A tag outside 0 to 255 or an index outside 0 to
-  2^31 - 1 is refused in Dart: `dart:ffi` would truncate it. The FFI surface check requires a Dart binding
-  for every function of `kms.h`.
 - **JVM.** Not in this change. The JNI bridge and the Kotlin functions are a
   follow-up.
 
-The wrappers return `false` for an empty authorization themselves, so that no
-zero-length buffer crosses the boundary. A wrong-length key or hash is refused
-before the call.
+Swift returns `false` for an empty authorization and checks key and hash
+lengths before calling C.
 
 ## What is not here
 
@@ -75,11 +68,6 @@ WASM builds. They also cover the sizing calls (which must not sign, shown by
 passing an invalid mnemonic), the edges of the output buffer, unknown tags,
 NULL pointers, an account index of 2^31, text that is not UTF-8, and the
 split between an invalid authorization and one that cannot be judged.
-
-The Dart tests replay the keys and addresses of the eight cases, and sign and
-verify under the two 128f schemes; they do not compare the authorization
-digests. Dart is not installed where this change was written: CI is the first
-run of the Dart code.
 
 The Swift wrapper was built against the library and run over the same eight
 cases by hand. The package has no test target.

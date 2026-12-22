@@ -33,7 +33,7 @@ pub fn felt_to_kms(f: &Felt) -> KmsFelt {
 ///
 /// `Felt::from_bytes_be_slice` reduces values `>= p` to a different field
 /// element. Language bindings that stuff raw 32-byte keys into `KmsFelt`
-/// (JNI / Swift / Dart) would otherwise sign or prove with a key the caller
+/// (JNI / Swift) would otherwise sign or prove with a key the caller
 /// did not intend. The hex/bytes parsers already reject this (M-25); every
 /// struct-passing entry point must use this checked decoder (H-3).
 ///

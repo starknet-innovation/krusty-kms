@@ -208,4 +208,4 @@ soft limit;
 `generate_candidates` leaves the function-size baseline. No baseline grows,
 and the registry and decoder keep their tests in sibling `tests.rs` files to
 stay under the soft limit.
-FFI is unchanged; a C/Swift/Dart registry surface is a follow-up.
+FFI is unchanged; a C/Swift registry surface is a follow-up.

@@ -2,7 +2,7 @@
  *
  * Why this exists: JNI's GetStringUTFChars returns *modified* UTF-8 (CESU-8),
  * which encodes non-BMP code points as 6-byte surrogate pairs and U+0000 as
- * the overlong sequence 0xC0 0x80. Rust, Swift, and Dart all hand the KMS core
+ * the overlong sequence 0xC0 0x80. Rust and Swift both hand the KMS core
  * standard UTF-8, so a JVM caller using modified UTF-8 derives DIFFERENT keys
  * from the same passphrase — a cross-platform funds-availability divergence.
  *

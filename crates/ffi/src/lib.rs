@@ -1,8 +1,7 @@
 //! C ABI shared library for Krusty KMS.
 //!
 //! Produces `libkms.{so,dylib,dll}` implementing the full FFI surface consumed
-//! by language wrapper packages (Go, Python, Swift, Rust, JVM, C, Dart,
-//! TypeScript).
+//! by language wrapper packages (Go, Python, Swift, Rust, JVM, C, TypeScript).
 //!
 //! # Safety
 //!
