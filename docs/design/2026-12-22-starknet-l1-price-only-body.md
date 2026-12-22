@@ -65,7 +65,10 @@ stay until the next major version removes them.
 
 - **The old types do what they did.** They encode, decode, hash and refuse as
   in 4.3.0. The rules, the encoding of the shared fields and the handling of
-  the two lists are the same code for both formats.
+  the two lists are the same code for both formats. That shared code takes
+  `l1_transaction.rs` from 348 lines to 394, over the 350 above which the
+  file-size baseline lists a file, so it is now listed. The old types are in
+  `with_priority.rs`, which their removal deletes.
 - **No conversion is offered.** `price` was the most a transaction paid and is
   now what it pays, so a caller chooses it again.
 - **Generic types were not used.** A `L1Transaction<B = L1ActionBody>` would
