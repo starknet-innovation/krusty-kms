@@ -31,9 +31,12 @@ BLAKE2s-256 of `u32le(10)`, `SNPQ/TX/v0`, the network's id and the body, and
 the action, the policy, the metadata and the signed transaction's two lists
 are as the earlier note gives them. A body is 16 bytes shorter.
 
-- **`krusty-kms`.** `L1ActionBody` loses its `priority` field. `encode`,
-  `decode`, `check` and `tx_hash` lose the rule "a priority above the price".
+- **`krusty-kms`.** Two new types have the new format: `L1TransactionBody`,
+  with `encode`, `decode`, `check` and `tx_hash`, and `L1SignedTransaction`,
+  with `encode` and `decode`. They have no `priority` and no rule on one.
   `price` is documented as what the transaction pays, not a ceiling.
+  `L1ActionBody` and `L1Transaction` keep the format of 4.3.0 and are
+  deprecated. See Compatibility.
 - **WASM.** The `L1TransactionBody` object loses `priority`. An object that
   still has one is refused as a field the shape does not name, like any
   other: it is not signed for with the field dropped.
@@ -42,9 +45,9 @@ are as the earlier note gives them. A body is 16 bytes shorter.
 
 The reference kept the version byte at 1 and the hash tag at `SNPQ/TX/v0`,
 so nothing in the bytes says which of the two formats a body is in, and
-Krusty does not try to tell them apart. It reads and writes the new format
-only. The earlier format is in no release of Krusty, and bytes or signatures
-made for it are to be discarded, as the reference asks of its own users.
+Krusty does not try to tell them apart: the type a caller names decides the
+format. Bytes or signatures made for the earlier format are to be discarded,
+as the reference asks of its own users.
 
 ## What a node checks that Krusty does not
 
@@ -55,20 +58,27 @@ the node.
 
 ## Compatibility
 
-`L1ActionBody` and `L1Transaction` are in no released version of the crates:
-they are in the notes of 4.3.0, which is prepared (#356) and not tagged, and
-crates.io and npm are at 4.2.0 on 22 December 2026. The WASM exports that take a body are
-under Unreleased. So this breaks no release, as long as it lands before
-4.3.0 is tagged or published. It does break code written against `main`: a
-Rust caller removes the field, and a JavaScript caller removes the property.
-The semver check compares with `main`, which has the field, so it reports
-the removal: a maintainer decides whether that is accepted for a type no
-release has.
+Krusty 4.3.0 is on crates.io with `L1ActionBody`, which has a public
+`priority` field, and `L1Transaction`, which holds one. Removing the field
+would break that release, so the new format has new types and the old ones
+stay until the next major version removes them.
 
-The 4.3.0 notes in `CHANGELOG.md` said a priority above the price is
-refused. This change removes that sentence, since 4.3.0 is not tagged: a tag
-on a commit that has this change then describes what it ships. Whether this
-lands before the tag is the maintainer's call.
+- **The old types do what they did.** They encode, decode, hash and refuse as
+  in 4.3.0. The rules, the encoding of the shared fields and the handling of
+  the two lists are the same code for both formats.
+- **No conversion is offered.** `price` was the most a transaction paid and is
+  now what it pays, so a caller chooses it again.
+- **Generic types were not used.** A `L1Transaction<B = L1ActionBody>` would
+  leave existing calls to `L1Transaction::decode` without a type to infer.
+- **WASM breaks no release.** npm's 4.3.0 was built from the tagged commit,
+  before the exports that take a body, so their object changes in place.
+
+An authorization of an old body can authorize something else. The version byte
+and the hash tag did not change, so the network cannot tell an old body's
+hash from a new one's, and some bytes are a body in both formats: the
+priority's first bytes are read as an action. A test builds one that pays
+different accounts in each. Hence the deprecated type's advice not to sign
+its hash.
 
 ## Verification
 
@@ -83,7 +93,10 @@ lands before the tag is the maintainer's call.
 - The tests that edit a byte at a position move by the sixteen bytes, and
   the layout tests write the new layout out.
 - One native test holds that the earlier encoding of the first vector, with
-  its priority, is refused.
+  its priority, is refused by the new type.
+- The deprecated types are held to what 4.3.0 was: the hash of each of its 13
+  vectors, the two hashes the reference pinned then, and the digests of its
+  three signed transactions.
 - The three digests that pin Krusty's signed transactions are Krusty's own
   and were recomputed. They are not checked against the reference.
 - The fixture was not run back through the reference itself after this

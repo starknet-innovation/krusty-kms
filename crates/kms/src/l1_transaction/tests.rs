@@ -26,12 +26,12 @@ struct Fixture {
     vectors: BTreeMap<String, Vector>,
 }
 
-fn address(byte: u8) -> [u8; L1_HASH_BYTES] {
+pub(super) fn address(byte: u8) -> [u8; L1_HASH_BYTES] {
     [byte; L1_HASH_BYTES]
 }
 
-fn body(action: L1Action) -> L1ActionBody {
-    L1ActionBody {
+fn body(action: L1Action) -> L1TransactionBody {
+    L1TransactionBody {
         sender: address(0xaa),
         nonce: 7,
         price: 2_000_000_000,
@@ -40,14 +40,14 @@ fn body(action: L1Action) -> L1ActionBody {
     }
 }
 
-fn with_metadata(metadata: [u8; 32], body: L1ActionBody) -> L1ActionBody {
-    L1ActionBody {
+fn with_metadata(metadata: [u8; 32], body: L1TransactionBody) -> L1TransactionBody {
+    L1TransactionBody {
         metadata: Some(metadata),
         ..body
     }
 }
 
-fn one_transfer() -> L1ActionBody {
+fn one_transfer() -> L1TransactionBody {
     body(L1Action::Transfers {
         triplet: 0,
         transfers: vec![L1Transfer {
@@ -77,7 +77,7 @@ fn row(guardian_required: bool, owner_threshold: u8, delay: u8) -> L1Triplet {
     }
 }
 
-fn change(triplet: u8, policy: L1AccountPolicy) -> L1ActionBody {
+fn change(triplet: u8, policy: L1AccountPolicy) -> L1TransactionBody {
     body(L1Action::ChangePolicy { triplet, policy })
 }
 
@@ -138,12 +138,12 @@ fn guardian_only_policy() -> L1AccountPolicy {
     }
 }
 
-fn alert(tag: u8) -> L1ActionBody {
+fn alert(tag: u8) -> L1TransactionBody {
     body(L1Action::Alert(L1Delay::from_tag(tag).unwrap()))
 }
 
 /// The fixture's bodies, by name.
-fn cases() -> Vec<(&'static str, L1ActionBody)> {
+pub(super) fn cases() -> Vec<(&'static str, L1TransactionBody)> {
     let sixteen = (1..=16)
         .map(|i| L1Transfer {
             recipient: address(i),
@@ -155,7 +155,7 @@ fn cases() -> Vec<(&'static str, L1ActionBody)> {
         ("one_transfer", one_transfer()),
         (
             "sixteen_transfers",
-            L1ActionBody {
+            L1TransactionBody {
                 nonce: u64::MAX,
                 price: u128::MAX,
                 ..body(L1Action::Transfers {
@@ -202,7 +202,11 @@ fn bodies_encode_hash_and_decode_as_the_second_implementation_does() {
             vector.tx_hash,
             "{name}"
         );
-        assert_eq!(L1ActionBody::decode(&encoding).unwrap(), body, "{name}");
+        assert_eq!(
+            L1TransactionBody::decode(&encoding).unwrap(),
+            body,
+            "{name}"
+        );
     }
 }
 
@@ -266,7 +270,7 @@ fn a_policy_is_laid_out_field_by_field() {
 /// bytes, and its hash on network 42 at two triplet positions.
 #[test]
 fn the_body_the_reference_pins_has_its_bytes_and_hashes() {
-    let transfer = |triplet| L1ActionBody {
+    let transfer = |triplet| L1TransactionBody {
         sender: address(0x11),
         nonce: 7,
         price: 5,

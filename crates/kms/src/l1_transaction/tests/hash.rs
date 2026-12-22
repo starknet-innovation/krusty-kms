@@ -2,7 +2,7 @@
 
 use super::*;
 
-fn hash(body: &L1ActionBody) -> [u8; 32] {
+fn hash(body: &L1TransactionBody) -> [u8; 32] {
     body.tx_hash(1).unwrap()
 }
 

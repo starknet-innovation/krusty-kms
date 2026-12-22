@@ -26,7 +26,7 @@ fn with_metadata_cut_short() -> Vec<u8> {
 
 fn refuses(malformed: &[(Vec<u8>, &str)]) {
     for (bytes, why) in malformed {
-        let error = L1ActionBody::decode(bytes).unwrap_err();
+        let error = L1TransactionBody::decode(bytes).unwrap_err();
         assert!(
             matches!(error, KmsError::DeserializationError(_)),
             "{error}"
@@ -136,12 +136,15 @@ fn decoding_is_canonical_and_never_panics() {
     for (name, body) in cases() {
         let valid = body.encode().unwrap();
         for end in 0..valid.len() {
-            assert!(L1ActionBody::decode(&valid[..end]).is_err(), "{name} {end}");
+            assert!(
+                L1TransactionBody::decode(&valid[..end]).is_err(),
+                "{name} {end}"
+            );
         }
         for at in 0..valid.len() {
             for byte in 0..=255 {
                 let bytes = with_byte(&valid, at, byte);
-                if let Ok(decoded) = L1ActionBody::decode(&bytes) {
+                if let Ok(decoded) = L1TransactionBody::decode(&bytes) {
                     assert_eq!(decoded.encode().unwrap(), bytes, "{name} {at}");
                 }
             }

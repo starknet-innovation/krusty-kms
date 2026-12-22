@@ -3,7 +3,7 @@
 //!
 //! A transaction is an *action* an account sends: transfers, a new policy
 //! for the account, or an alert. Its body is what the signers approve.
-//! [`L1ActionBody::tx_hash`] is the 32-byte hash that
+//! [`L1TransactionBody::tx_hash`] is the 32-byte hash that
 //! [`l1_authorize_tx`](crate::l1_authorize_tx) signs, and the hash the
 //! network knows the transaction by.
 //!
@@ -37,12 +37,12 @@
 //! The network's id is not in the body. It is in the hash, so a signature
 //! for one network is not valid on another, but the body's bytes do not say
 //! which network they are for: the caller gives it to
-//! [`L1ActionBody::tx_hash`].
+//! [`L1TransactionBody::tx_hash`].
 //!
 //! # What is checked
 //!
-//! [`L1ActionBody::encode`] and [`L1ActionBody::decode`] hold a body to the
-//! same rules, so a body that encodes is one that decodes, and the reverse.
+//! [`L1TransactionBody::encode`] and [`L1TransactionBody::decode`] hold a body
+//! to the same rules, so a body that encodes is one that decodes, and the reverse.
 //! These are rules that need no state and no parameter of the network:
 //!
 //! - a transfer or a policy change names a triplet below [`L1_MAX_TRIPLETS`];
@@ -66,21 +66,30 @@
 //!
 //! # Signed transaction
 //!
-//! [`L1Transaction`] is a body followed by two lists of authorizations,
+//! [`L1SignedTransaction`] is a body followed by two lists of authorizations,
 //! the sender's then the guardian's. Its documentation gives the layout
 //! and the rules.
+//!
+//! # The format of 4.3.0
+//!
+//! Krusty 4.3.0 released this body with a `priority` after the price, which
+//! the network has since dropped. Its types, `L1ActionBody` and
+//! `L1Transaction`, still read and write that format and are deprecated: a
+//! node reads the format above and not theirs. Both formats have the same
+//! version byte and hash tag, so nothing in the bytes tells them apart.
 //!
 //! # Provisional
 //!
 //! The format tracks the network's reference implementation, the
-//! `starknet-pq-ledger-core` crate, which is not released. The version byte is still 1.
-//! The hash tag is `SNPQ/TX/v0`. If the format changes again, so does this
+//! `starknet-pq-ledger-core` crate, which is not released. The version byte
+//! is still 1. The hash tag is `SNPQ/TX/v0`. If the format changes again, so does this
 //! module.
 
 mod codec;
 mod policy;
 mod signed;
 mod triplet;
+mod with_priority;
 
 #[cfg(test)]
 mod tests;
@@ -89,8 +98,10 @@ use ::blake2::{Blake2s256, Digest};
 use codec::{malformed, over_cap, write_list, write_option, Reader};
 use krusty_kms_common::{KmsError, Result};
 pub use policy::{L1AccountPolicy, L1LogicalKey, L1PublicKey};
-pub use signed::L1Transaction;
+pub use signed::L1SignedTransaction;
 pub use triplet::{L1Delay, L1Triplet};
+#[allow(deprecated)]
+pub use with_priority::{L1ActionBody, L1Transaction};
 
 /// Bytes of an address and a transaction hash.
 pub(crate) const L1_HASH_BYTES: usize = 32;
@@ -155,7 +166,7 @@ pub enum L1Action {
 /// What an account signs to send an action. See the module documentation for
 /// the encoding and the rules a body is held to.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct L1ActionBody {
+pub struct L1TransactionBody {
     /// The account that pays, and whose nonce the transaction uses.
     pub sender: [u8; 32],
     /// The sender's nonce this transaction expects.
@@ -197,18 +208,91 @@ fn transfers_broken_rule(sender: &[u8; 32], transfers: &[L1Transfer]) -> Option<
         .then(|| "recipients that do not strictly increase".into())
 }
 
-impl L1ActionBody {
+/// The first rule that `action`, sent by `sender`, breaks.
+fn action_broken_rule(sender: &[u8; 32], action: &L1Action) -> Option<String> {
+    match action {
+        L1Action::Transfers { triplet, transfers } => {
+            triplet_out_of_range(*triplet).or_else(|| transfers_broken_rule(sender, transfers))
+        }
+        L1Action::ChangePolicy { triplet, policy } => {
+            triplet_out_of_range(*triplet).or_else(|| policy.broken_rule(sender))
+        }
+        L1Action::Alert(level) => (!level.is_alert_level())
+            .then(|| "an alert level that is not zero or two hours to two weeks".into()),
+    }
+}
+
+/// The error of a body to encode that breaks `rule`, if it breaks one.
+fn unbroken(rule: Option<String>) -> Result<()> {
+    match rule {
+        None => Ok(()),
+        Some(rule) => Err(KmsError::SerializationError(format!(
+            "Starknet L1 transaction: {rule}"
+        ))),
+    }
+}
+
+/// The encoding of a body with these fields, whatever rule it breaks.
+/// `prices` is the price alone, or in the format of 4.3.0 the price and the
+/// priority. A list longer than 255 items would not be written whole.
+fn write_body(
+    sender: &[u8; 32],
+    nonce: u64,
+    prices: &[u128],
+    action: &L1Action,
+    metadata: Option<&[u8; 32]>,
+) -> Vec<u8> {
+    let mut out = Vec::with_capacity(128);
+    out.push(VERSION);
+    out.extend_from_slice(sender);
+    out.extend_from_slice(&nonce.to_le_bytes());
+    for price in prices {
+        out.extend_from_slice(&price.to_le_bytes());
+    }
+    match action {
+        L1Action::Transfers { triplet, transfers } => {
+            out.extend_from_slice(&[ACTION_TRANSFERS, *triplet]);
+            write_list(&mut out, transfers, |out, transfer| {
+                out.extend_from_slice(&transfer.recipient);
+                out.extend_from_slice(&transfer.amount.to_le_bytes());
+            });
+        }
+        L1Action::ChangePolicy { triplet, policy } => {
+            out.extend_from_slice(&[ACTION_CHANGE_POLICY, *triplet]);
+            policy.write(&mut out);
+        }
+        L1Action::Alert(level) => out.extend_from_slice(&[ACTION_ALERT, level.tag()]),
+    }
+    write_option(&mut out, metadata, |out, metadata| {
+        out.extend_from_slice(metadata);
+    });
+    out
+}
+
+/// Reads the version byte, which must be [`VERSION`].
+fn read_version(reader: &mut Reader<'_>) -> Result<()> {
+    match reader.u8()? {
+        VERSION => Ok(()),
+        version => Err(malformed(format!("version {version}, not {VERSION}"))),
+    }
+}
+
+/// The hash, on the network with the id `network`, of the body with that
+/// encoding.
+fn hash_of_encoding(network: u64, encoding: &[u8]) -> [u8; 32] {
+    Blake2s256::new()
+        .chain_update((TX_HASH_TAG.len() as u32).to_le_bytes())
+        .chain_update(TX_HASH_TAG)
+        .chain_update(network.to_le_bytes())
+        .chain_update(encoding)
+        .finalize()
+        .into()
+}
+
+impl L1TransactionBody {
     /// The first rule of the module documentation that the body breaks.
     fn broken_rule(&self) -> Option<String> {
-        match &self.action {
-            L1Action::Transfers { triplet, transfers } => triplet_out_of_range(*triplet)
-                .or_else(|| transfers_broken_rule(&self.sender, transfers)),
-            L1Action::ChangePolicy { triplet, policy } => {
-                triplet_out_of_range(*triplet).or_else(|| policy.broken_rule(&self.sender))
-            }
-            L1Action::Alert(level) => (!level.is_alert_level())
-                .then(|| "an alert level that is not zero or two hours to two weeks".into()),
-        }
+        action_broken_rule(&self.sender, &self.action)
     }
 
     /// Whether the body keeps the rules the module documentation lists.
@@ -217,12 +301,7 @@ impl L1ActionBody {
     ///
     /// [`KmsError::SerializationError`] naming the first rule broken.
     pub fn check(&self) -> Result<()> {
-        match self.broken_rule() {
-            None => Ok(()),
-            Some(rule) => Err(KmsError::SerializationError(format!(
-                "Starknet L1 transaction: {rule}"
-            ))),
-        }
+        unbroken(self.broken_rule())
     }
 
     /// The body's canonical encoding. The network's id is not part of it.
@@ -238,29 +317,13 @@ impl L1ActionBody {
     /// The encoding, whatever rule the body breaks. A list longer than 255
     /// items would not be written whole: [`Self::encode`] checks first.
     fn write(&self) -> Vec<u8> {
-        let mut out = Vec::with_capacity(128);
-        out.push(VERSION);
-        out.extend_from_slice(&self.sender);
-        out.extend_from_slice(&self.nonce.to_le_bytes());
-        out.extend_from_slice(&self.price.to_le_bytes());
-        match &self.action {
-            L1Action::Transfers { triplet, transfers } => {
-                out.extend_from_slice(&[ACTION_TRANSFERS, *triplet]);
-                write_list(&mut out, transfers, |out, transfer| {
-                    out.extend_from_slice(&transfer.recipient);
-                    out.extend_from_slice(&transfer.amount.to_le_bytes());
-                });
-            }
-            L1Action::ChangePolicy { triplet, policy } => {
-                out.extend_from_slice(&[ACTION_CHANGE_POLICY, *triplet]);
-                policy.write(&mut out);
-            }
-            L1Action::Alert(level) => out.extend_from_slice(&[ACTION_ALERT, level.tag()]),
-        }
-        write_option(&mut out, self.metadata.as_ref(), |out, metadata| {
-            out.extend_from_slice(metadata);
-        });
-        out
+        write_body(
+            &self.sender,
+            self.nonce,
+            &[self.price],
+            &self.action,
+            self.metadata.as_ref(),
+        )
     }
 
     /// The body that `bytes` encode: all of them, in canonical form. Takes
@@ -281,10 +344,7 @@ impl L1ActionBody {
 
     /// The body at the reader, held to the rules.
     fn read(reader: &mut Reader<'_>) -> Result<Self> {
-        let version = reader.u8()?;
-        if version != VERSION {
-            return Err(malformed(format!("version {version}, not {VERSION}")));
-        }
+        read_version(reader)?;
         let body = Self {
             sender: reader.array()?,
             nonce: reader.u64()?,
@@ -309,13 +369,7 @@ impl L1ActionBody {
     ///
     /// As [`Self::check`].
     pub fn tx_hash(&self, network: u64) -> Result<[u8; 32]> {
-        Ok(Blake2s256::new()
-            .chain_update((TX_HASH_TAG.len() as u32).to_le_bytes())
-            .chain_update(TX_HASH_TAG)
-            .chain_update(network.to_le_bytes())
-            .chain_update(self.encode()?)
-            .finalize()
-            .into())
+        Ok(hash_of_encoding(network, &self.encode()?))
     }
 }
 

@@ -4,20 +4,23 @@ All notable changes to the published Rust crates are documented here.
 
 ## [Unreleased]
 
-### Changed
+### Deprecated
 
-- The body of a Starknet L1 transaction has a price and no priority, as the
-  network's reference implementation since its #648: `L1ActionBody` loses
-  its `priority` field and the rule that a priority is at most the price,
-  and the `L1TransactionBody` object of the WASM exports loses `priority` (an
-  object that still has one is refused). A body is 16 bytes shorter and
-  every hash changes. The version byte and the hash tag do not. No released
-  version has the earlier format, and the 4.3.0 notes below, not yet
-  tagged, no longer mention a priority. See
-  `docs/design/2026-12-22-starknet-l1-price-only-body.md`.
+- `L1ActionBody` and `L1Transaction` in `krusty-kms`, for `L1TransactionBody`
+  and `L1SignedTransaction` below. They keep the format of 4.3.0, whose body
+  has a `priority`, and no node reads it since the network's reference
+  implementation dropped the field (its #648). Do not sign a hash of
+  `L1ActionBody`: the two formats share a version byte and a hash tag, and
+  some bytes are a body in both.
 
 ### Added
 
+- `L1TransactionBody` and `L1SignedTransaction` in `krusty-kms`: the body of a
+  Starknet L1 transaction and the signed transaction in the network's current
+  format, with a price and no priority. The body pays exactly its price. It is
+  16 bytes shorter than the body of 4.3.0 and every hash differs; the other
+  fields, the rules on them and the functions are the same. See
+  `docs/design/2026-12-22-starknet-l1-price-only-body.md`.
 - C ABI functions `kms_l1_authorization_len`, `kms_l1_public_key`,
   `kms_l1_address`, `kms_l1_authorize_tx` and `kms_l1_verify_tx` for Starknet
   L1 keys, addresses and transaction authorizations, and their Swift and Dart wrappers.
@@ -27,7 +30,7 @@ All notable changes to the published Rust crates are documented here.
   canonical encoding of the body of a Starknet L1 transaction and the hash
   `authorizeL1Transaction` signs, for a body given as a plain object (the
   `L1TransactionBody` of the TypeScript declarations). The object has the
-  field names of `L1ActionBody` and the types under it, with three
+  field names of the Rust `L1TransactionBody` and the types under it, with three
   exceptions the design note lists; large integers and the network id are
   decimal strings; a field the shape does not name, and anything that is not
   plain data, is refused. See
@@ -98,7 +101,8 @@ All notable changes to the published Rust crates are documented here.
   body's bytes. Encoding and decoding hold a body to the rules the network
   applies with no state and no network parameter. Among them, no transfer
   pays the sender and the recipients strictly increase as 32-byte strings,
-  so none repeats. A transfer may name no recipient. The hash is BLAKE2s-256 of `u32le(10)`, `SNPQ/TX/v0`,
+  so none repeats. A transfer may name no recipient. A priority above the
+  price is refused. The hash is BLAKE2s-256 of `u32le(10)`, `SNPQ/TX/v0`,
   the network's id and the body. The format is provisional: it tracks the network's
   unreleased reference implementation and changes if that does.
 
