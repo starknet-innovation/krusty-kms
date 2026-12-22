@@ -1312,6 +1312,9 @@ JNIEXPORT jbyteArray JNICALL Java_io_krustykms_KmsNative_l1AuthorizeTx(
     return result;
 }
 
+/* Above the longest authorization of any scheme (17121 bytes, the two 128f). */
+#define L1_VERIFY_COPY_CAP 32768
+
 JNIEXPORT jboolean JNICALL Java_io_krustykms_KmsNative_l1VerifyTx(
     JNIEnv *env, jclass cls, jbyteArray authorization, jbyteArray txHash) {
     (void)cls;
@@ -1321,7 +1324,11 @@ JNIEXPORT jboolean JNICALL Java_io_krustykms_KmsNative_l1VerifyTx(
         throw_kms_error(env, KMS_ERR_NULL_POINTER);
         return JNI_FALSE;
     }
+    /* No authorization is longer than L1_VERIFY_COPY_CAP - 1 bytes, and the
+     * library refuses a wrong length before it reads further: a longer array
+     * is cut to the cap, which is still a wrong length, not copied whole. */
     size_t len = (size_t)(*env)->GetArrayLength(env, authorization);
+    if (len > L1_VERIFY_COPY_CAP) len = L1_VERIFY_COPY_CAP;
     /* malloc(0) may return NULL: an empty authorization still goes to the library. */
     uint8_t *bytes = malloc(len > 0 ? len : 1);
     if (bytes == NULL) {

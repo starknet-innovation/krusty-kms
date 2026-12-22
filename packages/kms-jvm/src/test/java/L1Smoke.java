@@ -57,6 +57,9 @@ public final class L1Smoke {
 
         require(!Kms.l1VerifyTx(new byte[0], hash), "an empty authorization is not valid");
         require(!Kms.l1VerifyTx(new byte[] {3, 0}, hash), "a short authorization is not valid");
+        byte[] oversized = new byte[40000];
+        oversized[0] = 3;
+        require(!Kms.l1VerifyTx(oversized, hash), "an oversized authorization is not valid");
         requireCode(KMS_ERR_INVALID_INPUT, () -> Kms.l1VerifyTx(new byte[] {9, 0}, hash),
             "an unknown tag in an authorization");
         requireCode(KMS_ERR_INVALID_INPUT, () -> Kms.l1Address(scheme, new byte[31]),

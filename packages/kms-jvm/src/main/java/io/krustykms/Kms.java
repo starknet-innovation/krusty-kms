@@ -325,7 +325,8 @@ public final class Kms {
     // Starknet L1
     // ---------------------------------------------------------------------------
     // A public key, an address and a transaction hash are 32 bytes; another
-    // length is a KmsException. accountIndex is below 2^31.
+    // length is a KmsException with code 2 (invalid input), as is a negative
+    // accountIndex. A null scheme is a NullPointerException.
 
     /** The public key of account {@code accountIndex} under {@code scheme}. */
     public static byte[] l1PublicKey(
