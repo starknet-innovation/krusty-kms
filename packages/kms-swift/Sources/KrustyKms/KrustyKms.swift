@@ -778,7 +778,7 @@ extension Kms {
         }
     }
 
-    /// The public key of `scheme` for account `accountIndex`.
+    /// The public key of `scheme` for account `accountIndex` (below 2^31).
     public static func l1PublicKey(
         mnemonic: String,
         scheme: L1Scheme,

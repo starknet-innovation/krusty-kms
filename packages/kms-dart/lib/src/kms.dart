@@ -958,6 +958,14 @@ class Kms {
   // 2 SLH-BLAKE2s-128s, 3 SLH-BLAKE2s-128f, 4 SLH-DSA-SHA2-128f. A public key,
   // an address and a transaction hash are 32 bytes.
 
+  void _checkL1Scheme(int schemeTag) {
+    RangeError.checkValueInInterval(schemeTag, 0, 255, 'schemeTag');
+  }
+
+  void _checkL1Account(int accountIndex) {
+    RangeError.checkValueInInterval(accountIndex, 0, 0x7fffffff, 'accountIndex');
+  }
+
   Pointer<Uint8> _copy32(Uint8List bytes, String what) {
     if (bytes.length != 32) {
       throw ArgumentError.value(bytes.length, what, 'must be 32 bytes');
@@ -967,13 +975,15 @@ class Kms {
     return pointer;
   }
 
-  /// The public key of `schemeTag` for account `accountIndex`.
+  /// The public key of `schemeTag` for account `accountIndex` (below 2^31).
   Uint8List l1PublicKey(
     String mnemonic, {
     required int schemeTag,
     required int accountIndex,
     String passphrase = '',
   }) {
+    _checkL1Scheme(schemeTag);
+    _checkL1Account(accountIndex);
     final mnemonicNative = _toNativeUtf8Secret(mnemonic);
     final passphraseNative = _toNativeUtf8Secret(passphrase);
     final pOut = calloc<Uint8>(32);
@@ -991,6 +1001,7 @@ class Kms {
   /// The address of the account `publicKey` controls under the network's
   /// default account definition. Provisional, as the network's address is.
   Uint8List l1Address({required int schemeTag, required Uint8List publicKey}) {
+    _checkL1Scheme(schemeTag);
     final pKey = _copy32(publicKey, 'publicKey');
     final pOut = calloc<Uint8>(32);
     try {
@@ -1014,6 +1025,8 @@ class Kms {
     required Uint8List txHash,
     String passphrase = '',
   }) {
+    _checkL1Scheme(schemeTag);
+    _checkL1Account(accountIndex);
     final pLen = calloc<Size>();
     final pWritten = calloc<Size>();
     Pointer<Uint8> pHash = nullptr;

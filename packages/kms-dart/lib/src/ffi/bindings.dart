@@ -248,6 +248,8 @@ typedef _EncodeCalldataDart = int Function(
 class KmsBindings {
   // Version
   static const _abiMajor = 3;
+  // The Starknet L1 functions arrived in 3.1.
+  static const _abiMinMinor = 1;
   late final _GetAbiVersionDart _getAbiVersion;
   late final _GetVersionStringDart getVersionString;
 
@@ -333,9 +335,9 @@ class KmsBindings {
     _getAbiVersion = lib.lookupFunction<_GetAbiVersionC, _GetAbiVersionDart>(
         'kms_get_abi_version');
     final (major, minor) = getAbiVersion();
-    if (major != _abiMajor) {
+    if (major != _abiMajor || minor < _abiMinMinor) {
       throw KmsException(KmsException.errInternal,
-          'Krusty KMS native ABI $_abiMajor is required, found $major.$minor');
+          'Krusty KMS native ABI $_abiMajor.$_abiMinMinor or later in $_abiMajor.x is required, found $major.$minor');
     }
     getVersionString = lib
         .lookupFunction<_GetVersionStringC, _GetVersionStringDart>('kms_get_version_string');

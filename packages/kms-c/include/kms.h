@@ -204,10 +204,18 @@ int32_t kms_eth_sign(const KmsFelt* hash, const uint8_t eth_private_key_bytes[32
 
 /*
  * scheme_tag: 1 SLH-DSA-SHA2-128s, 2 SLH-BLAKE2s-128s, 3 SLH-BLAKE2s-128f,
- * 4 SLH-DSA-SHA2-128f. A public key, an address and a transaction hash are
- * 32 bytes. kms_l1_authorize_tx with out NULL, or out_len too small, writes
- * the needed length and signs nothing. kms_l1_verify_tx writes 1 or 0 to
- * out_valid, and fails with KMS_ERR_INVALID_INPUT for an unknown scheme tag.
+ * 4 SLH-DSA-SHA2-128f; another tag is KMS_ERR_INVALID_INPUT. A public key,
+ * an address and a transaction hash are 32 bytes. account_index is below
+ * 2^31; a larger one, like an invalid mnemonic, is KMS_ERR_CRYPTO.
+ *
+ * kms_l1_authorize_tx with out NULL (KMS_OK), or out_len too small
+ * (KMS_ERR_BUFFER_TOO_SMALL), writes the needed length to out_written if it
+ * is not NULL and signs nothing. That answer depends on scheme_tag alone: it
+ * does not say the mnemonic or the index is valid.
+ *
+ * kms_l1_verify_tx writes 1 or 0 to out_valid. 0 covers an empty
+ * authorization (NULL is accepted with length 0) and one of the wrong length.
+ * A first byte that is no scheme's tag is KMS_ERR_INVALID_INPUT.
  */
 int32_t kms_l1_authorization_len(uint8_t scheme_tag, size_t* out_len);
 int32_t kms_l1_public_key(const char* mnemonic, uint8_t scheme_tag, uint32_t account_index, const char* passphrase, uint8_t out[32]);

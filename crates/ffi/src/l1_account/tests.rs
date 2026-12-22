@@ -15,6 +15,12 @@ fn bytes32(value: &serde_json::Value) -> [u8; 32] {
         .unwrap()
 }
 
+fn authorization_len(tag: u8) -> usize {
+    let mut len = 0usize;
+    assert_eq!(unsafe { kms_l1_authorization_len(tag, &mut len) }, KMS_OK);
+    len
+}
+
 fn authorize(tag: u8, index: u32, passphrase: *const c_char, hash: &[u8; 32]) -> Vec<u8> {
     let mnemonic = CString::new(MNEMONIC).unwrap();
     let mut needed = 0usize;
@@ -148,7 +154,7 @@ fn l1_authorize_sizes_without_signing_and_reads_null_as_no_passphrase() {
         assert_eq!((rc, written), (KMS_ERR_BUFFER_TOO_SMALL, expected));
         assert!(short.iter().all(|&byte| byte == 0xaa));
     }
-    let mut out = vec![0u8; 17_121];
+    let mut out = vec![0u8; authorization_len(3)];
     let mut written = 0usize;
     let rc = unsafe {
         kms_l1_authorize_tx(
@@ -232,9 +238,14 @@ fn l1_refuses_null_pointers() {
         let rc = kms_l1_authorize_tx(null(), 1, 0, null(), HASH.as_ptr(), null_mut(), 0, &mut len);
         assert_eq!(rc, KMS_ERR_NULL_POINTER);
         assert_eq!(
-            kms_l1_verify_tx(null(), 0, HASH.as_ptr(), &mut valid),
+            kms_l1_verify_tx(null(), 1, HASH.as_ptr(), &mut valid),
             KMS_ERR_NULL_POINTER
         );
+        assert_eq!(
+            kms_l1_verify_tx(null(), 0, HASH.as_ptr(), &mut valid),
+            KMS_OK
+        );
+        assert_eq!(valid, 0);
         assert_eq!(
             kms_l1_verify_tx(HASH.as_ptr(), 32, null(), &mut valid),
             KMS_ERR_NULL_POINTER
@@ -244,7 +255,7 @@ fn l1_refuses_null_pointers() {
             KMS_ERR_NULL_POINTER
         );
     }
-    // A wrong-length output query still reports the length with no pointer to write it to.
+    // Sizing with nowhere to write the length is still not a crash.
     let rc = unsafe {
         kms_l1_authorize_tx(
             mnemonic.as_ptr(),
@@ -294,5 +305,89 @@ fn l1_verify_tells_invalid_from_cannot_judge() {
                 "tag {unknown} len {len}"
             );
         }
+    }
+}
+
+/// The edges of the output buffer: nothing is written past `out_len`, and a
+/// NULL `out_written` is not written to.
+#[test]
+fn l1_authorize_respects_the_buffer_it_is_given() {
+    let mnemonic = CString::new(MNEMONIC).unwrap();
+    let needed = authorization_len(3);
+    let expected = authorize(3, 0, null(), &HASH);
+
+    // A larger buffer: the tail is untouched, and no length pointer is needed.
+    let mut out = vec![0xaau8; needed + 16];
+    let rc = unsafe {
+        kms_l1_authorize_tx(
+            mnemonic.as_ptr(),
+            3,
+            0,
+            null(),
+            HASH.as_ptr(),
+            out.as_mut_ptr(),
+            out.len(),
+            null_mut(),
+        )
+    };
+    assert_eq!(rc, KMS_OK);
+    assert_eq!(out[..needed], expected[..]);
+    assert!(out[needed..].iter().all(|&byte| byte == 0xaa));
+
+    let mut short = vec![0xaau8; needed - 1];
+    let rc = unsafe {
+        kms_l1_authorize_tx(
+            mnemonic.as_ptr(),
+            3,
+            0,
+            null(),
+            HASH.as_ptr(),
+            short.as_mut_ptr(),
+            short.len(),
+            null_mut(),
+        )
+    };
+    assert_eq!(rc, KMS_ERR_BUFFER_TOO_SMALL);
+    assert!(short.iter().all(|&byte| byte == 0xaa));
+}
+
+/// What the core refuses comes back as an error: an account index of 2^31,
+/// and text that is not UTF-8. Sizing does not look at the index.
+#[test]
+fn l1_refuses_a_hardened_index_and_text_that_is_not_utf8() {
+    let mnemonic = CString::new(MNEMONIC).unwrap();
+    let not_utf8 = CString::new(vec![0xffu8, 0xfe]).unwrap();
+    let mut key = [0u8; 32];
+    let mut out = vec![0u8; authorization_len(3)];
+    let mut written = 0usize;
+    unsafe {
+        let rc = kms_l1_public_key(mnemonic.as_ptr(), 3, 1 << 31, null(), key.as_mut_ptr());
+        assert_eq!(rc, KMS_ERR_CRYPTO);
+        let rc = kms_l1_public_key(not_utf8.as_ptr(), 3, 0, null(), key.as_mut_ptr());
+        assert_eq!(rc, KMS_ERR_INVALID_INPUT);
+        let rc = kms_l1_public_key(mnemonic.as_ptr(), 3, 0, not_utf8.as_ptr(), key.as_mut_ptr());
+        assert_eq!(rc, KMS_ERR_INVALID_INPUT);
+        let rc = kms_l1_authorize_tx(
+            mnemonic.as_ptr(),
+            3,
+            1 << 31,
+            null(),
+            HASH.as_ptr(),
+            out.as_mut_ptr(),
+            out.len(),
+            &mut written,
+        );
+        assert_eq!(rc, KMS_ERR_CRYPTO);
+        let rc = kms_l1_authorize_tx(
+            mnemonic.as_ptr(),
+            3,
+            1 << 31,
+            null(),
+            HASH.as_ptr(),
+            null_mut(),
+            0,
+            &mut written,
+        );
+        assert_eq!((rc, written), (KMS_OK, out.len()));
     }
 }

@@ -23,12 +23,12 @@ serde_json = { workspace = true }
 sha3 = "0.12"
 zeroize = { workspace = true }
 
+[dev-dependencies]
+sha2 = { workspace = true }
+
 [lints.clippy]
 # This crate is itself the raw-pointer boundary, so `&raw` conversions do not
 # improve readability at the ABI call sites.
 borrow_as_ptr = "allow"
 dbg_macro = "deny"
 todo = "deny"
-
-[dev-dependencies]
-sha2.workspace = true

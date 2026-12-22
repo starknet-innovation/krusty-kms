@@ -178,10 +178,10 @@ void main() {
       kms = Kms.instance;
     });
 
-    test('getAbiVersion returns (3, 0)', () {
+    test('getAbiVersion returns (3, 1)', () {
       final (major, minor) = kms.getAbiVersion();
       expect(major, equals(3));
-      expect(minor, equals(0));
+      expect(minor, equals(1));
     });
 
     test('getVersionString is non-empty', () {
@@ -360,9 +360,12 @@ void main() {
     });
   });
 
-  group('Starknet L1', () {
+  group('Starknet L1', skip: hasLib ? null : 'KMS_LIB_PATH not set', () {
     late Kms kms;
-    setUpAll(() => kms = Kms.open(Platform.environment['KMS_LIB_PATH']!));
+
+    setUp(() {
+      kms = Kms.instance;
+    });
 
     const mnemonic =
         'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
@@ -370,12 +373,14 @@ void main() {
           for (var i = 0; i < text.length; i += 2)
             int.parse(text.substring(i, i + 2), radix: 16)
         ]);
-    final vectors = (jsonDecode(File(
+    // Read when a test runs, from the package directory, where `dart test` runs.
+    List<Map<String, dynamic>> readVectors() => (jsonDecode(File(
                 '../../crates/kms/tests/fixtures/l1_account_mnemonic_vectors.json')
             .readAsStringSync()) as List)
         .cast<Map<String, dynamic>>();
 
     test('keys and addresses match the kms vectors under each scheme', () {
+      final vectors = readVectors();
       expect(vectors.length, equals(8));
       for (final vector in vectors) {
         final key = kms.l1PublicKey(
@@ -392,7 +397,7 @@ void main() {
 
     test('an authorization verifies on its hash and on no other', () {
       // The two 128f schemes only: a 128s signature is slow in a debug build.
-      for (final vector in vectors.where((v) => v['tag'] == 3 || v['tag'] == 4)) {
+      for (final vector in readVectors().where((v) => v['tag'] == 3 || v['tag'] == 4)) {
         final hash = unhex(vector['tx_hash'] as String);
         final authorization = kms.l1AuthorizeTx(
           mnemonic,
@@ -412,8 +417,9 @@ void main() {
 
     test('unknown tags and wrong lengths are refused', () {
       final hash = Uint8List(32);
-      final invalidInput = throwsA(isA<KmsException>()
-          .having((e) => e.code, 'code', KmsException.errInvalidInput));
+      // 2 is KMS_ERR_INVALID_INPUT in kms.h.
+      final invalidInput =
+          throwsA(isA<KmsException>().having((e) => e.code, 'code', 2));
       expect(() => kms.l1PublicKey(mnemonic, schemeTag: 9, accountIndex: 0), invalidInput);
       expect(() => kms.l1Address(schemeTag: 0, publicKey: hash), invalidInput);
       expect(
@@ -422,6 +428,15 @@ void main() {
       expect(kms.l1VerifyTx(authorization: Uint8List(0), txHash: hash), isFalse);
       expect(kms.l1VerifyTx(authorization: Uint8List.fromList([3, 0]), txHash: hash), isFalse);
       expect(() => kms.l1Address(schemeTag: 3, publicKey: Uint8List(31)), throwsArgumentError);
+      // Out of range for the C types: refused, not truncated to another scheme or account.
+      expect(() => kms.l1PublicKey(mnemonic, schemeTag: 257, accountIndex: 0), throwsArgumentError);
+      expect(() => kms.l1Address(schemeTag: -1, publicKey: hash), throwsArgumentError);
+      expect(
+          () => kms.l1PublicKey(mnemonic, schemeTag: 3, accountIndex: 0x100000000),
+          throwsArgumentError);
+      expect(
+          () => kms.l1PublicKey(mnemonic, schemeTag: 3, accountIndex: 0x80000000),
+          throwsArgumentError);
       expect(
           () => kms.l1AuthorizeTx(mnemonic,
               schemeTag: 3, accountIndex: 0, txHash: Uint8List(33)),

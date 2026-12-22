@@ -10,6 +10,8 @@
 //! The mnemonic and the passphrase are read in place from the caller's
 //! memory and are the caller's to wipe. A NULL or empty passphrase is none.
 //!
+//! An account index is below 2^31: a larger one is `KMS_ERR_CRYPTO`.
+//!
 //! Signing is slow next to an elliptic-curve signature, and slowest under
 //! the two 128s schemes: call it off the UI thread.
 
@@ -17,7 +19,9 @@ use std::ffi::c_char;
 use std::panic::catch_unwind;
 use std::slice;
 
-use krusty_kms::l1_account::{L1_ADDRESS_BYTES, L1_PUBLIC_KEY_BYTES, L1_TX_HASH_BYTES};
+use krusty_kms::l1_account::{
+    L1_ADDRESS_BYTES, L1_MAX_AUTHORIZATION_BYTES, L1_PUBLIC_KEY_BYTES, L1_TX_HASH_BYTES,
+};
 use krusty_kms::L1Scheme;
 
 use crate::error::*;
@@ -60,8 +64,9 @@ pub unsafe extern "C" fn kms_l1_authorization_len(scheme_tag: u8, out_len: *mut 
 /// The public key of `scheme_tag` for account `account_index`, derived from
 /// the mnemonic. `out` takes 32 bytes.
 ///
-/// `KMS_ERR_INVALID_INPUT` for a tag no scheme has, `KMS_ERR_CRYPTO` if the
-/// derivation fails, an invalid mnemonic included.
+/// `KMS_ERR_INVALID_INPUT` for a tag no scheme has and for a mnemonic or
+/// passphrase that is not UTF-8, `KMS_ERR_CRYPTO` if the derivation fails:
+/// an invalid mnemonic, or an account index of 2^31 or more.
 #[no_mangle]
 pub unsafe extern "C" fn kms_l1_public_key(
     mnemonic: *const c_char,
@@ -127,8 +132,16 @@ pub unsafe extern "C" fn kms_l1_address(
 ///
 /// The two-call pattern costs no signature: with `out` NULL, or `out_len`
 /// below the authorization's length, the length is written to
-/// `out_written` and nothing is signed (`KMS_OK` for NULL,
-/// `KMS_ERR_BUFFER_TOO_SMALL` otherwise). Signing is deterministic.
+/// `out_written` (if it is not NULL) and nothing is signed: `KMS_OK` for
+/// NULL, `KMS_ERR_BUFFER_TOO_SMALL` otherwise. That answer depends on the
+/// scheme alone. It does not say the mnemonic or the account index is
+/// valid: they are only parsed when signing. The sizing call still needs a
+/// non-NULL mnemonic and `tx_hash`.
+///
+/// When signing: `KMS_ERR_NULL_POINTER` for a NULL mnemonic or `tx_hash`,
+/// `KMS_ERR_INVALID_INPUT` for a tag no scheme has and for a mnemonic or
+/// passphrase that is not UTF-8, `KMS_ERR_CRYPTO` for an invalid mnemonic or
+/// an account index of 2^31 or more. Signing is deterministic.
 ///
 /// The signature says the key approved these 32 bytes. What they stand for
 /// is the caller's to check before calling.
@@ -180,7 +193,8 @@ pub unsafe extern "C" fn kms_l1_authorize_tx(
 /// `*out_valid` is 1 or 0.
 ///
 /// 0 is for an invalid signature and for a malformed authorization of a
-/// known scheme: empty, or of the wrong length for its tag.
+/// known scheme: empty (`authorization` may then be NULL), or of the wrong
+/// length for its tag.
 /// `KMS_ERR_INVALID_INPUT` is for a first byte that is the tag of no scheme
 /// this build has, whatever follows it, so that a later scheme's
 /// authorization is never called invalid.
@@ -195,10 +209,19 @@ pub unsafe extern "C" fn kms_l1_verify_tx(
     out_valid: *mut u8,
 ) -> i32 {
     catch_unwind(|| {
-        if authorization.is_null() || tx_hash.is_null() || out_valid.is_null() {
+        if tx_hash.is_null() || out_valid.is_null() {
             return KMS_ERR_NULL_POINTER;
         }
-        let authorization = slice::from_raw_parts(authorization, authorization_len);
+        if authorization_len == 0 {
+            *out_valid = 0;
+            return KMS_OK;
+        }
+        if authorization.is_null() {
+            return KMS_ERR_NULL_POINTER;
+        }
+        // Only the tag is read from an input longer than any authorization.
+        let readable = authorization_len.min(L1_MAX_AUTHORIZATION_BYTES + 1);
+        let authorization = slice::from_raw_parts(authorization, readable);
         let mut hash = [0u8; L1_TX_HASH_BYTES];
         hash.copy_from_slice(slice::from_raw_parts(tx_hash, L1_TX_HASH_BYTES));
         if let Some(&tag) = authorization.first() {
