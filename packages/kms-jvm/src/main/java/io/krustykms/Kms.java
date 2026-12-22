@@ -322,6 +322,44 @@ public final class Kms {
     }
 
     // ---------------------------------------------------------------------------
+    // Starknet L1
+    // ---------------------------------------------------------------------------
+    // A public key, an address and a transaction hash are 32 bytes; another
+    // length is a KmsException with code 2 (invalid input), as is a negative
+    // accountIndex. A null scheme is a NullPointerException.
+
+    /** The public key of account {@code accountIndex} under {@code scheme}. */
+    public static byte[] l1PublicKey(
+            String mnemonic, L1Scheme scheme, int accountIndex, String passphrase) {
+        return KmsNative.l1PublicKey(mnemonic, scheme.tag(), accountIndex, passphrase);
+    }
+
+    /** The address of the account a key controls. It commits to the scheme. Takes no secret. */
+    public static byte[] l1Address(L1Scheme scheme, byte[] publicKey) {
+        return KmsNative.l1Address(scheme.tag(), publicKey);
+    }
+
+    /**
+     * Authorizes the transaction with hash {@code txHash}: tag, public key and
+     * signature. Deterministic. Under a 128s scheme this takes seconds.
+     */
+    public static byte[] l1AuthorizeTx(
+            String mnemonic, L1Scheme scheme, int accountIndex, String passphrase, byte[] txHash) {
+        return KmsNative.l1AuthorizeTx(mnemonic, scheme.tag(), accountIndex, passphrase, txHash);
+    }
+
+    /**
+     * Whether {@code authorization} is a well-formed authorization whose
+     * signature verifies on {@code txHash} for the key it carries. Only
+     * {@code true} is acceptance. It says nothing about whose key that is:
+     * compare {@link #l1Address} of the key with the sender. A first byte
+     * that is no scheme's tag is a KmsException.
+     */
+    public static boolean l1VerifyTx(byte[] authorization, byte[] txHash) {
+        return KmsNative.l1VerifyTx(authorization, txHash);
+    }
+
+    // ---------------------------------------------------------------------------
     // Calldata encoding
     // ---------------------------------------------------------------------------
 

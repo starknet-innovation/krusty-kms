@@ -26,6 +26,9 @@ All notable changes to the published Rust crates are documented here.
   L1 keys, addresses and transaction authorizations, and their Swift and Dart wrappers.
   The ABI minor version is 1. See
   `docs/design/2026-12-22-starknet-l1-c-abi.md`.
+- JVM wrapper (`packages/kms-jvm`): `Kms.l1PublicKey`, `Kms.l1Address`,
+  `Kms.l1AuthorizeTx` and `Kms.l1VerifyTx` with the `L1Scheme` enum, and their
+  Kotlin functions, over the same five C functions. No change to the C ABI.
 - WASM exports `encodeL1TransactionBody` and `l1TransactionHash`: the
   canonical encoding of the body of a Starknet L1 transaction and the hash
   `authorizeL1Transaction` signs, for a body given as a plain object (the

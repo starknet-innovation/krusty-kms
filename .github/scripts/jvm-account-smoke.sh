@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the JNI bridge against a freshly built libkms and run it. Linux only.
-#   1. Account lifecycle smoke test through the public Java API, under
+#   1. Account lifecycle and Starknet L1 smoke tests through the public Java API, under
 #      -Xcheck:jni; any JNI warning fails the run.
 #   2. Negative check: a bridge compiled for another ABI major must refuse to load.
 # Usage: .github/scripts/jvm-account-smoke.sh   (from anywhere in the repo)
@@ -21,18 +21,20 @@ build_bridge() { # <dir with kms_jni.c and its headers> <output .so>
     "$1/kms_jni.c" -L"$libdir" -lkms -o "$2"
 }
 
-run_smoke() { # <dir holding libkms_jni.so>
+run_smoke() { # <dir holding libkms_jni.so> [class, default AccountLifecycleSmoke]
   LD_LIBRARY_PATH="$libdir" java -Xcheck:jni -Djava.library.path="$1" \
-    -cp "$out/classes" AccountLifecycleSmoke
+    -cp "$out/classes" "${2:-AccountLifecycleSmoke}"
 }
 
 javac -d "$out/classes" \
   "$jvm"/src/main/java/io/krustykms/*.java \
-  "$jvm/src/test/java/AccountLifecycleSmoke.java"
+  "$jvm/src/test/java/AccountLifecycleSmoke.java" \
+  "$jvm/src/test/java/L1Smoke.java"
 
 mkdir "$out/ok"
 build_bridge "$jvm/src/main/c" "$out/ok/libkms_jni.so"
 run_smoke "$out/ok" 2>&1 | tee "$out/smoke.log"
+run_smoke "$out/ok" L1Smoke 2>&1 | tee -a "$out/smoke.log"
 if grep -q "WARNING in native method" "$out/smoke.log"; then
   echo "-Xcheck:jni reported warnings" >&2
   exit 1

@@ -83,6 +83,12 @@ final class KmsNative {
     public static native byte[][] starkSign(byte[] hash, byte[] privateKey);
     public static native byte[][] ethSign(byte[] hash, byte[] ethPrivateKeyBytes);
 
+    // Starknet L1
+    public static native byte[] l1PublicKey(String mnemonic, int schemeTag, int accountIndex, String passphrase);
+    public static native byte[] l1Address(int schemeTag, byte[] publicKey);
+    public static native byte[] l1AuthorizeTx(String mnemonic, int schemeTag, int accountIndex, String passphrase, byte[] txHash);
+    public static native boolean l1VerifyTx(byte[] authorization, byte[] txHash);
+
     // Calldata encoding
     public static native String encodeErc20Approve(String paramsJson);
     public static native String encodeFundCalls(String paramsJson);
