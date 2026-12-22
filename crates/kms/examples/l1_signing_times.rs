@@ -18,6 +18,7 @@ const MNEMONIC: &str =
 
 /// The median of `runs` timings of `call`, in milliseconds, and its last value.
 fn median_ms<T>(runs: usize, mut call: impl FnMut() -> T) -> (f64, T) {
+    assert!(runs > 0, "at least one run");
     let mut times = Vec::with_capacity(runs);
     let mut last = None;
     for _ in 0..runs {

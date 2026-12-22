@@ -3,7 +3,7 @@
 // docs/l1-signing-times.md come from this script and from the native example
 // crates/kms/examples/l1_signing_times.rs.
 //
-//   wasm-pack build crates/wasm --target web --out-dir pkg
+//   wasm-pack build crates/wasm --target web --out-dir pkg --mode no-install
 //   node tools/l1-signing-times.mjs
 import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
@@ -16,6 +16,7 @@ wasm.initSync({ module: readFileSync(new URL('krusty_kms_wasm_bg.wasm', pkg)) })
 const MNEMONIC =
   'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 const TX_HASH = '0x' + '07'.repeat(32);
+// The names `L1Scheme::name()` gives in crates/kms/src/l1_account/scheme.rs.
 const NAMES = { 1: 'SLH-DSA-SHA2-128s', 2: 'SLH-BLAKE2s-128s', 3: 'SLH-BLAKE2s-128f', 4: 'SLH-DSA-SHA2-128f' };
 
 // The median of `runs` timings of `call`, in milliseconds, and its last value.
