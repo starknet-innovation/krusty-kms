@@ -12,8 +12,8 @@ All notable changes to the published Rust crates are documented here.
   and the `L1TransactionBody` object of the WASM exports loses `priority` (an
   object that still has one is refused). A body is 16 bytes shorter and
   every hash changes. The version byte and the hash tag do not. No released
-  version has the earlier format: this replaces what the 4.3.0 notes below
-  say about a priority. See
+  version has the earlier format, and the 4.3.0 notes below, not yet
+  tagged, no longer mention a priority. See
   `docs/design/2026-12-22-starknet-l1-price-only-body.md`.
 
 ### Added
@@ -98,8 +98,7 @@ All notable changes to the published Rust crates are documented here.
   body's bytes. Encoding and decoding hold a body to the rules the network
   applies with no state and no network parameter. Among them, no transfer
   pays the sender and the recipients strictly increase as 32-byte strings,
-  so none repeats. A transfer may name no recipient. A priority above the
-  price is refused. The hash is BLAKE2s-256 of `u32le(10)`, `SNPQ/TX/v0`,
+  so none repeats. A transfer may name no recipient. The hash is BLAKE2s-256 of `u32le(10)`, `SNPQ/TX/v0`,
   the network's id and the body. The format is provisional: it tracks the network's
   unreleased reference implementation and changes if that does.
 

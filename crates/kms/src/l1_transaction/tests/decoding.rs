@@ -69,7 +69,9 @@ fn malformed_bodies_do_not_decode() {
 }
 
 /// The body had a priority after its price until the network dropped it.
-/// The first vector's encoding as it was then is not a body now.
+/// The first vector's encoding as it was then is not a body now: the
+/// priority's first bytes are read as the action, a triplet and a count
+/// of 154.
 #[test]
 fn the_first_vector_with_its_earlier_priority_does_not_decode() {
     let valid = one_transfer().encode().unwrap();

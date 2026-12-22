@@ -37,7 +37,8 @@ are as the earlier note gives them. A body is 16 bytes shorter.
 - **WASM.** The `L1TransactionBody` object loses `priority`. An object that
   still has one is refused as a field the shape does not name, like any
   other: it is not signed for with the field dropped.
-- **C ABI.** Unchanged. It has no transaction function yet.
+- **C ABI.** Unchanged. It has no function that takes a body:
+  `kms_l1_authorize_tx` and `kms_l1_verify_tx` take a hash.
 
 The reference kept the version byte at 1 and the hash tag at `SNPQ/TX/v0`,
 so nothing in the bytes says which of the two formats a body is in, and
@@ -55,8 +56,8 @@ the node.
 ## Compatibility
 
 `L1ActionBody` and `L1Transaction` are in no released version of the crates:
-they are in the notes of 4.3.0, which is not tagged, and crates.io and npm
-are at 4.2.0 on 22 December 2026. The WASM exports that take a body are
+they are in the notes of 4.3.0, which is prepared (#356) and not tagged, and
+crates.io and npm are at 4.2.0 on 22 December 2026. The WASM exports that take a body are
 under Unreleased. So this breaks no release, as long as it lands before
 4.3.0 is tagged or published. It does break code written against `main`: a
 Rust caller removes the field, and a JavaScript caller removes the property.
@@ -64,8 +65,10 @@ The semver check compares with `main`, which has the field, so it reports
 the removal: a maintainer decides whether that is accepted for a type no
 release has.
 
-The 4.3.0 notes in `CHANGELOG.md` still say a priority above the price is
-refused. They are corrected when 4.3.0 is cut with this change in it.
+The 4.3.0 notes in `CHANGELOG.md` said a priority above the price is
+refused. This change removes that sentence, since 4.3.0 is not tagged: a tag
+on a commit that has this change then describes what it ships. Whether this
+lands before the tag is the maintainer's call.
 
 ## Verification
 
