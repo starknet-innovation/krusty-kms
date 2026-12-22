@@ -97,14 +97,14 @@ fn l1_bounds_what_it_reads() {
     assert!(with_metadata("Array(20000000)").contains("more entries than any has"));
     assert!(with_metadata("[[[[[[[0]]]]]]]").contains(shape));
     assert!(with_metadata("[[[[[[[[0]]]]]]]]").contains("nested deeper"));
-    // The rest of the body is 12 values and these lists 9, so the items
+    // The rest of the body is 11 values and these lists 9, so the items
     // make 512 values and 513.
     assert!(
-        with_metadata("Array(7).fill(Array(64).fill(0)).concat([Array(43).fill(0)])")
+        with_metadata("Array(7).fill(Array(64).fill(0)).concat([Array(44).fill(0)])")
             .contains(shape)
     );
     assert!(
-        with_metadata("Array(7).fill(Array(64).fill(0)).concat([Array(44).fill(0)])")
+        with_metadata("Array(7).fill(Array(64).fill(0)).concat([Array(45).fill(0)])")
             .contains("more values than any body holds")
     );
     let fields = |count: u32| {

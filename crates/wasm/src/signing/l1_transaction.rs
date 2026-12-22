@@ -10,7 +10,7 @@
 //!
 //! - An address, a public key and the metadata are `0x` followed by 64
 //!   lowercase hex digits.
-//! - The nonce, the price, the priority and an amount are decimal strings,
+//! - The nonce, the price and an amount are decimal strings,
 //!   since a `u64` or a `u128` does not fit a JS number. A string is the
 //!   integer's one decimal form: digits only, no sign, no leading zero.
 //! - A triplet's position, a threshold, a scheme tag and a delay are
@@ -65,7 +65,6 @@ export interface L1TransactionBody {
   sender: string;
   nonce: string;
   price: string;
-  priority: string;
   action: L1Action;
   metadata?: string | null;
 }
@@ -138,7 +137,6 @@ struct Body {
     sender: String,
     nonce: String,
     price: String,
-    priority: String,
     action: Action,
     #[serde(default)]
     metadata: Option<String>,
@@ -245,7 +243,6 @@ fn body_in(body: &Body) -> Result<L1ActionBody, String> {
         sender: bytes32(&body.sender, "the sender")?,
         nonce: integer(&body.nonce, "the nonce")?,
         price: integer(&body.price, "the price")?,
-        priority: integer(&body.priority, "the priority")?,
         action: action_in(&body.action)?,
         metadata: metadata.map(|m| bytes32(m, "the metadata")).transpose()?,
     })

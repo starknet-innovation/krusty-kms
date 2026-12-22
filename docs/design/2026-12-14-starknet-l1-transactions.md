@@ -1,6 +1,10 @@
 # Starknet L1 transactions: the body, its hash and the signed bytes
 
-Status: draft for discussion. The work has two steps, and both are built
+Status: draft for discussion. The reference dropped the body's `priority`
+field on 21 December 2026 and Krusty followed on the 22nd: this note
+describes the format before that, and
+[2026-12-22](2026-12-22-starknet-l1-price-only-body.md) what changed. The
+work has two steps, and both are built
 and described here:
 
 1. `L1ActionBody`: a transaction's body, its canonical encoding, its

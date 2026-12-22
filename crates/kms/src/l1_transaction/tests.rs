@@ -35,7 +35,6 @@ fn body(action: L1Action) -> L1ActionBody {
         sender: address(0xaa),
         nonce: 7,
         price: 2_000_000_000,
-        priority: 1_000_000_000,
         action,
         metadata: None,
     }
@@ -159,7 +158,6 @@ fn cases() -> Vec<(&'static str, L1ActionBody)> {
             L1ActionBody {
                 nonce: u64::MAX,
                 price: u128::MAX,
-                priority: u128::MAX,
                 ..body(L1Action::Transfers {
                     triplet: 5,
                     transfers: sixteen,
@@ -217,14 +215,13 @@ fn a_transfer_is_laid_out_field_by_field() {
     expected.extend_from_slice(&[0xaa; 32]);
     expected.extend_from_slice(&7u64.to_le_bytes());
     expected.extend_from_slice(&2_000_000_000u128.to_le_bytes());
-    expected.extend_from_slice(&1_000_000_000u128.to_le_bytes());
     // The action, the triplet's position, the count.
     expected.extend_from_slice(&[0, 0, 1]);
     expected.extend_from_slice(&[1; 32]);
     expected.extend_from_slice(&1_000_000_000_000_000_000u128.to_le_bytes());
     expected.push(0);
     assert_eq!(encoding, expected);
-    assert_eq!(encoding.len(), 125);
+    assert_eq!(encoding.len(), 109);
 
     // With metadata, the last byte becomes 1 and the 32 bytes follow.
     let metadata = [0x5a; 32];
@@ -238,7 +235,7 @@ fn a_transfer_is_laid_out_field_by_field() {
 #[test]
 fn a_policy_is_laid_out_field_by_field() {
     let encoding = change(1, mixed_scheme_policy()).encode().unwrap();
-    let mut expected = one_transfer().encode().unwrap()[..73].to_vec();
+    let mut expected = one_transfer().encode().unwrap()[..57].to_vec();
     // The action, the triplet's position, then three keys.
     expected.extend_from_slice(&[1, 1, 3]);
     expected.extend_from_slice(&[2, 2]);
@@ -265,15 +262,14 @@ fn a_policy_is_laid_out_field_by_field() {
 }
 
 /// The one body the reference pins in its own tests
-/// (`ledger_core/src/transaction_test.rs` at `00d34a7`): its bytes, and its
-/// hash on network 42 at two triplet positions.
+/// (`starknet-pq-ledger-core/src/transaction_test.rs`, at `021ae68`): its
+/// bytes, and its hash on network 42 at two triplet positions.
 #[test]
 fn the_body_the_reference_pins_has_its_bytes_and_hashes() {
     let transfer = |triplet| L1ActionBody {
         sender: address(0x11),
         nonce: 7,
         price: 5,
-        priority: 3,
         action: L1Action::Transfers {
             triplet,
             transfers: vec![L1Transfer {
@@ -287,7 +283,6 @@ fn the_body_the_reference_pins_has_its_bytes_and_hashes() {
     expected.extend_from_slice(&[0x11; 32]);
     expected.extend_from_slice(&7u64.to_le_bytes());
     expected.extend_from_slice(&5u128.to_le_bytes());
-    expected.extend_from_slice(&3u128.to_le_bytes());
     expected.extend_from_slice(&[0, 2, 1]);
     expected.extend_from_slice(&[0x33; 32]);
     expected.extend_from_slice(&1000u128.to_le_bytes());
@@ -295,11 +290,11 @@ fn the_body_the_reference_pins_has_its_bytes_and_hashes() {
     assert_eq!(transfer(2).encode().unwrap(), expected);
     assert_eq!(
         hex::encode(transfer(2).tx_hash(42).unwrap()),
-        "4f3034876fb7944f10bc2b08507fa1f58f015bcc3b0bb5c09037d9bcbf83b258"
+        "4e09eab63a16045698ba5c79a47d5a329ba0edcad17471e600bbbe2c441f0bbd"
     );
     assert_eq!(
         hex::encode(transfer(1).tx_hash(42).unwrap()),
-        "cca73e2c02eaa807f4f5cef093c9565f8694cb38a2e40b033fe27163762b3d07"
+        "66db1191f691368dab7a240abd534aa230321a9591d75bff0ea6a5ec3258a8cf"
     );
 }
 

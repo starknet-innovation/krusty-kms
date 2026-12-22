@@ -4,6 +4,18 @@ All notable changes to the published Rust crates are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- The body of a Starknet L1 transaction has a price and no priority, as the
+  network's reference implementation since its #648: `L1ActionBody` loses
+  its `priority` field and the rule that a priority is at most the price,
+  and the `L1TransactionBody` object of the WASM exports loses `priority` (an
+  object that still has one is refused). A body is 16 bytes shorter and
+  every hash changes. The version byte and the hash tag do not. No released
+  version has the earlier format: this replaces what the 4.3.0 notes below
+  say about a priority. See
+  `docs/design/2026-12-22-starknet-l1-price-only-body.md`.
+
 ### Added
 
 - C ABI functions `kms_l1_authorization_len`, `kms_l1_public_key`,

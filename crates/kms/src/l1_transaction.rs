@@ -15,7 +15,7 @@
 //!
 //! ```text
 //! body    = version (1 byte, 1) || sender (32) || nonce (u64)
-//!        || price (u128) || priority (u128) || action
+//!        || price (u128) || action
 //!        || metadata (0 | 1 || 32 bytes)
 //! action  = 0 || triplet (1 byte) || count || count * (recipient (32) || amount (u128))
 //!         | 1 || triplet (1 byte) || policy
@@ -45,7 +45,6 @@
 //! same rules, so a body that encodes is one that decodes, and the reverse.
 //! These are rules that need no state and no parameter of the network:
 //!
-//! - a priority above the price is refused before any other rule;
 //! - a transfer or a policy change names a triplet below [`L1_MAX_TRIPLETS`];
 //! - transfers name at most [`L1_MAX_TRANSFERS`], and may name none. Each
 //!   moves a positive amount, pays someone else, and the recipients increase;
@@ -57,9 +56,9 @@
 //! to its cap before anything is allocated, and trailing bytes are an error.
 //!
 //! A node also refuses a policy with a key none of whose schemes the network
-//! has enabled, and, for a policy change or an alert, a priority above the
-//! network's cap. Those need the network's parameters, which this module
-//! does not have.
+//! has enabled, and a price outside the bounds the network sets (an alert
+//! has no upper bound). Those need the network's parameters, which this
+//! module does not have.
 //!
 //! Everything that reads the state is the network's to judge: the nonce, the
 //! balance, whether the account's policy has a triplet at the position
@@ -74,7 +73,7 @@
 //! # Provisional
 //!
 //! The format tracks the network's reference implementation, the
-//! `ledger_core` crate, which is not released. The version byte is still 1.
+//! `starknet-pq-ledger-core` crate, which is not released. The version byte is still 1.
 //! The hash tag is `SNPQ/TX/v0`. If the format changes again, so does this
 //! module.
 
@@ -161,11 +160,9 @@ pub struct L1ActionBody {
     pub sender: [u8; 32],
     /// The sender's nonce this transaction expects.
     pub nonce: u64,
-    /// The most the transaction pays per unit of gas, in base units.
+    /// What the transaction pays per unit of gas, in base units. It pays
+    /// this price, not a price up to it.
     pub price: u128,
-    /// The most of `price`, per unit of gas, that goes to the block's
-    /// producer.
-    pub priority: u128,
     /// What the transaction does.
     pub action: L1Action,
     /// 32 bytes the sender chooses, or none. The network gives them no
@@ -203,9 +200,6 @@ fn transfers_broken_rule(sender: &[u8; 32], transfers: &[L1Transfer]) -> Option<
 impl L1ActionBody {
     /// The first rule of the module documentation that the body breaks.
     fn broken_rule(&self) -> Option<String> {
-        if self.priority > self.price {
-            return Some("a priority above the price".into());
-        }
         match &self.action {
             L1Action::Transfers { triplet, transfers } => triplet_out_of_range(*triplet)
                 .or_else(|| transfers_broken_rule(&self.sender, transfers)),
@@ -249,7 +243,6 @@ impl L1ActionBody {
         out.extend_from_slice(&self.sender);
         out.extend_from_slice(&self.nonce.to_le_bytes());
         out.extend_from_slice(&self.price.to_le_bytes());
-        out.extend_from_slice(&self.priority.to_le_bytes());
         match &self.action {
             L1Action::Transfers { triplet, transfers } => {
                 out.extend_from_slice(&[ACTION_TRANSFERS, *triplet]);
@@ -296,7 +289,6 @@ impl L1ActionBody {
             sender: reader.array()?,
             nonce: reader.u64()?,
             price: reader.u128()?,
-            priority: reader.u128()?,
             action: read_action(reader)?,
             metadata: reader.option("metadata", Reader::array)?,
         };

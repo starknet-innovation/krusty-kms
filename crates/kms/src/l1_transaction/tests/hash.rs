@@ -12,15 +12,14 @@ fn the_hash_commits_to_the_network_and_every_field_of_a_transfer() {
     assert_ne!(base.tx_hash(2).unwrap(), hash(&base));
     assert_ne!(base.tx_hash(1 << 56).unwrap(), hash(&base));
 
-    let mut changed = vec![base.clone(); 9];
+    let mut changed = vec![base.clone(); 8];
     changed[0].sender = address(0xab);
     changed[1].nonce = 8;
     changed[2].price = 2_000_000_001;
-    changed[3].priority = 1;
-    changed[4].action = alert(0).action;
-    changed[5].metadata = Some([0; 32]);
-    changed[6].metadata = Some([1; 32]);
-    for (at, edit) in [(7, 0), (8, 1)] {
+    changed[3].action = alert(0).action;
+    changed[4].metadata = Some([0; 32]);
+    changed[5].metadata = Some([1; 32]);
+    for (at, edit) in [(6, 0), (7, 1)] {
         let L1Action::Transfers { triplet, transfers } = &mut changed[at].action else {
             unreachable!()
         };
@@ -37,7 +36,7 @@ fn the_hash_commits_to_the_network_and_every_field_of_a_transfer() {
     transfers[0].recipient = address(2);
     changed.push(recipient);
 
-    assert_ne!(hash(&changed[5]), hash(&changed[6]));
+    assert_ne!(hash(&changed[4]), hash(&changed[5]));
     for other in changed {
         assert_ne!(hash(&other), hash(&base), "{other:?}");
     }

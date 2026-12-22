@@ -15,7 +15,6 @@ fn body() -> L1ActionBody {
         sender: [0xaa; 32],
         nonce: 7,
         price: 2_000_000_000,
-        priority: 1_000_000_000,
         action: L1Action::Transfers {
             triplet: 1,
             transfers: vec![L1Transfer {
@@ -115,9 +114,9 @@ fn transactions_are_the_body_then_two_lists_and_decode() {
 /// alone, and with the guardian's alone. These are Krusty's own encodings
 /// under `SNPQ/TX/v0`. The design note records an earlier match with the
 /// reference signer, for the previous hash tag.
-const PIN_BOTH: &str = "5111a1503fa5dd71010ff53aae8426277611e50d57075434270e5fb14456e14a";
-const PIN_SENDER: &str = "4ad184bbe262564ba5e4b0ba76ec3da59191a43d1c14d7537d248d3be973acdc";
-const PIN_GUARDIAN: &str = "e0a57f1e04ee45dca5a23a428ab28eda73d28476effe0d146b4724fbd3411860";
+const PIN_BOTH: &str = "fcf669b0899d77f57ca98e46164fba9a6162b28fc2d6160d20cd59c199386a99";
+const PIN_SENDER: &str = "ac913a2a8c6ae764406caabc4f251e42ec8f00cdcf901960425ce8fb1dd9ca3f";
+const PIN_GUARDIAN: &str = "a1ca79698048ddbdfb9cfd517f64e62808da6291e241069d253e1589408f0fd0";
 
 /// `count` well-formed entries by increasing key, with made-up keys.
 fn many(list: &mut Vec<Vec<u8>>, count: u8) {

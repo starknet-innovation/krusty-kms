@@ -22,7 +22,7 @@ fn a(byte: u8) -> String {
 
 fn body_of(action: Value, metadata: Value) -> Value {
     json!({
-        "sender": a(0xaa), "nonce": "7", "price": "2000000000", "priority": "1000000000",
+        "sender": a(0xaa), "nonce": "7", "price": "2000000000",
         "action": action, "metadata": metadata,
     })
 }
@@ -113,7 +113,7 @@ fn sixteen_transfers() -> Value {
         .collect();
     json!({
         "sender": a(0xaa), "nonce": u64::MAX.to_string(),
-        "price": u128::MAX.to_string(), "priority": u128::MAX.to_string(),
+        "price": u128::MAX.to_string(),
         "action": { "kind": "transfers", "triplet": 5, "transfers": transfers },
         "metadata": null,
     })

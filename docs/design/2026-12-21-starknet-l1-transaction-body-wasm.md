@@ -21,7 +21,6 @@ and `public_key` (`scheme` and `bytes` in Rust; `scheme_tag` is the name the
   "sender": "0xaa…aa",
   "nonce": "7",
   "price": "2000000000",
-  "priority": "1000000000",
   "action": {
     "kind": "transfers",
     "triplet": 0,
@@ -40,8 +39,8 @@ and `public_key` (`scheme` and `bytes` in Rust; `scheme_tag` is the name the
   is `{ guardian_required, owner_threshold, delay }`.
 - **Bytes.** An address, a public key and the metadata are `0x` followed by 64
   lowercase hex digits, as in the `l1_account` exports.
-- **Large integers.** The nonce (`u64`), and the price, the priority and an
-  amount (`u128`), are decimal strings. A JS number cannot hold them, and a
+- **Large integers.** The nonce (`u64`), and the price and an amount
+  (`u128`), are decimal strings. A JS number cannot hold them, and a
   `bigint` does not survive `JSON.stringify`, which a wallet uses to pass a
   request between its page, its service worker and a dapp. A string must be
   the integer's one decimal form: `"07"`, `"+7"` and `"7.0"` are refused, so
