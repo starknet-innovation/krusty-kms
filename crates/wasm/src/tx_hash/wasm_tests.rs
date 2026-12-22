@@ -2,35 +2,34 @@ use super::*;
 use wasm_bindgen_test::*;
 
 fn resource_bounds() -> JsValue {
-    serde_wasm_bindgen::to_value(&ResourceBoundsInput {
-        l1_gas: ResourceBoundInput {
-            max_amount: "0x186a0".to_string(),
-            max_price_per_unit: "0x5af3107a4000".to_string(),
-        },
-        l2_gas: ResourceBoundInput {
-            max_amount: "0x0".to_string(),
-            max_price_per_unit: "0x0".to_string(),
-        },
-        l1_data_gas: Some(ResourceBoundInput {
-            max_amount: "0x0".to_string(),
-            max_price_per_unit: "0x0".to_string(),
-        }),
-    })
+    js_sys::JSON::parse(
+        r#"{
+        "l1_gas": {"max_amount":"0x186a0", "max_price_per_unit":"0x5af3107a4000"},
+        "l2_gas": {"max_amount":"0x0", "max_price_per_unit":"0x0"},
+        "l1_data_gas": {"max_amount":"0x0", "max_price_per_unit":"0x0"}
+    }"#,
+    )
     .unwrap()
 }
 
-fn compute_v3(proof_facts: Option<Vec<String>>) -> String {
+#[wasm_bindgen_test]
+fn test_parse_felts() {
+    let inputs = crate::test_strings(["0x1", "0x2", "0x3"]);
+    assert_eq!(parse_felts(&inputs).unwrap().len(), 3);
+}
+
+fn compute_v3(proof_facts: JsValue) -> String {
     compute_invoke_transaction_hash_v3(
         "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-        vec!["0x1".to_string(), "0x2".to_string(), "0x3".to_string()],
+        crate::test_strings(["0x1", "0x2", "0x3"]),
         "0x534e5f5345504f4c4941",
         "0x7",
         "0x0",
         resource_bounds(),
-        vec![],
+        js_sys::Array::new().into(),
         0.into(),
         0.into(),
-        vec![],
+        js_sys::Array::new().into(),
         proof_facts,
     )
     .unwrap()
@@ -47,16 +46,16 @@ fn invoke_v3_uses_decimal_nonce_and_calldata() {
     let compute = |calldata: &str, nonce: &str| {
         compute_invoke_transaction_hash_v3(
             "0x1234",
-            vec![calldata.to_string()],
+            crate::test_strings([calldata]),
             "0x534e5f5345504f4c4941",
             nonce,
             "0",
             resource_bounds(),
-            vec![],
+            js_sys::Array::new().into(),
             0.into(),
             0.into(),
-            vec![],
-            None,
+            js_sys::Array::new().into(),
+            JsValue::UNDEFINED,
         )
         .unwrap()
     };
@@ -124,16 +123,15 @@ fn typed_data_binding_matches_starknet_js_vectors() {
 
 #[wasm_bindgen_test]
 fn invoke_v3_empty_proof_facts_match_omitted_proof_facts() {
-    assert_eq!(compute_v3(None), compute_v3(Some(vec![])));
+    assert_eq!(
+        compute_v3(JsValue::UNDEFINED),
+        compute_v3(js_sys::Array::new().into())
+    );
 }
 
 #[wasm_bindgen_test]
 fn invoke_v3_proof_facts_match_starknet_js_10_0_2_vector() {
-    let hash = compute_v3(Some(vec![
-        "0x123".to_string(),
-        "0x456".to_string(),
-        "0x789".to_string(),
-    ]));
+    let hash = compute_v3(crate::test_strings(["0x123", "0x456", "0x789"]));
     assert_eq!(
         hash,
         "0x15f5114c744e730be573a540456ad0a05d5f72964143b9839c57abc5ee7b31"

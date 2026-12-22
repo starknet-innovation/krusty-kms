@@ -66,7 +66,7 @@ fn test_different_account_types_different_addresses() {
 fn test_calculate_contract_address() {
     let address_salt = format!("0x{:x}", usize::from(true));
     let class_hash = "0xdeadbeef";
-    let calldata = vec!["0x1".to_string(), "0x2".to_string()];
+    let calldata = crate::test_strings(["0x1", "0x2"]);
     let deployer = "0x0";
     let addr = calculate_contract_address(&address_salt, class_hash, calldata, deployer).unwrap();
     assert!(addr.starts_with("0x"));

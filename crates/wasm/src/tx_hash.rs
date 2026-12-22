@@ -5,7 +5,8 @@
 //! account, and declare transactions (v1/v2/v3), plus SNIP-12 typed data
 //! message hashing.
 
-use serde::{Deserialize, Serialize};
+mod resources;
+
 use starknet_types_core::felt::Felt;
 use wasm_bindgen::prelude::*;
 
@@ -18,9 +19,8 @@ fn parse_felt(value: &str) -> Result<Felt, JsValue> {
     crate::felt_input::parse_felt(value).map_err(|e| JsValue::from_str(&e))
 }
 
-/// Parse a slice of decimal or prefixed hexadecimal strings into a `Vec<Felt>`.
-fn parse_felts(values: &[String]) -> Result<Vec<Felt>, JsValue> {
-    values.iter().map(|s| parse_felt(s)).collect()
+fn parse_felts(values: &JsValue) -> Result<Vec<Felt>, JsValue> {
+    crate::js_input::felts(values, parse_felt)
 }
 
 /// Map a `u8` to the `DaMode` enum used by the KMS crate.
@@ -42,47 +42,6 @@ fn parse_da_modes(
     ))
 }
 
-// ---------------------------------------------------------------------------
-// Serde structs for deserialising resource bounds from JS objects
-// ---------------------------------------------------------------------------
-
-#[derive(Deserialize, Serialize)]
-struct ResourceBoundsInput {
-    #[serde(alias = "l1Gas")]
-    l1_gas: ResourceBoundInput,
-    #[serde(alias = "l2Gas")]
-    l2_gas: ResourceBoundInput,
-    #[serde(alias = "l1DataGas", default)]
-    l1_data_gas: Option<ResourceBoundInput>,
-}
-
-#[derive(Deserialize, Serialize)]
-struct ResourceBoundInput {
-    #[serde(alias = "maxAmount")]
-    max_amount: String,
-    #[serde(alias = "maxPricePerUnit")]
-    max_price_per_unit: String,
-}
-
-impl ResourceBoundInput {
-    fn to_resource_bounds(&self) -> Result<krusty_kms::tx_hash::ResourceBounds, JsValue> {
-        let max_amount: u64 = self
-            .max_amount
-            .parse()
-            .or_else(|_| u64::from_str_radix(self.max_amount.trim_start_matches("0x"), 16))
-            .map_err(|e| JsValue::from_str(&format!("Invalid max_amount: {e}")))?;
-        let max_price_per_unit: u128 = self
-            .max_price_per_unit
-            .parse()
-            .or_else(|_| u128::from_str_radix(self.max_price_per_unit.trim_start_matches("0x"), 16))
-            .map_err(|e| JsValue::from_str(&format!("Invalid max_price_per_unit: {e}")))?;
-        Ok(krusty_kms::tx_hash::ResourceBounds {
-            max_amount,
-            max_price_per_unit,
-        })
-    }
-}
-
 /// Parse the `tip` field (hex or decimal string) into a `u64`.
 fn parse_tip(tip: &str) -> Result<u64, JsValue> {
     tip.parse::<u64>()
@@ -100,7 +59,7 @@ fn parse_tip(tip: &str) -> Result<u64, JsValue> {
 #[wasm_bindgen(js_name = "computeInvokeTransactionHashV1")]
 pub fn compute_invoke_transaction_hash_v1(
     sender_address: &str,
-    calldata: Vec<String>,
+    #[wasm_bindgen(unchecked_param_type = "string[]")] calldata: JsValue,
     max_fee: &str,
     chain_id: &str,
     nonce: &str,
@@ -120,16 +79,16 @@ pub fn compute_invoke_transaction_hash_v1(
 #[allow(clippy::too_many_arguments)]
 pub fn compute_invoke_transaction_hash_v3(
     sender_address: &str,
-    calldata: Vec<String>,
+    #[wasm_bindgen(unchecked_param_type = "string[]")] calldata: JsValue,
     chain_id: &str,
     nonce: &str,
     tip: &str,
     resource_bounds: JsValue,
-    paymaster_data: Vec<String>,
+    #[wasm_bindgen(unchecked_param_type = "string[]")] paymaster_data: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] nonce_data_availability_mode: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] fee_data_availability_mode: JsValue,
-    account_deployment_data: Vec<String>,
-    proof_facts: Option<Vec<String>>,
+    #[wasm_bindgen(unchecked_param_type = "string[]")] account_deployment_data: JsValue,
+    #[wasm_bindgen(unchecked_optional_param_type = "string[] | null")] proof_facts: JsValue,
 ) -> Result<String, JsValue> {
     let sender = parse_felt(sender_address)?;
     let cd = parse_felts(&calldata)?;
@@ -138,21 +97,15 @@ pub fn compute_invoke_transaction_hash_v3(
     let tip_val = parse_tip(tip)?;
     let pm_data = parse_felts(&paymaster_data)?;
     let acct_deploy_data = parse_felts(&account_deployment_data)?;
-    let parsed_proof_facts = match proof_facts {
-        Some(values) => parse_felts(&values)?,
-        None => Vec::new(),
+    let parsed_proof_facts = if proof_facts.is_null() || proof_facts.is_undefined() {
+        Vec::new()
+    } else {
+        parse_felts(&proof_facts)?
     };
     let (nonce_da, fee_da) =
         parse_da_modes(nonce_data_availability_mode, fee_data_availability_mode)?;
 
-    let bounds: ResourceBoundsInput = serde_wasm_bindgen::from_value(resource_bounds)
-        .map_err(|e| JsValue::from_str(&format!("Invalid resource bounds: {e}")))?;
-    let l1_gas = bounds.l1_gas.to_resource_bounds()?;
-    let l2_gas = bounds.l2_gas.to_resource_bounds()?;
-    let l1_data_gas = match bounds.l1_data_gas {
-        Some(ref b) => b.to_resource_bounds()?,
-        None => krusty_kms::tx_hash::ResourceBounds::zero(),
-    };
+    let [l1_gas, l2_gas, l1_data_gas] = resources::read(&resource_bounds)?;
 
     let hash = krusty_kms::tx_hash::compute_invoke_v3_hash_with_proof_facts(
         &sender,
@@ -182,7 +135,7 @@ pub fn compute_invoke_transaction_hash_v3(
 pub fn compute_deploy_account_transaction_hash_v1(
     contract_address: &str,
     class_hash: &str,
-    constructor_calldata: Vec<String>,
+    #[wasm_bindgen(unchecked_param_type = "string[]")] constructor_calldata: JsValue,
     salt: &str,
     max_fee: &str,
     chain_id: &str,
@@ -207,13 +160,13 @@ pub fn compute_deploy_account_transaction_hash_v1(
 pub fn compute_deploy_account_transaction_hash_v3(
     contract_address: &str,
     class_hash: &str,
-    constructor_calldata: Vec<String>,
+    #[wasm_bindgen(unchecked_param_type = "string[]")] constructor_calldata: JsValue,
     salt: &str,
     chain_id: &str,
     nonce: &str,
     tip: &str,
     resource_bounds: JsValue,
-    paymaster_data: Vec<String>,
+    #[wasm_bindgen(unchecked_param_type = "string[]")] paymaster_data: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] nonce_data_availability_mode: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] fee_data_availability_mode: JsValue,
 ) -> Result<String, JsValue> {
@@ -228,14 +181,7 @@ pub fn compute_deploy_account_transaction_hash_v3(
     let (nonce_da, fee_da) =
         parse_da_modes(nonce_data_availability_mode, fee_data_availability_mode)?;
 
-    let bounds: ResourceBoundsInput = serde_wasm_bindgen::from_value(resource_bounds)
-        .map_err(|e| JsValue::from_str(&format!("Invalid resource bounds: {e}")))?;
-    let l1_gas = bounds.l1_gas.to_resource_bounds()?;
-    let l2_gas = bounds.l2_gas.to_resource_bounds()?;
-    let l1_data_gas = match bounds.l1_data_gas {
-        Some(ref b) => b.to_resource_bounds()?,
-        None => krusty_kms::tx_hash::ResourceBounds::zero(),
-    };
+    let [l1_gas, l2_gas, l1_data_gas] = resources::read(&resource_bounds)?;
 
     let hash = krusty_kms::tx_hash::compute_deploy_account_v3_hash(
         &addr,
@@ -292,10 +238,10 @@ pub fn compute_declare_transaction_hash_v3(
     compiled_class_hash: &str,
     tip: &str,
     resource_bounds: JsValue,
-    paymaster_data: Vec<String>,
+    #[wasm_bindgen(unchecked_param_type = "string[]")] paymaster_data: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] nonce_data_availability_mode: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] fee_data_availability_mode: JsValue,
-    account_deployment_data: Vec<String>,
+    #[wasm_bindgen(unchecked_param_type = "string[]")] account_deployment_data: JsValue,
 ) -> Result<String, JsValue> {
     let sender = parse_felt(sender_address)?;
     let cls = parse_felt(class_hash)?;
@@ -308,14 +254,7 @@ pub fn compute_declare_transaction_hash_v3(
     let (nonce_da, fee_da) =
         parse_da_modes(nonce_data_availability_mode, fee_data_availability_mode)?;
 
-    let bounds: ResourceBoundsInput = serde_wasm_bindgen::from_value(resource_bounds)
-        .map_err(|e| JsValue::from_str(&format!("Invalid resource bounds: {e}")))?;
-    let l1_gas = bounds.l1_gas.to_resource_bounds()?;
-    let l2_gas = bounds.l2_gas.to_resource_bounds()?;
-    let l1_data_gas = match bounds.l1_data_gas {
-        Some(ref b) => b.to_resource_bounds()?,
-        None => krusty_kms::tx_hash::ResourceBounds::zero(),
-    };
+    let [l1_gas, l2_gas, l1_data_gas] = resources::read(&resource_bounds)?;
 
     let hash = krusty_kms::tx_hash::compute_declare_v3_hash(
         &sender,

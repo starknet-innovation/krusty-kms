@@ -5,14 +5,10 @@
 //! those would make an optional field of a transaction read as absent, and
 //! the signature cover a body the caller did not mean.
 //!
-//! Three things this cannot see. A `Proxy` answers for its target, so one
-//! that hides a field is read without it. A property put on
-//! `Object.prototype` itself is not an own property of anything: it is not
-//! read. And a list with a hole and as many extra properties has the count
-//! of a plain one: the hole is then read through the prototypes, where an
-//! index put on `Array.prototype` or `Object.prototype` fills it. With
-//! nothing there it reads `undefined` and the list is refused.
+//! A proxy can still hide a field or supply a different value. Read own
+//! properties only, including list indices, to exclude inherited values.
 
+use crate::js_input::{is_array, own};
 use js_sys::{Array, JsString, Object, Reflect};
 use serde_json::{Map, Value};
 use wasm_bindgen::prelude::*;
@@ -27,13 +23,6 @@ const MAX_DEPTH: u32 = 8;
 const MAX_ITEMS: u32 = 64;
 const MAX_STRING: u32 = 80;
 pub(super) const MAX_VALUES: u32 = 512;
-
-#[wasm_bindgen]
-extern "C" {
-    /// `Array.isArray`, which throws for a revoked proxy.
-    #[wasm_bindgen(catch, js_namespace = Array, js_name = isArray)]
-    fn is_array(value: &JsValue) -> Result<bool, JsValue>;
-}
 
 fn unreadable(_: JsValue) -> String {
     "a value that cannot be read".into()
@@ -115,7 +104,9 @@ pub(super) fn plain(value: &JsValue, depth: u32, budget: &mut u32) -> Result<Val
             return Err("a list with a hole or a property besides its items".into());
         }
         let item = |index| {
-            let item = Reflect::get_u32(value, index).map_err(unreadable)?;
+            let item = own(value, &JsValue::from(index))
+                .map_err(|_| "a list item that cannot be read")?
+                .ok_or("a list with a hole")?;
             plain(&item, depth + 1, budget)
         };
         return (0..length).map(item).collect();

@@ -33,7 +33,7 @@ fn js_error_message(error: JsValue) -> String {
 #[wasm_bindgen_test]
 fn test_generate_mnemonic() {
     let mnemonic = generate_mnemonic(12.into()).unwrap();
-    assert!(validate_mnemonic(mnemonic.clone()));
+    assert!(validate_mnemonic(mnemonic.as_str().into()));
     let words: Vec<&str> = mnemonic.split_whitespace().collect();
     assert_eq!(words.len(), 12);
 }

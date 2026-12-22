@@ -8,7 +8,6 @@ on:
       - "packages/kms-c/**"
       - "packages/kms-swift/**"
       - "packages/kms-jvm/**"
-      - "packages/kms-dart/**"
       - "Cargo.toml"
       - "Cargo.lock"
       - "deny.toml"
@@ -25,7 +24,6 @@ on:
       - "packages/kms-c/**"
       - "packages/kms-swift/**"
       - "packages/kms-jvm/**"
-      - "packages/kms-dart/**"
       - "Cargo.toml"
       - "Cargo.lock"
       - "deny.toml"
@@ -151,7 +149,8 @@ jobs:
           if [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
             pulls="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls")" || pulls='[]'
             if [[ -z "${PR_BODY:-}" ]]; then
-              export PR_BODY="$(jq -r '.[0].body // empty' <<<"$pulls")"
+              PR_BODY="$(jq -r '.[0].body // empty' <<<"$pulls")"
+              export PR_BODY
             fi
             PR_AUTHOR="$(jq -r '.[0].user.login // empty' <<<"$pulls")"
             # The PR author only describes the pushed range when the push adds

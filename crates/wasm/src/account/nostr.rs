@@ -2,9 +2,10 @@
 
 use crate::error::from_sdk_result;
 use crate::numeric_input;
+use crate::secret_input;
 use crate::types::{WasmNostrKeypair, WasmNostrPublicKey};
+use js_sys::JsString;
 use wasm_bindgen::prelude::*;
-use zeroize::Zeroizing;
 
 /// Derive a Nostr keypair from mnemonic (coin type 1237).
 ///
@@ -28,15 +29,14 @@ use zeroize::Zeroizing;
 /// Nostr keypair with private key and x-only public key (both 64 hex chars)
 #[wasm_bindgen(js_name = "deriveNostrKeypair")]
 pub fn derive_nostr_keypair(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_param_type = "number")] address_index: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] account_index: JsValue,
-    passphrase: Option<String>,
+    passphrase: Option<JsString>,
 ) -> Result<WasmNostrKeypair, JsValue> {
-    let mnemonic = Zeroizing::new(mnemonic);
-    let passphrase = passphrase.map(Zeroizing::new);
     let (address_index, account_index) =
         numeric_input::derivation_indices(address_index, account_index)?;
+    let (mnemonic, passphrase) = secret_input::credentials(mnemonic, passphrase)?;
     let kp = from_sdk_result(krusty_kms::derive_nostr_keypair(
         &mnemonic,
         address_index,
@@ -60,15 +60,14 @@ pub fn derive_nostr_keypair(
 /// Prefer this over [`derive_nostr_keypair`] when private key material is not needed.
 #[wasm_bindgen(js_name = "deriveNostrPublicKey")]
 pub fn derive_nostr_public_key(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_param_type = "number")] address_index: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] account_index: JsValue,
-    passphrase: Option<String>,
+    passphrase: Option<JsString>,
 ) -> Result<WasmNostrPublicKey, JsValue> {
-    let mnemonic = Zeroizing::new(mnemonic);
-    let passphrase = passphrase.map(Zeroizing::new);
     let (address_index, account_index) =
         numeric_input::derivation_indices(address_index, account_index)?;
+    let (mnemonic, passphrase) = secret_input::credentials(mnemonic, passphrase)?;
     let kp = from_sdk_result(krusty_kms::derive_nostr_keypair(
         &mnemonic,
         address_index,

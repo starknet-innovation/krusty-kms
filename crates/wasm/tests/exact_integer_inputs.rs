@@ -59,16 +59,16 @@ fn rejects_wrapped_proof_width_and_da_mode() {
     error_contains(
         tx_hash::compute_invoke_transaction_hash_v3(
             "0x1",
-            vec![],
+            js_sys::Array::new().into(),
             "0x1",
             "0x1",
             "0",
             JsValue::NULL,
-            vec![],
+            js_sys::Array::new().into(),
             JsValue::from_f64(256.0),
             JsValue::from_f64(0.0),
-            vec![],
-            None,
+            js_sys::Array::new().into(),
+            JsValue::UNDEFINED,
         ),
         "nonce DA mode",
     );

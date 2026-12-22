@@ -79,7 +79,7 @@ int main(void) {
 
     /* 4-byte non-BMP: U+1F600 😀 as a surrogate pair → F0 9F 98 80.
      * This is the M-22 case: JNI modified UTF-8 would emit 6 bytes
-     * (ED A0 BD ED B8 80) and derive a different key than Swift/Dart/Rust. */
+     * (ED A0 BD ED B8 80) and derive a different key than Swift/Rust. */
     {
         const uint16_t s[] = {0xD83D, 0xDE00};
         expect_encodes(s, 2, "\xF0\x9F\x98\x80", 4, "non-BMP emoji encodes as 4-byte UTF-8");

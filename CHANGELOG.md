@@ -23,7 +23,7 @@ All notable changes to the published Rust crates are documented here.
   `docs/design/2026-12-22-starknet-l1-price-only-body.md`.
 - C ABI functions `kms_l1_authorization_len`, `kms_l1_public_key`,
   `kms_l1_address`, `kms_l1_authorize_tx` and `kms_l1_verify_tx` for Starknet
-  L1 keys, addresses and transaction authorizations, and their Swift and Dart wrappers.
+  L1 keys, addresses and transaction authorizations, and their Swift wrappers.
   The ABI minor version is 1. See
   `docs/design/2026-12-22-starknet-l1-c-abi.md`.
 - JVM wrapper (`packages/kms-jvm`): `Kms.l1PublicKey`, `Kms.l1Address`,
@@ -38,6 +38,16 @@ All notable changes to the published Rust crates are documented here.
   decimal strings; a field the shape does not name, and anything that is not
   plain data, is refused. See
   `docs/design/2026-12-21-starknet-l1-transaction-body-wasm.md`.
+
+### Changed
+
+- Retired the repository-only Dart wrapper. The C ABI and the Swift and JVM
+  packages remain available.
+
+### Fixed
+
+- Hardened WASM input handling and extended compatibility checks for the
+  generated package. See `docs/design/2026-12-22-wallet-bindings.md`.
 
 ## [4.3.0] - 2026-12-21
 

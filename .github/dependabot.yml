@@ -47,11 +47,6 @@ updates:
     schedule:
       interval: "weekly"
 
-  - package-ecosystem: "pub"
-    directory: "/packages/kms-dart"
-    schedule:
-      interval: "weekly"
-
   - package-ecosystem: "swift"
     directory: "/packages/kms-swift"
     schedule:

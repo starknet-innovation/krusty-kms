@@ -63,11 +63,11 @@ Addressed on the same PR after review:
 - Softened `SECURITY.md`; dropped redundant FFI digest; trimmed deny licenses.
 - Public/WASM fingerprints keep API-bearing attrs (`cfg`/`derive`/`serde`/`repr`/
   `non_exhaustive`), including field-level `#[serde(...)]`; WASM snapshot refreshed
-  accordingly. FFI freeze also compares Dart `lookupFunction` bindings to `kms.h`.
+  accordingly.
 - Fingerprints collect multiline field types and prefix items with inline `mod`
-  paths; guardrails path filters include `packages/kms-dart/**`.
-- FFI freeze also compares Rust `#[repr(C)]` / `Kms*` type-alias layouts and Dart
-  `Struct` layouts to the matching `typedef`s in `kms.h` (field order and types).
+  paths.
+- The FFI freeze compares Rust `#[repr(C)]` and `Kms*` type alias layouts
+  with the matching `typedef`s in `kms.h`, including field order and types.
 - Unsafe policy discovers `crates/*/src/lib.rs` roots (excluding experimental)
   instead of a fixed list, so new crates must declare `unsafe_code` up front.
 - FFI/WASM extractors keep preceding `cfg` (and other API-bearing attrs) in

@@ -5,9 +5,8 @@
 //!
 //! # Secrets at the boundary
 //!
-//! Mnemonics, passphrases, and private keys are taken as owned strings, held
-//! in `Zeroizing`, and wiped when the call returns. Derived private keys are
-//! returned to the JS heap. See [`crate`] for what is not wiped.
+//! Credentials use the [crate's guarded input path][crate]. Derived private
+//! keys returned to the JS heap remain the caller's responsibility.
 
 mod addresses;
 mod bitcoin;

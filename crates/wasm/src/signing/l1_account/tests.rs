@@ -25,8 +25,10 @@ fn l1_keys_addresses_and_authorizations_match_the_kms_vectors() {
     assert_eq!(vectors.len(), 8);
     for vector in vectors {
         let tag = vector["tag"].as_u64().unwrap() as u32;
-        let passphrase = Some(vector["passphrase"].as_str().unwrap().to_string())
-            .filter(|passphrase| !passphrase.is_empty());
+        let passphrase = vector["passphrase"]
+            .as_str()
+            .filter(|passphrase| !passphrase.is_empty())
+            .map(js_sys::JsString::from);
         let index = JsValue::from(vector["account_index"].as_u64().unwrap() as u32);
         let hash = text(&vector["tx_hash"]);
         let key = l1_public_key(

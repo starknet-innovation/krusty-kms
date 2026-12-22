@@ -3,7 +3,6 @@
 use super::helpers::parse_felt;
 use crate::error::from_sdk_result;
 use krusty_kms::{AccountClass, ArgentAccount, ArgentCairo0, BraavosAccount};
-use starknet_types_core::felt::Felt;
 use wasm_bindgen::prelude::*;
 
 /// Derive an OpenZeppelin account contract address from a public key.
@@ -183,16 +182,13 @@ pub fn derive_braavos_account_address(
 pub fn calculate_contract_address(
     address_salt: &str,
     class_hash: &str,
-    constructor_calldata: Vec<String>,
+    #[wasm_bindgen(unchecked_param_type = "string[]")] constructor_calldata: JsValue,
     deployer_address: &str,
 ) -> Result<String, JsValue> {
     let salt_felt = parse_felt(address_salt)?;
     let class_hash_felt = parse_felt(class_hash)?;
     let deployer_felt = parse_felt(deployer_address)?;
-    let calldata: Vec<Felt> = constructor_calldata
-        .iter()
-        .map(|s| parse_felt(s))
-        .collect::<Result<Vec<_>, _>>()?;
+    let calldata = crate::js_input::felts(&constructor_calldata, parse_felt)?;
 
     let address = krusty_kms::calculate_contract_address(
         &salt_felt,

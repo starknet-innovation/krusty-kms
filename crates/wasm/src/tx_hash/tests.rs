@@ -8,14 +8,6 @@ fn test_parse_felt_valid() {
 }
 
 #[test]
-fn test_parse_felts() {
-    let inputs = vec!["0x1".to_string(), "0x2".to_string(), "0x3".to_string()];
-    let result = parse_felts(&inputs);
-    assert!(result.is_ok());
-    assert_eq!(result.unwrap().len(), 3);
-}
-
-#[test]
 fn test_da_mode_from_u8() {
     assert!(da_mode_from_u8(0).is_ok());
     assert!(da_mode_from_u8(1).is_ok());
@@ -98,22 +90,14 @@ fn test_typed_data_different_accounts() {
 
 #[test]
 fn test_resource_bound_input_parsing() {
-    let input = ResourceBoundInput {
-        max_amount: "1000".to_string(),
-        max_price_per_unit: "500".to_string(),
-    };
-    let rb = input.to_resource_bounds().unwrap();
+    let rb = resources::parse("1000", "500").unwrap();
     assert_eq!(rb.max_amount, 1000);
     assert_eq!(rb.max_price_per_unit, 500);
 }
 
 #[test]
 fn test_resource_bound_input_hex_parsing() {
-    let input = ResourceBoundInput {
-        max_amount: "0x3e8".to_string(),
-        max_price_per_unit: "0x1f4".to_string(),
-    };
-    let rb = input.to_resource_bounds().unwrap();
+    let rb = resources::parse("0x3e8", "0x1f4").unwrap();
     assert_eq!(rb.max_amount, 1000);
     assert_eq!(rb.max_price_per_unit, 500);
 }

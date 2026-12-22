@@ -87,12 +87,11 @@ fn test_sign_stark_hash_rejects_invalid_hash() {
 // ========================================================================
 
 /// Derive a deterministic Nostr test key from the test mnemonic.
-fn test_nostr_private_key() -> String {
+fn test_nostr_private_key() -> JsString {
     let mnemonic = "habit hope tip crystal because grunt nation idea electric witness alert like";
     let kp =
         crate::account::derive_nostr_keypair(mnemonic.into(), 0.into(), 0.into(), None).unwrap();
-    // The keypair wipes its own copy on drop, so hand the test a clone.
-    kp.private_key.clone()
+    kp.private_key.as_str().into()
 }
 
 #[wasm_bindgen_test]
@@ -163,7 +162,7 @@ fn test_nostr_public_key_rejects_invalid_hex() {
 #[wasm_bindgen_test]
 fn test_nostr_public_key_rejects_0x_prefix() {
     // Valid 32 bytes but with 0x prefix
-    let err = nostr_public_key(format!("0x{}", "aa".repeat(32))).unwrap_err();
+    let err = nostr_public_key(format!("0x{}", "aa".repeat(32)).into()).unwrap_err();
     let msg = js_error_message(err);
     assert!(msg.contains("must not have 0x prefix"));
 }
@@ -228,8 +227,10 @@ fn test_pq_signers_match_the_kms_vectors() {
     for (scheme, group) in [(1, "slh_dsa_blake2s_128s"), (2, "falcon512")] {
         for vector in vectors[group].as_array().unwrap() {
             let mnemonic = vector["mnemonic"].as_str().unwrap();
-            let passphrase = Some(vector["passphrase"].as_str().unwrap().to_string())
-                .filter(|passphrase| !passphrase.is_empty());
+            let passphrase = vector["passphrase"]
+                .as_str()
+                .filter(|passphrase| !passphrase.is_empty())
+                .map(js_sys::JsString::from);
             let index = JsValue::from(vector["account_index"].as_u64().unwrap() as u32);
             let hash = vector["hash"].as_str().unwrap();
             let key = pq_account::pq_public_key(

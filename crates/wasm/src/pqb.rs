@@ -4,10 +4,11 @@ mod output;
 #[cfg(test)]
 mod tests;
 
+use crate::secret_input;
 use input::{error, indices, network, transaction};
+use js_sys::JsString;
 use krusty_kms::pqb::{PqbNetwork, PqbRequest, PqbSelection, PqbVault};
 use wasm_bindgen::prelude::*;
-use zeroize::Zeroizing;
 
 /// Rust-owned PQB secrets. Call `dispose()` (then `free()`) when finished.
 #[wasm_bindgen]
@@ -27,14 +28,14 @@ impl WasmPqbVault {
     /// Derive from a BIP39 root. Each BIP85 child must back at most one vault.
     #[wasm_bindgen(js_name = fromMnemonic)]
     pub fn from_mnemonic(
-        mnemonic: String,
+        mnemonic: JsString,
         #[wasm_bindgen(unchecked_param_type = "number")] index: JsValue,
-        #[wasm_bindgen(unchecked_param_type = "string")] network_name: js_sys::JsString,
-        passphrase: Option<String>,
+        #[wasm_bindgen(unchecked_param_type = "string")] network_name: JsString,
+        passphrase: Option<JsString>,
     ) -> Result<WasmPqbVault, JsValue> {
-        let (mnemonic, passphrase) = (Zeroizing::new(mnemonic), passphrase.map(Zeroizing::new));
         let network = network(&network_name)?;
         let index = crate::numeric_input::u32(index, "BIP85 index")?;
+        let (mnemonic, passphrase) = secret_input::credentials(mnemonic, passphrase)?;
         let vault = PqbVault::from_mnemonic(
             &mnemonic,
             passphrase.as_deref().map_or("", String::as_str),
@@ -51,11 +52,11 @@ impl WasmPqbVault {
     /// Restore the 24-word BIP85 child phrase, never a wallet root phrase.
     #[wasm_bindgen(js_name = fromChildMnemonic)]
     pub fn from_child_mnemonic(
-        words: String,
-        #[wasm_bindgen(unchecked_param_type = "string")] network_name: js_sys::JsString,
+        words: JsString,
+        #[wasm_bindgen(unchecked_param_type = "string")] network_name: JsString,
     ) -> Result<WasmPqbVault, JsValue> {
-        let words = Zeroizing::new(words);
         let network = network(&network_name)?;
+        let words = secret_input::text(words)?;
         let vault = PqbVault::from_child_mnemonic(&words, network).map_err(error)?;
         Ok(Self {
             vault: Some(vault),

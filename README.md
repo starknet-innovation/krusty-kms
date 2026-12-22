@@ -64,7 +64,6 @@ qb-game               Experimental game crate
 |---------|----------|--------|
 | `packages/kms-swift` | Swift | SwiftPM via C FFI |
 | `packages/kms-jvm` | Java/Kotlin | JNI |
-| `packages/kms-dart` | Dart | dart:ffi |
 | `packages/kms-c` | C | Header distribution |
 | `@starknetfoundation/krusty-kms-wasm` | JavaScript/TypeScript | npm / wasm-pack |
 

@@ -9,10 +9,11 @@ fn test_scrypt_n() -> JsValue {
     JsValue::from_f64(TEST_SCRYPT_N as f64)
 }
 
-fn test_password(offset: u8) -> String {
+fn test_password(offset: u8) -> JsString {
     (0..12)
         .map(|index| char::from(b'a' + index + offset))
-        .collect()
+        .collect::<String>()
+        .into()
 }
 
 #[wasm_bindgen_test]
@@ -85,7 +86,7 @@ fn scrypt_cost_rejects_js_integer_wrap_before_kdf() {
     assert!(parse_scrypt_n(&JsValue::from_f64(1024.5)).is_err());
     assert!(parse_scrypt_n(&JsValue::from_str("1024")).is_err());
     let private_key = "ab".repeat(32);
-    assert!(encrypt_private_key(private_key, test_password(0), wrapped.clone()).is_err());
+    assert!(encrypt_private_key(private_key.into(), test_password(0), wrapped.clone()).is_err());
     assert!(encrypt_keystore("abandon about".into(), test_password(0), wrapped.clone()).is_err());
     let nonce = "11".repeat(24);
     let salt = "22".repeat(16);

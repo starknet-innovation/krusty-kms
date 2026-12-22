@@ -14,11 +14,12 @@
 //! via [`CandidateAccount::with_secrets`] / [`DerivedKeypair::with_secrets`].
 //! Treat those return values as secret: never log them, never send them to
 //! untrusted JS contexts, and prefer keeping secrets in secure storage.
-//! The mnemonic is taken as an owned string and wiped when the call returns.
+//! The mnemonic is decoded into a wiped buffer. See [`crate`].
 
+use crate::secret_input;
+use js_sys::JsString;
 use krusty_kms::discovery::{CandidateAccount, DerivedKeypair};
 use wasm_bindgen::prelude::*;
-use zeroize::Zeroizing;
 
 fn to_json_string<T: serde::Serialize>(value: &T) -> Result<String, JsValue> {
     serde_json::to_string(value)
@@ -69,11 +70,11 @@ fn to_json_string<T: serde::Serialize>(value: &T) -> Result<String, JsValue> {
 /// ```
 #[wasm_bindgen(js_name = "generateAccountCandidates")]
 pub fn generate_account_candidates(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_optional_param_type = "number | null")] max_index: JsValue,
 ) -> Result<String, JsValue> {
-    let mnemonic = Zeroizing::new(mnemonic);
     let max = crate::numeric_input::optional_u32(max_index, "max index")?.unwrap_or(5);
+    let mnemonic = secret_input::text(mnemonic)?;
     let candidates = krusty_kms::discovery::generate_candidates(&mnemonic, max)
         .map_err(|e| JsValue::from_str(&format!("Discovery failed: {e}")))?;
 
@@ -89,11 +90,11 @@ pub fn generate_account_candidates(
 /// default public-only API for discovery scans.
 #[wasm_bindgen(js_name = "generateAccountCandidatesWithSecrets")]
 pub fn generate_account_candidates_with_secrets(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_optional_param_type = "number | null")] max_index: JsValue,
 ) -> Result<String, JsValue> {
-    let mnemonic = Zeroizing::new(mnemonic);
     let max = crate::numeric_input::optional_u32(max_index, "max index")?.unwrap_or(5);
+    let mnemonic = secret_input::text(mnemonic)?;
     let candidates = krusty_kms::discovery::generate_candidates(&mnemonic, max)
         .map_err(|e| JsValue::from_str(&format!("Discovery failed: {e}")))?;
 
@@ -123,11 +124,11 @@ pub fn generate_account_candidates_with_secrets(
 /// JSON string: `{ "0": { "Braavos": ["0x..."], "OpenZeppelin": ["0x...", "0x..."], ... } }`
 #[wasm_bindgen(js_name = "generateAccountAddresses")]
 pub fn generate_account_addresses(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_optional_param_type = "number | null")] max_index: JsValue,
 ) -> Result<String, JsValue> {
-    let mnemonic = Zeroizing::new(mnemonic);
     let max = crate::numeric_input::optional_u32(max_index, "max index")?.unwrap_or(5);
+    let mnemonic = secret_input::text(mnemonic)?;
     let candidates = krusty_kms::discovery::generate_candidates(&mnemonic, max)
         .map_err(|e| JsValue::from_str(&format!("Discovery failed: {e}")))?;
 
@@ -185,11 +186,11 @@ pub fn generate_account_addresses(
 /// ```
 #[wasm_bindgen(js_name = "deriveDiscoveryKeypairs")]
 pub fn derive_discovery_keypairs(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_optional_param_type = "number | null")] max_index: JsValue,
 ) -> Result<String, JsValue> {
-    let mnemonic = Zeroizing::new(mnemonic);
     let max = crate::numeric_input::optional_u32(max_index, "max index")?.unwrap_or(5);
+    let mnemonic = secret_input::text(mnemonic)?;
     let keypairs = krusty_kms::discovery::derive_discovery_keypairs(&mnemonic, max)
         .map_err(|e| JsValue::from_str(&format!("Keypair derivation failed: {e}")))?;
 
@@ -203,11 +204,11 @@ pub fn derive_discovery_keypairs(
 /// **Opt-in secret API.** Treat the returned JSON as secret material.
 #[wasm_bindgen(js_name = "deriveDiscoveryKeypairsWithSecrets")]
 pub fn derive_discovery_keypairs_with_secrets(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_optional_param_type = "number | null")] max_index: JsValue,
 ) -> Result<String, JsValue> {
-    let mnemonic = Zeroizing::new(mnemonic);
     let max = crate::numeric_input::optional_u32(max_index, "max index")?.unwrap_or(5);
+    let mnemonic = secret_input::text(mnemonic)?;
     let keypairs = krusty_kms::discovery::derive_discovery_keypairs(&mnemonic, max)
         .map_err(|e| JsValue::from_str(&format!("Keypair derivation failed: {e}")))?;
 
@@ -234,11 +235,11 @@ pub fn derive_discovery_keypairs_with_secrets(
 /// [`discover_accounts_from_mnemonic_with_secrets`] when key material is required.
 #[wasm_bindgen(js_name = "discoverAccountsFromMnemonic")]
 pub fn discover_accounts_from_mnemonic(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_optional_param_type = "number | null")] max_index: JsValue,
 ) -> Result<String, JsValue> {
-    let mnemonic = Zeroizing::new(mnemonic);
     let max = crate::numeric_input::optional_u32(max_index, "max index")?.unwrap_or(5);
+    let mnemonic = secret_input::text(mnemonic)?;
     let keypairs = krusty_kms::discovery::derive_discovery_keypairs(&mnemonic, max)
         .map_err(|e| JsValue::from_str(&format!("Keypair derivation failed: {e}")))?;
     let candidates = krusty_kms::discovery::generate_candidates(&mnemonic, max)
@@ -259,11 +260,11 @@ pub fn discover_accounts_from_mnemonic(
 /// **Opt-in secret API.** Treat the returned JSON as secret material.
 #[wasm_bindgen(js_name = "discoverAccountsFromMnemonicWithSecrets")]
 pub fn discover_accounts_from_mnemonic_with_secrets(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_optional_param_type = "number | null")] max_index: JsValue,
 ) -> Result<String, JsValue> {
-    let mnemonic = Zeroizing::new(mnemonic);
     let max = crate::numeric_input::optional_u32(max_index, "max index")?.unwrap_or(5);
+    let mnemonic = secret_input::text(mnemonic)?;
     let keypairs = krusty_kms::discovery::derive_discovery_keypairs(&mnemonic, max)
         .map_err(|e| JsValue::from_str(&format!("Keypair derivation failed: {e}")))?;
     let candidates = krusty_kms::discovery::generate_candidates(&mnemonic, max)

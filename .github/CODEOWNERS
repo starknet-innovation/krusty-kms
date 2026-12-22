@@ -25,7 +25,6 @@
 /packages/kms-swift/Package.swift      @adrienlacombe @teddyjfpender
 /packages/kms-jvm/build.gradle.kts     @adrienlacombe @teddyjfpender
 /packages/kms-jvm/settings.gradle.kts  @adrienlacombe @teddyjfpender
-/packages/kms-dart/pubspec.yaml        @adrienlacombe @teddyjfpender
 /deny.toml                             @adrienlacombe @teddyjfpender
 /docs/crates-release.md                @adrienlacombe @teddyjfpender
 /docs/supply-chain.md                  @adrienlacombe @teddyjfpender

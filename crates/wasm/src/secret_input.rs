@@ -1,14 +1,61 @@
 //! Parsing of secret inputs into types that are wiped on drop.
 //!
-//! Callers hold the input string itself in `Zeroizing`; these parsers make no
-//! further copy of it on the heap.
+//! Keep JavaScript strings as handles through argument conversion. Construct
+//! the only UTF-8 buffer inside its guard, before writing even the first byte.
+
+mod encode;
 
 #[cfg(test)]
 mod tests;
 
+use js_sys::JsString;
 use krusty_kms_common::SecretFelt;
 use wasm_bindgen::JsValue;
 use zeroize::Zeroizing;
+
+type Text = Zeroizing<String>;
+
+/// A JsString parameter is an unchecked JS reference at runtime. Inspect its
+/// primitive type before using any string methods. Never coerce an object.
+pub(crate) fn text(value: JsString) -> Result<Text, JsValue> {
+    if !value.is_string() {
+        return Err(JsValue::from_str("Expected a string"));
+    }
+    // A BMP unit needs at most three UTF-8 bytes. A valid pair needs four
+    // between them. Reserve once so no partially filled allocation is freed.
+    let units = value.iter();
+    let too_long = || JsValue::from_str("String too long");
+    let capacity = units.len().checked_mul(3).ok_or_else(too_long)?;
+    // For large messages avoid crossing the JS boundary for each code unit.
+    if units.len() >= 256 {
+        if let Some(text) = encode::bulk(&value, capacity)? {
+            return Ok(text);
+        }
+    }
+    let mut out = Zeroizing::new(String::new());
+    out.try_reserve_exact(capacity).map_err(|_| too_long())?;
+    for ch in char::decode_utf16(units) {
+        // Replacement characters would silently change a derivation input.
+        out.push(ch.map_err(|_| JsValue::from_str("Invalid UTF-16 string"))?);
+    }
+    Ok(out)
+}
+
+pub(crate) fn credentials(
+    mnemonic: JsString,
+    passphrase: Option<JsString>,
+) -> Result<(Text, Option<Text>), JsValue> {
+    if !mnemonic.is_string() {
+        return Err(JsValue::from_str("Expected a mnemonic string"));
+    }
+    let passphrase = passphrase.map(text).transpose()?;
+    Ok((text(mnemonic)?, passphrase))
+}
+
+/// Transfer the allocation directly into a keypair that implements `ZeroizeOnDrop`.
+pub(crate) fn keypair_field(value: JsString) -> Result<String, JsValue> {
+    Ok(core::mem::take(&mut *text(value)?))
+}
 
 /// Why a secret hex string was refused.
 #[derive(Debug, PartialEq)]

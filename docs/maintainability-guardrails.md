@@ -96,7 +96,10 @@ Committed under [`.github/guardrails/`](../.github/guardrails/):
 - `coverage-floors.json` — minimum line coverage for critical crate / directory scopes;
   CI rejects lowered or removed floors relative to the base revision
 - `ffi-kms.h.snapshot` — canonical C ABI header
-- `wasm-exports.txt` — `wasm_bindgen` export surface
+- `wasm-exports.txt` — `wasm_bindgen` export surface, including the complete
+  literal of each `typescript_custom_section`. Put the constant on its own
+  line after the attribute. The scanner JSON-escapes the section so a
+  multiline declaration occupies one snapshot entry.
 
 Shared extraction logic lives in [`.github/scripts/lib/surfaces.py`](../.github/scripts/lib/surfaces.py)
 so checkers and regenerators cannot drift.

@@ -1,14 +1,14 @@
 //! Mnemonic-bound NIP-59 application-data operations.
 //!
-//! The mnemonic, passphrase, and plaintext content are taken as owned strings
-//! and wiped when the call returns. Opened content is returned to the JS heap
-//! (see [`crate`]).
+//! Credentials and plaintext are decoded into wiped buffers. Opened
+//! content remains in the JS heap. See [`crate`].
 
 use crate::error::from_sdk_result;
 use crate::numeric_input;
+use crate::secret_input;
+use js_sys::JsString;
 use serde_json::json;
 use wasm_bindgen::prelude::*;
-use zeroize::Zeroizing;
 
 /// Derive the Nostr key; the caller holds the mnemonic and passphrase in
 /// `Zeroizing`, and the returned keypair wipes itself on drop.
@@ -30,18 +30,18 @@ fn nostr_private_key(
 /// Creates a NIP-59 gift wrap without exposing the derived Nostr private key.
 #[wasm_bindgen(js_name = "wrapNostrApplicationData")]
 pub fn wrap_nostr_application_data(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_param_type = "number")] address_index: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] account_index: JsValue,
-    passphrase: Option<String>,
+    passphrase: Option<JsString>,
     recipient_public_key: &str,
     identifier: &str,
-    content: String,
+    content: JsString,
 ) -> Result<String, JsValue> {
-    let (mnemonic, passphrase) = (Zeroizing::new(mnemonic), passphrase.map(Zeroizing::new));
-    let content = Zeroizing::new(content);
     let (address_index, account_index) =
         numeric_input::derivation_indices(address_index, account_index)?;
+    let (mnemonic, passphrase) = secret_input::credentials(mnemonic, passphrase)?;
+    let content = secret_input::text(content)?;
     let passphrase_ref = passphrase.as_deref().map(String::as_str);
     let keypair = nostr_private_key(&mnemonic, address_index, account_index, passphrase_ref)?;
     from_sdk_result(krusty_kms::wrap_nostr_application_data_at(
@@ -59,15 +59,15 @@ pub fn wrap_nostr_application_data(
 /// authenticated `u64` timestamp when JavaScript parses the result.
 #[wasm_bindgen(js_name = "openNostrApplicationData")]
 pub fn open_nostr_application_data(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_param_type = "number")] address_index: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] account_index: JsValue,
-    passphrase: Option<String>,
+    passphrase: Option<JsString>,
     event_json: &str,
 ) -> Result<String, JsValue> {
-    let (mnemonic, passphrase) = (Zeroizing::new(mnemonic), passphrase.map(Zeroizing::new));
     let (address_index, account_index) =
         numeric_input::derivation_indices(address_index, account_index)?;
+    let (mnemonic, passphrase) = secret_input::credentials(mnemonic, passphrase)?;
     let passphrase_ref = passphrase.as_deref().map(String::as_str);
     let keypair = nostr_private_key(&mnemonic, address_index, account_index, passphrase_ref)?;
     let opened = from_sdk_result(krusty_kms::open_nostr_application_data_with_metadata(

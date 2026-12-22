@@ -4,7 +4,7 @@
 >
 > These JSON vectors contain **publicly known test mnemonics and private
 > keys**. They exist only so the derivation, hashing, and signing tests are
-> deterministic and comparable across the Rust, Swift, JVM, Dart, and WASM
+> deterministic and comparable across the Rust, Swift, JVM, and WASM
 > ports. Anyone can read them, so any account they control is already
 > compromised: never send funds to an address derived from them and never load
 > them into a wallet.

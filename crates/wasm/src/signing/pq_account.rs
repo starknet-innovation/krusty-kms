@@ -6,14 +6,15 @@
 //! (see `krusty_kms::pq_account`); the account's `[version, scheme, ...]`
 //! header is the caller's.
 //!
-//! The mnemonic and passphrase are taken as owned strings and wiped when the
-//! call returns (see [`crate`] for what this does not cover). Numbers must be
+//! The mnemonic and passphrase are decoded into wiped buffers as described
+//! in the [crate documentation][crate]. Numbers must be
 //! exact integers in range: wasm-bindgen's own `u8`/`u32` conversions wrap.
 //!
 //! SLH-DSA signing takes a few seconds; call it off the UI thread.
 
 use crate::felt_input::parse_felt;
 use crate::numeric_input;
+use crate::secret_input;
 use js_sys::JsString;
 use krusty_kms::pq_account::{
     FALCON_PUBLIC_KEY_FELTS, FALCON_SIGNATURE_FELTS, SLH_PUBLIC_KEY_FELTS, SLH_SIGNATURE_FELTS,
@@ -21,7 +22,6 @@ use krusty_kms::pq_account::{
 use krusty_kms::PqScheme;
 use starknet_types_core::felt::Felt;
 use wasm_bindgen::prelude::*;
-use zeroize::Zeroizing;
 
 /// Longest felt text read: `0x` and 64 hex digits, or 78 decimal digits.
 /// Longer strings are refused before they are copied into WASM.
@@ -51,14 +51,14 @@ fn hash(value: &JsValue) -> Result<Felt, JsValue> {
 /// JS before anything is copied. Only a value that is not an array of strings
 /// is an error.
 fn felt_array(value: &JsValue, expected: usize, label: &str) -> Result<Option<Vec<Felt>>, JsValue> {
-    let array = value
-        .dyn_ref::<js_sys::Array>()
+    let array = crate::js_input::InputArray::new(value)
         .ok_or_else(|| JsValue::from_str(&format!("Invalid {label}: expected an array")))?;
-    if usize::try_from(array.length()).ok() != Some(expected) {
+    if usize::try_from(array.len()).ok() != Some(expected) {
         return Ok(None);
     }
     let mut felts = Vec::with_capacity(expected);
-    for item in array.iter() {
+    for index in 0..array.len() {
+        let item = array.get(index)?;
         let text = item.dyn_into::<JsString>().map_err(|_| {
             JsValue::from_str(&format!("Invalid {label}: expected an array of strings"))
         })?;
@@ -81,15 +81,14 @@ fn hex_list(felts: &[Felt]) -> Vec<String> {
 /// `account_index`, derived from the mnemonic (never from the Stark key).
 #[wasm_bindgen(js_name = "pqPublicKey")]
 pub fn pq_public_key(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_param_type = "number")] scheme_id: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] account_index: JsValue,
-    passphrase: Option<String>,
+    passphrase: Option<JsString>,
 ) -> Result<Vec<String>, JsValue> {
-    let mnemonic = Zeroizing::new(mnemonic);
-    let passphrase = passphrase.map(Zeroizing::new);
     let scheme = scheme(scheme_id)?;
     let account_index = numeric_input::u32(account_index, "account index")?;
+    let (mnemonic, passphrase) = secret_input::credentials(mnemonic, passphrase)?;
     let key = krusty_kms::pq_public_key(
         &mnemonic,
         passphrase.as_deref().map(String::as_str),
@@ -104,17 +103,16 @@ pub fn pq_public_key(
 /// the same key and hash always give the same felts.
 #[wasm_bindgen(js_name = "signPqHash")]
 pub fn sign_pq_hash(
-    mnemonic: String,
+    mnemonic: JsString,
     #[wasm_bindgen(unchecked_param_type = "number")] scheme_id: JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] account_index: JsValue,
     #[wasm_bindgen(unchecked_param_type = "string")] msg_hash: JsValue,
-    passphrase: Option<String>,
+    passphrase: Option<JsString>,
 ) -> Result<Vec<String>, JsValue> {
-    let mnemonic = Zeroizing::new(mnemonic);
-    let passphrase = passphrase.map(Zeroizing::new);
     let scheme = scheme(scheme_id)?;
     let account_index = numeric_input::u32(account_index, "account index")?;
     let hash = hash(&msg_hash)?;
+    let (mnemonic, passphrase) = secret_input::credentials(mnemonic, passphrase)?;
     let signature = krusty_kms::sign_pq_hash(
         &mnemonic,
         passphrase.as_deref().map(String::as_str),

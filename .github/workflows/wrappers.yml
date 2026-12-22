@@ -30,7 +30,6 @@ jobs:
     outputs:
       swift: ${{ steps.filter.outputs.swift }}
       jvm: ${{ steps.filter.outputs.jvm }}
-      dart: ${{ steps.filter.outputs.dart }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,11 +46,6 @@ jobs:
               - 'packages/kms-c/**'
               - 'crates/ffi/**'
               - '.github/scripts/jvm-account-smoke.sh'
-              - '.github/workflows/wrappers.yml'
-            dart:
-              - 'packages/kms-dart/**'
-              - 'packages/kms-c/**'
-              - 'crates/ffi/**'
               - '.github/workflows/wrappers.yml'
 
   swift:
@@ -122,7 +116,7 @@ jobs:
             packages/kms-jvm/src/main/c/kms_jni.c
       # The UTF-16 -> standard UTF-8 conversion is JNI-free precisely so it can
       # be executed here: it decides which bytes the passphrase KDF sees, and a
-      # divergence from Swift/Dart/Rust makes funds unreachable (M-22).
+      # divergence from Swift/Rust makes funds unreachable (M-22).
       - name: Run JNI UTF-8 conversion tests
         run: |
           cc -Wall -Wextra -Werror -o /tmp/utf16_to_utf8_test \
@@ -148,30 +142,3 @@ jobs:
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: bash .github/scripts/jvm-account-smoke.sh
-
-  dart:
-    needs: changes
-    if: needs.changes.outputs.dart == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: packages/kms-dart
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
-      - run: dart pub get
-      - run: dart analyze
-      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Build native library for Dart integration tests
-        working-directory: .
-        run: cargo build --locked -p krusty-kms-cabi
-      - name: Run Dart tests against the native library
-        env:
-          KMS_LIB_PATH: ${{ github.workspace }}/target/debug/libkms.so
-        run: |
-          test -f "$KMS_LIB_PATH"
-          dart test

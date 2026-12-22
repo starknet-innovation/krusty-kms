@@ -3,7 +3,10 @@
 //! Provides JavaScript-friendly types with serde serialization for
 //! seamless interop between Rust WASM and TypeScript.
 
+mod private_keys;
+
 use crate::error::{WasmError, WasmResult};
+use js_sys::JsString;
 use serde::{Deserialize, Serialize};
 use starknet_types_core::felt::Felt;
 use std::fmt;
@@ -230,18 +233,16 @@ impl WasmCiphertext {
 /// JS interop (signing, export, wallet recovery). That string lives in the
 /// JS heap and **cannot** be reliably wiped. The copy this object owns in
 /// WASM memory is zeroized when the object is freed (`free()` or garbage
-/// collection); each getter read makes a temporary copy that is freed
-/// without being wiped. Prefer companion public-only APIs
+/// collection) or the key is replaced. Prefer companion public-only APIs
 /// (`derivePublicKey`, etc.) when private material is not required.
 /// Never `console.log` this value; `Debug` redacts the private key.
 #[derive(Clone, Serialize, Deserialize, Zeroize, ZeroizeOnDrop)]
 #[wasm_bindgen(getter_with_clone)]
 pub struct WasmKeypair {
     /// Private key as hex string (0x-prefixed). Treat as secret.
-    ///
-    /// Omitted from default `Serialize` (use the wasm-bindgen getter for the
-    /// intentional secret-returning API).
+    /// The JS getter exposes it explicitly. Default `Serialize` omits it.
     #[serde(skip_serializing)]
+    #[wasm_bindgen(skip)]
     pub private_key: String,
     /// Public key X coordinate as hex string
     #[zeroize(skip)]
@@ -265,18 +266,16 @@ impl fmt::Debug for WasmKeypair {
 impl WasmKeypair {
     #[wasm_bindgen(constructor)]
     pub fn new(
-        private_key: String,
+        private_key: JsString,
         public_key_x: String,
         public_key_y: String,
     ) -> Result<WasmKeypair, JsValue> {
-        // Built before validating so a rejected key is wiped on drop.
-        let keypair = Self {
-            private_key,
+        require_affine_public_key(&public_key_x, &public_key_y)?;
+        Ok(Self {
+            private_key: crate::secret_input::keypair_field(private_key)?,
             public_key_x,
             public_key_y,
-        };
-        require_affine_public_key(&keypair.public_key_x, &keypair.public_key_y)?;
-        Ok(keypair)
+        })
     }
 
     /// Get the full public key as fixed-width `0x` + 128 hex digits (x||y).
@@ -318,6 +317,7 @@ pub struct WasmPublicKey {
 pub struct WasmStarkXOnlyKeypair {
     /// Private key as hex string (0x-prefixed). Treat as secret.
     #[serde(skip_serializing)]
+    #[wasm_bindgen(skip)]
     pub private_key: String,
     /// Public key X coordinate as hex string
     #[zeroize(skip)]
@@ -337,16 +337,14 @@ impl fmt::Debug for WasmStarkXOnlyKeypair {
 impl WasmStarkXOnlyKeypair {
     #[wasm_bindgen(constructor)]
     pub fn new(
-        private_key: String,
+        private_key: JsString,
         public_key_x: String,
     ) -> Result<WasmStarkXOnlyKeypair, JsValue> {
-        // Built before validating so a rejected key is wiped on drop.
-        let keypair = Self {
-            private_key,
+        require_felt(&public_key_x, "public_key_x")?;
+        Ok(Self {
+            private_key: crate::secret_input::keypair_field(private_key)?,
             public_key_x,
-        };
-        require_felt(&keypair.public_key_x, "public_key_x")?;
-        Ok(keypair)
+        })
     }
 
     /// Return the x-only public key as fixed-width `0x` + 64 hex digits.
@@ -428,10 +426,9 @@ pub enum WasmTxType {
 #[wasm_bindgen(getter_with_clone)]
 pub struct WasmNostrKeypair {
     /// Private key as hex string (64 hex chars, no 0x prefix). Treat as secret.
-    ///
-    /// Omitted from default `Serialize` (use the wasm-bindgen getter for the
-    /// intentional secret-returning API).
+    /// The JS getter exposes it explicitly. Default `Serialize` omits it.
     #[serde(skip_serializing)]
+    #[wasm_bindgen(skip)]
     pub private_key: String,
     /// Public key as x-only hex string (64 hex chars, no 0x prefix)
     #[zeroize(skip)]
@@ -450,11 +447,11 @@ impl fmt::Debug for WasmNostrKeypair {
 #[wasm_bindgen]
 impl WasmNostrKeypair {
     #[wasm_bindgen(constructor)]
-    pub fn new(private_key: String, public_key: String) -> Self {
-        Self {
-            private_key,
+    pub fn new(private_key: JsString, public_key: String) -> Result<Self, JsValue> {
+        Ok(Self {
+            private_key: crate::secret_input::keypair_field(private_key)?,
             public_key,
-        }
+        })
     }
 }
 

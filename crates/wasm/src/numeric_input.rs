@@ -3,8 +3,17 @@
 use serde::de::DeserializeOwned;
 use wasm_bindgen::prelude::*;
 
+/// Only primitives can be exact integers. In particular, do not let serde
+/// inspect a JS object while it builds a type error.
+pub(crate) fn integer<T: DeserializeOwned>(value: JsValue) -> Option<T> {
+    if value.as_f64().is_none() && !value.is_bigint() {
+        return None;
+    }
+    serde_wasm_bindgen::from_value(value).ok()
+}
+
 fn exact<T: DeserializeOwned>(value: JsValue, label: &str) -> Result<T, JsValue> {
-    serde_wasm_bindgen::from_value(value).map_err(|_| {
+    integer(value).ok_or_else(|| {
         JsValue::from_str(&format!(
             "Invalid {label}: expected an exact integer in range"
         ))

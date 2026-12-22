@@ -177,20 +177,12 @@
       "lines": 388
     },
     {
-      "path": "crates/wasm/src/lib.rs",
-      "lines": 393
-    },
-    {
       "path": "crates/wasm/src/proof.rs",
       "lines": 802
     },
     {
-      "path": "crates/wasm/src/tx_hash.rs",
-      "lines": 369
-    },
-    {
       "path": "crates/wasm/src/types.rs",
-      "lines": 503
+      "lines": 500
     }
   ]
 }
