@@ -137,7 +137,10 @@ fn signed_transfer(
 async fn a_krusty_signed_transfer_is_included_by_a_node() {
     let url = std::env::var("KRUSTY_L1_RPC_URL").expect("set KRUSTY_L1_RPC_URL to a node's API");
     let node = Node {
-        http: reqwest::Client::new(),
+        http: reqwest::Client::builder()
+            .timeout(Duration::from_secs(30))
+            .build()
+            .unwrap(),
         url: url.trim_end_matches('/').to_string(),
     };
 
@@ -158,7 +161,7 @@ async fn a_krusty_signed_transfer_is_included_by_a_node() {
     let before = node.account(&sender).await;
     let balance_before = number(&before, "balance");
     assert!(
-        balance_before > 0,
+        balance_before > AMOUNT,
         "fund the sender {} on this devnet, then run again",
         hex0x(&sender)
     );
@@ -196,5 +199,8 @@ async fn a_krusty_signed_transfer_is_included_by_a_node() {
     );
     // The sender paid the amount and a fee of gas times the price it signed.
     let fee = balance_before - number(&after, "balance") - AMOUNT;
-    assert!(fee > 0 && fee % price == 0, "fee {fee} at price {price}");
+    assert!(
+        fee > 0 && fee.is_multiple_of(price),
+        "fee {fee} at price {price}"
+    );
 }
