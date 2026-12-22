@@ -148,9 +148,7 @@ impl WasmAccount {
     ///
     /// # Arguments
     /// * `ciphertext` - The ciphertext to decrypt
-    /// * `max_search` - Maximum value to search for (default: 1,000,000;
-    ///   capped at 2^20 — see [`Self::MAX_SEARCH_CEILING`] for why the cap has
-    ///   to be this small)
+    /// * `max_search` - Search limit. Defaults to 1,000,000 and is capped at 1,048,576.
     ///
     /// # Returns
     /// The decrypted balance as a string (for large number support in JS)
