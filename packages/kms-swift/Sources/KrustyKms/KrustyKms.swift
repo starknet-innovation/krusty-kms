@@ -758,3 +758,93 @@ public enum Kms {
         }
     }
 }
+
+// MARK: - Starknet L1
+
+/// A Starknet L1 signature scheme. The raw value is its tag on the wire.
+public enum L1Scheme: UInt8, CaseIterable {
+    case slhDsaSha2_128s = 1
+    case slhBlake2s128s = 2
+    case slhBlake2s128f = 3
+    case slhDsaSha2_128f = 4
+}
+
+/// Starknet L1 keys, addresses and transaction authorizations. A public key,
+/// an address and a transaction hash are 32 bytes.
+extension Kms {
+    private static func require32(_ bytes: [UInt8], _ what: String) throws {
+        guard bytes.count == 32 else {
+            throw KmsError.code(KMS_ERR_INVALID_INPUT, "\(what) must be 32 bytes")
+        }
+    }
+
+    /// The public key of `scheme` for account `accountIndex` (below 2^31).
+    public static func l1PublicKey(
+        mnemonic: String,
+        scheme: L1Scheme,
+        accountIndex: UInt32,
+        passphrase: String = ""
+    ) throws -> [UInt8] {
+        var out = [UInt8](repeating: 0, count: 32)
+        let rc = mnemonic.withCString { m in
+            passphrase.withCString { p in
+                kms_l1_public_key(m, scheme.rawValue, accountIndex, p, &out)
+            }
+        }
+        try check(rc)
+        return out
+    }
+
+    /// The address of the account `publicKey` controls under the network's
+    /// default account definition. Provisional, as the network's address is.
+    public static func l1Address(scheme: L1Scheme, publicKey: [UInt8]) throws -> [UInt8] {
+        try require32(publicKey, "A Starknet L1 public key")
+        var out = [UInt8](repeating: 0, count: 32)
+        try check(kms_l1_address(scheme.rawValue, publicKey, &out))
+        return out
+    }
+
+    /// Signs `txHash` and returns the authorization a transaction carries:
+    /// the scheme tag, the public key and the signature.
+    ///
+    /// Slow next to an elliptic-curve signature, and slowest under the two
+    /// 128s schemes: call it off the main thread. The signature says the key
+    /// approved these 32 bytes; what they stand for is the caller's to check.
+    public static func l1AuthorizeTx(
+        mnemonic: String,
+        scheme: L1Scheme,
+        accountIndex: UInt32,
+        txHash: [UInt8],
+        passphrase: String = ""
+    ) throws -> [UInt8] {
+        try require32(txHash, "A Starknet L1 transaction hash")
+        var length = 0
+        try check(kms_l1_authorization_len(scheme.rawValue, &length))
+        var out = [UInt8](repeating: 0, count: length)
+        var written = 0
+        let rc = mnemonic.withCString { m in
+            passphrase.withCString { p in
+                kms_l1_authorize_tx(
+                    m, scheme.rawValue, accountIndex, p, txHash, &out, out.count, &written)
+            }
+        }
+        try check(rc)
+        return Array(out.prefix(written))
+    }
+
+    /// Whether `authorization` is a valid authorization of `txHash`.
+    ///
+    /// `false` is for an invalid signature and for a malformed authorization
+    /// of a known scheme. An authorization whose first byte is the tag of no
+    /// scheme this library has throws: it cannot be judged.
+    ///
+    /// `true` says the key in the authorization signed this hash. It says
+    /// nothing about whose key it is.
+    public static func l1VerifyTx(authorization: [UInt8], txHash: [UInt8]) throws -> Bool {
+        try require32(txHash, "A Starknet L1 transaction hash")
+        guard !authorization.isEmpty else { return false }
+        var valid: UInt8 = 0
+        try check(kms_l1_verify_tx(authorization, authorization.count, txHash, &valid))
+        return valid == 1
+    }
+}

@@ -13,7 +13,7 @@ extern "C" {
 /* ====================================================================== */
 
 #define KMS_ABI_VERSION_MAJOR 3
-#define KMS_ABI_VERSION_MINOR 0
+#define KMS_ABI_VERSION_MINOR 1
 
 /* ====================================================================== */
 /* Error codes (positive integers, matching Rust)                          */
@@ -197,6 +197,32 @@ int32_t kms_elgamal_decrypt(const KmsProjectivePoint* ciphertext_l, const KmsPro
 
 int32_t kms_stark_sign(const KmsFelt* hash, const KmsFelt* private_key, KmsFelt* out_r, KmsFelt* out_s);
 int32_t kms_eth_sign(const KmsFelt* hash, const uint8_t eth_private_key_bytes[32], KmsEthSignature* out_signature);
+
+/* ====================================================================== */
+/* Starknet L1 (keys, addresses, transaction authorizations)               */
+/* ====================================================================== */
+
+/*
+ * scheme_tag: 1 SLH-DSA-SHA2-128s, 2 SLH-BLAKE2s-128s, 3 SLH-BLAKE2s-128f,
+ * 4 SLH-DSA-SHA2-128f; another tag is KMS_ERR_INVALID_INPUT. A public key,
+ * an address and a transaction hash are 32 bytes. account_index is below
+ * 2^31; a larger one, like an invalid mnemonic, is KMS_ERR_CRYPTO.
+ *
+ * kms_l1_authorize_tx with out NULL (KMS_OK), or out_len too small
+ * (KMS_ERR_BUFFER_TOO_SMALL), writes the needed length to out_written if it
+ * is not NULL and signs nothing. It still needs a non-NULL, UTF-8 mnemonic
+ * and a non-NULL tx_hash, and its answer does not say the mnemonic or the
+ * index is valid. kms_l1_authorization_len needs no mnemonic.
+ *
+ * kms_l1_verify_tx writes 1 or 0 to out_valid. 0 covers an empty
+ * authorization (NULL is accepted with length 0) and one of the wrong length.
+ * A first byte that is no scheme's tag is KMS_ERR_INVALID_INPUT.
+ */
+int32_t kms_l1_authorization_len(uint8_t scheme_tag, size_t* out_len);
+int32_t kms_l1_public_key(const char* mnemonic, uint8_t scheme_tag, uint32_t account_index, const char* passphrase, uint8_t out[32]);
+int32_t kms_l1_address(uint8_t scheme_tag, const uint8_t public_key[32], uint8_t out[32]);
+int32_t kms_l1_authorize_tx(const char* mnemonic, uint8_t scheme_tag, uint32_t account_index, const char* passphrase, const uint8_t tx_hash[32], uint8_t* out, size_t out_len, size_t* out_written);
+int32_t kms_l1_verify_tx(const uint8_t* authorization, size_t authorization_len, const uint8_t tx_hash[32], uint8_t* out_valid);
 
 /* ====================================================================== */
 /* Calldata encoding (JSON in/out via two-call pattern)                    */

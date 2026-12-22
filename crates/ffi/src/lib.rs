@@ -35,6 +35,7 @@ pub mod handle;
 pub mod hash;
 pub mod helpers;
 pub mod json_types;
+pub mod l1_account;
 pub mod mnemonic;
 pub mod point;
 pub mod proof;
@@ -46,7 +47,7 @@ pub mod types;
 // ---------------------------------------------------------------------------
 
 const ABI_MAJOR: u32 = 3;
-const ABI_MINOR: u32 = 0;
+const ABI_MINOR: u32 = 1;
 
 // ---------------------------------------------------------------------------
 // Re-export types for downstream use
@@ -174,7 +175,7 @@ mod tests {
         let rc = unsafe { kms_get_abi_version(&mut major, &mut minor) };
         assert_eq!(rc, KMS_OK);
         assert_eq!(major, 3);
-        assert_eq!(minor, 0);
+        assert_eq!(minor, 1);
     }
 
     #[test]

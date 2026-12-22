@@ -949,4 +949,133 @@ class Kms {
       calloc.free(pJson);
     }
   }
+
+  // ---------------------------------------------------------------------------
+  // Starknet L1
+  // ---------------------------------------------------------------------------
+  //
+  // `schemeTag` is the scheme's tag on the wire: 1 SLH-DSA-SHA2-128s,
+  // 2 SLH-BLAKE2s-128s, 3 SLH-BLAKE2s-128f, 4 SLH-DSA-SHA2-128f. A public key,
+  // an address and a transaction hash are 32 bytes. A tag outside 0..255, an
+  // account index outside 0..2^31-1 or a wrong length throws an ArgumentError.
+
+  void _checkL1Scheme(int schemeTag) {
+    RangeError.checkValueInInterval(schemeTag, 0, 255, 'schemeTag');
+  }
+
+  void _checkL1Account(int accountIndex) {
+    RangeError.checkValueInInterval(accountIndex, 0, 0x7fffffff, 'accountIndex');
+  }
+
+  Pointer<Uint8> _copy32(Uint8List bytes, String what) {
+    if (bytes.length != 32) {
+      throw ArgumentError.value(bytes.length, what, 'must be 32 bytes');
+    }
+    final pointer = calloc<Uint8>(32);
+    pointer.asTypedList(32).setAll(0, bytes);
+    return pointer;
+  }
+
+  /// The public key of `schemeTag` for account `accountIndex` (below 2^31).
+  Uint8List l1PublicKey(
+    String mnemonic, {
+    required int schemeTag,
+    required int accountIndex,
+    String passphrase = '',
+  }) {
+    _checkL1Scheme(schemeTag);
+    _checkL1Account(accountIndex);
+    final mnemonicNative = _toNativeUtf8Secret(mnemonic);
+    final passphraseNative = _toNativeUtf8Secret(passphrase);
+    final pOut = calloc<Uint8>(32);
+    try {
+      _check(_bindings.l1PublicKey(mnemonicNative.ptr.cast(), schemeTag, accountIndex,
+          passphraseNative.ptr.cast(), pOut));
+      return Uint8List.fromList(pOut.asTypedList(32));
+    } finally {
+      _freeUtf8Secret(mnemonicNative.ptr, mnemonicNative.byteLength);
+      _freeUtf8Secret(passphraseNative.ptr, passphraseNative.byteLength);
+      calloc.free(pOut);
+    }
+  }
+
+  /// The address of the account `publicKey` controls under the network's
+  /// default account definition. Provisional, as the network's address is.
+  Uint8List l1Address({required int schemeTag, required Uint8List publicKey}) {
+    _checkL1Scheme(schemeTag);
+    final pKey = _copy32(publicKey, 'publicKey');
+    final pOut = calloc<Uint8>(32);
+    try {
+      _check(_bindings.l1Address(schemeTag, pKey, pOut));
+      return Uint8List.fromList(pOut.asTypedList(32));
+    } finally {
+      calloc.free(pKey);
+      calloc.free(pOut);
+    }
+  }
+
+  /// Signs `txHash` and returns the authorization a transaction carries: the
+  /// scheme tag, the public key and the signature.
+  ///
+  /// Slow next to an elliptic-curve signature, and slowest under the two
+  /// 128s schemes: call it off the UI isolate.
+  Uint8List l1AuthorizeTx(
+    String mnemonic, {
+    required int schemeTag,
+    required int accountIndex,
+    required Uint8List txHash,
+    String passphrase = '',
+  }) {
+    _checkL1Scheme(schemeTag);
+    _checkL1Account(accountIndex);
+    final pLen = calloc<Size>();
+    final pWritten = calloc<Size>();
+    Pointer<Uint8> pHash = nullptr;
+    Pointer<Uint8> pOut = nullptr;
+    final mnemonicNative = _toNativeUtf8Secret(mnemonic);
+    final passphraseNative = _toNativeUtf8Secret(passphrase);
+    try {
+      pHash = _copy32(txHash, 'txHash');
+      _check(_bindings.l1AuthorizationLen(schemeTag, pLen));
+      final length = pLen.value;
+      pOut = calloc<Uint8>(length);
+      _check(_bindings.l1AuthorizeTx(mnemonicNative.ptr.cast(), schemeTag, accountIndex,
+          passphraseNative.ptr.cast(), pHash, pOut, length, pWritten));
+      return Uint8List.fromList(pOut.asTypedList(pWritten.value));
+    } finally {
+      _freeUtf8Secret(mnemonicNative.ptr, mnemonicNative.byteLength);
+      _freeUtf8Secret(passphraseNative.ptr, passphraseNative.byteLength);
+      calloc.free(pLen);
+      calloc.free(pWritten);
+      if (pHash != nullptr) calloc.free(pHash);
+      if (pOut != nullptr) calloc.free(pOut);
+    }
+  }
+
+  /// Whether `authorization` is a valid authorization of `txHash`.
+  ///
+  /// `false` is for an invalid signature and for a malformed authorization of
+  /// a known scheme. An authorization whose first byte is the tag of no
+  /// scheme the library has throws: it cannot be judged.
+  ///
+  /// `true` says the key in the authorization signed this hash. It says
+  /// nothing about whose key it is.
+  bool l1VerifyTx({required Uint8List authorization, required Uint8List txHash}) {
+    final pHash = _copy32(txHash, 'txHash');
+    if (authorization.isEmpty) {
+      calloc.free(pHash);
+      return false;
+    }
+    final pAuthorization = calloc<Uint8>(authorization.length);
+    final pValid = calloc<Uint8>();
+    try {
+      pAuthorization.asTypedList(authorization.length).setAll(0, authorization);
+      _check(_bindings.l1VerifyTx(pAuthorization, authorization.length, pHash, pValid));
+      return pValid.value == 1;
+    } finally {
+      calloc.free(pHash);
+      calloc.free(pAuthorization);
+      calloc.free(pValid);
+    }
+  }
 }

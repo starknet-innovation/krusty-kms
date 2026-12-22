@@ -199,6 +199,44 @@ typedef _EthSignC = Int32 Function(Pointer<KmsFelt> hash,
 typedef _EthSignDart = int Function(Pointer<KmsFelt> hash,
     Pointer<Uint8> ethPrivateKeyBytes, Pointer<KmsEthSignature> outSignature);
 
+// Native function typedefs — Starknet L1
+typedef _L1AuthorizationLenC = Int32 Function(Uint8 schemeTag, Pointer<Size> outLen);
+typedef _L1AuthorizationLenDart = int Function(int schemeTag, Pointer<Size> outLen);
+
+typedef _L1PublicKeyC = Int32 Function(Pointer<Utf8> mnemonic, Uint8 schemeTag,
+    Uint32 accountIndex, Pointer<Utf8> passphrase, Pointer<Uint8> out);
+typedef _L1PublicKeyDart = int Function(Pointer<Utf8> mnemonic, int schemeTag,
+    int accountIndex, Pointer<Utf8> passphrase, Pointer<Uint8> out);
+
+typedef _L1AddressC = Int32 Function(
+    Uint8 schemeTag, Pointer<Uint8> publicKey, Pointer<Uint8> out);
+typedef _L1AddressDart = int Function(
+    int schemeTag, Pointer<Uint8> publicKey, Pointer<Uint8> out);
+
+typedef _L1AuthorizeTxC = Int32 Function(
+    Pointer<Utf8> mnemonic,
+    Uint8 schemeTag,
+    Uint32 accountIndex,
+    Pointer<Utf8> passphrase,
+    Pointer<Uint8> txHash,
+    Pointer<Uint8> out,
+    Size outLen,
+    Pointer<Size> outWritten);
+typedef _L1AuthorizeTxDart = int Function(
+    Pointer<Utf8> mnemonic,
+    int schemeTag,
+    int accountIndex,
+    Pointer<Utf8> passphrase,
+    Pointer<Uint8> txHash,
+    Pointer<Uint8> out,
+    int outLen,
+    Pointer<Size> outWritten);
+
+typedef _L1VerifyTxC = Int32 Function(Pointer<Uint8> authorization,
+    Size authorizationLen, Pointer<Uint8> txHash, Pointer<Uint8> outValid);
+typedef _L1VerifyTxDart = int Function(Pointer<Uint8> authorization,
+    int authorizationLen, Pointer<Uint8> txHash, Pointer<Uint8> outValid);
+
 // Native function typedefs — calldata encoding
 typedef _EncodeCalldataC = Int32 Function(
     Pointer<Utf8> paramsJson, Pointer<Uint8> out, Size outLen,
@@ -210,6 +248,8 @@ typedef _EncodeCalldataDart = int Function(
 class KmsBindings {
   // Version
   static const _abiMajor = 3;
+  // The Starknet L1 functions arrived in 3.1.
+  static const _abiMinMinor = 1;
   late final _GetAbiVersionDart _getAbiVersion;
   late final _GetVersionStringDart getVersionString;
 
@@ -275,6 +315,13 @@ class KmsBindings {
   late final _StarkSignDart starkSign;
   late final _EthSignDart ethSign;
 
+  // Starknet L1
+  late final _L1AuthorizationLenDart l1AuthorizationLen;
+  late final _L1PublicKeyDart l1PublicKey;
+  late final _L1AddressDart l1Address;
+  late final _L1AuthorizeTxDart l1AuthorizeTx;
+  late final _L1VerifyTxDart l1VerifyTx;
+
   // Calldata encoding
   late final _EncodeCalldataDart encodeErc20Approve;
   late final _EncodeCalldataDart encodeFundCalls;
@@ -288,9 +335,9 @@ class KmsBindings {
     _getAbiVersion = lib.lookupFunction<_GetAbiVersionC, _GetAbiVersionDart>(
         'kms_get_abi_version');
     final (major, minor) = getAbiVersion();
-    if (major != _abiMajor) {
+    if (major != _abiMajor || minor < _abiMinMinor) {
       throw KmsException(KmsException.errInternal,
-          'Krusty KMS native ABI $_abiMajor is required, found $major.$minor');
+          'Krusty KMS native ABI $_abiMajor.$_abiMinMinor or later in $_abiMajor.x is required, found $major.$minor');
     }
     getVersionString = lib
         .lookupFunction<_GetVersionStringC, _GetVersionStringDart>('kms_get_version_string');
@@ -414,6 +461,16 @@ class KmsBindings {
         lib.lookupFunction<_StarkSignC, _StarkSignDart>('kms_stark_sign');
     ethSign =
         lib.lookupFunction<_EthSignC, _EthSignDart>('kms_eth_sign');
+
+    // Starknet L1
+    l1AuthorizationLen = lib.lookupFunction<_L1AuthorizationLenC, _L1AuthorizationLenDart>(
+        'kms_l1_authorization_len');
+    l1PublicKey =
+        lib.lookupFunction<_L1PublicKeyC, _L1PublicKeyDart>('kms_l1_public_key');
+    l1Address = lib.lookupFunction<_L1AddressC, _L1AddressDart>('kms_l1_address');
+    l1AuthorizeTx =
+        lib.lookupFunction<_L1AuthorizeTxC, _L1AuthorizeTxDart>('kms_l1_authorize_tx');
+    l1VerifyTx = lib.lookupFunction<_L1VerifyTxC, _L1VerifyTxDart>('kms_l1_verify_tx');
 
     // Calldata encoding
     encodeErc20Approve =
