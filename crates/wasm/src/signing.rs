@@ -5,11 +5,13 @@
 //! - Nostr BIP-340 Schnorr signing (Category F)
 //! - Post-quantum account signing ([`pq_account`])
 //! - Starknet L1 keys and transaction authorizations ([`l1_account`])
+//! - The body of a Starknet L1 transaction and the hash signed ([`l1_transaction`])
 //!
 //! Private keys are taken as owned strings and wiped when the call returns,
 //! and so are the parsed keys (see [`crate`] for what this does not cover).
 
 pub mod l1_account;
+pub mod l1_transaction;
 pub mod pq_account;
 
 use crate::secret_input::{decode_secret_hex, parse_secret_felt, SecretHexError};

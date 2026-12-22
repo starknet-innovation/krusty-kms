@@ -41,13 +41,13 @@ fn scheme(value: JsValue) -> Result<L1Scheme, JsValue> {
     L1Scheme::from_tag(tag).map_err(|_| unknown_tag(tag))
 }
 
-fn to_text(bytes: &[u8]) -> String {
+pub(super) fn to_text(bytes: &[u8]) -> String {
     format!("0x{}", hex::encode(bytes))
 }
 
 /// The bytes `text` writes, or `None` unless it is `0x` followed by an even
 /// number of lowercase hex digits.
-fn from_text(text: &str) -> Option<Vec<u8>> {
+pub(super) fn from_text(text: &str) -> Option<Vec<u8>> {
     let digits = text.strip_prefix("0x")?;
     let lowercase = |digit: u8| digit.is_ascii_digit() || (b'a'..=b'f').contains(&digit);
     if !digits.bytes().all(lowercase) {

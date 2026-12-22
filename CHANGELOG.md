@@ -4,6 +4,18 @@ All notable changes to the published Rust crates are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- WASM exports `encodeL1TransactionBody` and `l1TransactionHash`: the
+  canonical encoding of the body of a Starknet L1 transaction and the hash
+  `authorizeL1Transaction` signs, for a body given as a plain object (the
+  `L1TransactionBody` of the TypeScript declarations). The object has the
+  field names of `L1ActionBody` and the types under it, with three
+  exceptions the design note lists; large integers and the network id are
+  decimal strings; a field the shape does not name, and anything that is not
+  plain data, is refused. See
+  `docs/design/2026-12-21-starknet-l1-transaction-body-wasm.md`.
+
 ## [4.3.0] - 2026-12-21
 
 ### Added
