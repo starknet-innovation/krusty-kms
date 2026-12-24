@@ -60,12 +60,10 @@ fn every_vector_of_the_wallet_convention_is_reproduced() {
         .collect();
     assert_eq!(accounts, expected);
 
-    for (vector, scheme) in vectors
-        .iter()
-        .zip(SCHEMES.into_iter().flat_map(|scheme| [scheme; 4]))
-    {
+    let schemes = SCHEMES.into_iter().flat_map(|scheme| [scheme; 4]);
+    for (position, (vector, scheme)) in vectors.iter().zip(schemes).enumerate() {
         let index = vector.account_index;
-        let case = format!("{scheme:?} index {index} under {:?}", vector.passphrase);
+        let case = format!("vector {position}");
         assert_eq!(vector.mnemonic, MNEMONIC, "{case}");
         let seed = mnemonic_to_seed(MNEMONIC, &vector.passphrase).unwrap();
         assert_eq!(text(seed.as_ref()), vector.bip39_seed, "{case}");
