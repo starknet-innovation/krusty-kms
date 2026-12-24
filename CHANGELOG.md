@@ -48,6 +48,10 @@ All notable changes to the published Rust crates are documented here.
 
 - Hardened WASM input handling and extended compatibility checks for the
   generated package. See `docs/design/2026-12-22-wallet-bindings.md`.
+- Typed-data hashing hardening: `compute_typed_data_message_hash`,
+  `encode_typed_data_value` and the WASM `computeTypedDataMessageHash` refuse
+  a `primaryType` that is not a struct the document declares (or its domain
+  type), as starknet.js does, instead of hashing it.
 
 ## [4.3.0] - 2026-12-21
 
