@@ -41,11 +41,11 @@ and `public_key` (`scheme` and `bytes` in Rust; `scheme_tag` is the name the
 - **Bytes.** An address, a public key and the metadata are `0x` followed by 64
   lowercase hex digits, as in the `l1_account` exports.
 - **Large integers.** The nonce (`u64`), and the price, an amount and a
-  delayed fee cap (`u128`), are decimal strings. A JS number cannot hold them, and a
-  `bigint` does not survive `JSON.stringify`, which a wallet uses to pass a
-  request between its page, its service worker and a dapp. A string must be
-  the integer's one decimal form: `"07"`, `"+7"` and `"7.0"` are refused, so
-  that two strings never name the same body.
+  delayed fee cap (`u128`), are decimal strings. A JS number cannot hold
+  them, and a `bigint` does not survive `JSON.stringify`, which a wallet uses
+  to pass a request between its page, its service worker and a dapp. A string
+  must be the integer's one decimal form: `"07"`, `"+7"` and `"7.0"` are
+  refused, so that two strings never name the same body.
 - **Small integers.** A triplet's position, a threshold, a scheme tag and a
   delay are numbers, exact and in range. A delay is its tag on the wire, 0 to
   11, and a scheme its tag, 1 to 4, as everywhere else in the WASM API.

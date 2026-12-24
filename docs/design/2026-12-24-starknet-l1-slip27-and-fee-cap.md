@@ -102,7 +102,7 @@ were to go in the next major version.
   - 96 random BIP-39 seeds and indices, 24 under each scheme, gave the same
     keys and addresses, and sixteen authorizations were the same bytes;
   - on about nine million mutated bodies the two accepted the same ones, with
-    the same encoding and hash, and refused the same ones.
+    the same encoding and hash, and refused the same ones;
   - on a local one-node devnet built from that merge, under each of the four
     schemes: the node included a transfer and two policy changes signed by an
     account of the new derivation, gave back the caps they set, refused a
@@ -120,4 +120,6 @@ were to go in the next major version.
    in this note.
 2. If one differs, copy it and run `cargo test -p krusty-kms --lib l1_`. The
    failures say what moved.
-3. Release as a major version.
+3. Land this in the 5.0.0 release pull request, or fold it into that one. Under
+   the release rules a breaking change is not merged before, and the semver
+   check of this change alone is red until the version is 5.0.0.

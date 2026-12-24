@@ -2,9 +2,9 @@
 
 Status: draft for discussion. The reference dropped the body's `priority`
 field on 21 December 2026. This note describes the format before that, whose
-types are deprecated, and
+types were deprecated and have since been removed, and
 [2026-12-22](2026-12-22-starknet-l1-price-only-body.md) says what changed. A
-policy has since gained a delayed fee cap, and those types are removed:
+policy has also gained a delayed fee cap:
 [2026-12-24](2026-12-24-starknet-l1-slip27-and-fee-cap.md). The
 work has two steps, and both are built and described here:
 

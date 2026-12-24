@@ -79,9 +79,9 @@
 //!
 //! # Memory
 //!
-//! The SLIP-0021 nodes, the keygen seed and the secret key parts live in `Zeroizing` buffers,
-//! and hashers keyed by secrets wipe themselves on drop. The limits are those
-//! of `pq_account` (see its Memory section).
+//! The SLIP-0021 nodes, the keygen seed and the secret key parts live in
+//! `Zeroizing` buffers, and hashers keyed by secrets wipe themselves on drop.
+//! The limits are those of `pq_account` (see its Memory section).
 
 mod blake2s_suite;
 mod scheme;

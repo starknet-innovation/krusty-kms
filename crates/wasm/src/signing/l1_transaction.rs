@@ -11,8 +11,9 @@
 //! - An address, a public key and the metadata are `0x` followed by 64
 //!   lowercase hex digits.
 //! - The nonce, the price, an amount and a policy's delayed fee cap are
-//!   decimal strings, since a `u64` or a `u128` does not fit a JS number. A string is the
-//!   integer's one decimal form: digits only, no sign, no leading zero.
+//!   decimal strings, since a `u64` or a `u128` does not fit a JS number. A
+//!   string is the integer's one decimal form: digits only, no sign, no
+//!   leading zero.
 //! - A triplet's position, a threshold, a scheme tag and a delay are
 //!   numbers, exact and in range. A delay is its tag on the wire, `0` (none)
 //!   to `11` (eight weeks).

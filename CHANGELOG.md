@@ -15,10 +15,11 @@ All notable changes to the published Rust crates are documented here.
 
 - `L1TransactionBody` and `L1SignedTransaction` in `krusty-kms`: the body of a
   Starknet L1 transaction and the signed transaction in the network's current
-  format, with a price and no priority. The body pays exactly its price. It is
-  16 bytes shorter than the body of 4.3.0 and every hash differs; the other
-  fields, the rules on them and the functions are the same but for a policy's
-  `delayed_fee_cap` (under Changed). See
+  format, with a price and no priority. The body pays exactly its price.
+  A transfer or an alert is 16 bytes shorter than in 4.3.0, and a policy change
+  is as long as it was, since its policy gained a fee cap (under Changed).
+  Every hash differs. The other fields, the rules on them and the functions are
+  the same. See
   `docs/design/2026-12-22-starknet-l1-price-only-body.md`.
 - C ABI functions `kms_l1_authorization_len`, `kms_l1_public_key`,
   `kms_l1_address`, `kms_l1_authorize_tx` and `kms_l1_verify_tx` for Starknet

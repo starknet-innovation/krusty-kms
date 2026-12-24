@@ -3,8 +3,9 @@
 Status: pending. These are the notes for the breaking changes under
 `## [Unreleased]`; 5.0.0 is not released.
 
-Only the Starknet L1 functions change. Every other key and address stays the
-same.
+The breaking changes are all in the Starknet L1 functions. Every other key and
+address stays the same. The WASM package also refuses some malformed inputs it
+used to accept: see `docs/design/2026-12-22-wallet-bindings.md`.
 
 ## Starknet L1 keys and addresses
 
@@ -15,11 +16,13 @@ and nothing fails: an account of 4.3.0 is just not found.
 
 The network is not released and its test networks start over, so in most cases
 a wallet needs only a fresh account and fresh test funds. To move what an
-account of 4.3.0 holds on a network that still runs:
+account of 4.3.0 holds on a network that still runs, if it never changed its
+policy:
 
 1. With 4.3.0, derive the old account's public key and address.
 2. With 5.0.0, derive the new address. Build an `L1TransactionBody` that sends
-   the balance from the old address to the new one, and take its `tx_hash`.
+   the balance, less the fee, from the old address to the new one, and take
+   its `tx_hash`.
 3. With 4.3.0, pass that hash to `l1_authorize_tx` for the old account.
 4. With 5.0.0, put the authorization in an `L1SignedTransaction`, encode it
    and send it.
@@ -27,6 +30,12 @@ account of 4.3.0 holds on a network that still runs:
 Do not encode the transaction with 4.3.0: its body format is not one a node
 reads. The npm package's 4.3.0 has the same derivation and
 `authorizeL1Transaction`.
+
+An account that set a policy needs what that policy asks: the position of one
+of its transfer triplets, and the signers it names. A policy may also name a
+key or an address of 4.3.0 as a key, a guardian or a watcher. 5.0.0 cannot sign
+for those, so replace them in such policies, with 4.3.0 signing the hash as in
+step 3, before giving 4.3.0 up.
 
 Stored Starknet L1 addresses and public keys must be derived again.
 
@@ -37,5 +46,6 @@ Stored Starknet L1 addresses and public keys must be derived again.
   most it may pay: choose it again.
 - `L1AccountPolicy` has a required `delayed_fee_cap`, a `u128` in base units
   (a decimal string in WASM). Show it to the user as part of the policy. Use
-  `L1_DEFAULT_DELAYED_FEE_CAP` if the owner has no preference, and when
-  changing a policy in force, carry its value over.
+  `L1_DEFAULT_DELAYED_FEE_CAP` if the owner has no preference: 10,000 STRK, in
+  WASM the string `"10000000000000000000000"`. When changing a policy in
+  force, carry its value over.
