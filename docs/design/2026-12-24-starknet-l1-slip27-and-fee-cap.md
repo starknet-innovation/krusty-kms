@@ -1,0 +1,123 @@
+# Starknet L1: SLIP-0027 key derivation and the delayed fee cap
+
+Status: built, waiting for the reference. The network's reference
+implementation, `starknet-innovation/starknet-pq`, is read at two commits:
+
+- `8da8d13`, its `main` on 24 December 2026, for the transaction format;
+- `8ea47ee`, the head of its pull request 2, for the key derivation. It was
+  open when this note was written. This change must not be released before
+  that pull request is merged.
+
+It replaces the key derivation of
+[2026-12-09](2026-12-09-starknet-l1-signers.md) and adds a field to the policy
+of [2026-12-14](2026-12-14-starknet-l1-transactions.md).
+
+## Key derivation
+
+```text
+S       = BIP-39 seed of (mnemonic, passphrase)
+base    = SLIP-0021 path m / "Starknet L1 account" / decimal(i) / <scheme name>
+SK.seed = Key(base / "SK.seed")[0..16]
+SK.prf  = Key(base / "SK.prf")[0..16]
+PK.seed = Key(base / "PK.seed")[0..16]
+seed    = SK.seed || SK.prf || PK.seed
+```
+
+`Key` is the last 32 bytes of a SLIP-0021 node. Each of the four labels of a
+path is a level of its own. The index is decimal ASCII with no leading zero,
+from 0 to 2^31 - 1.
+
+Before, an account had one label, `"Starknet L1 account:<scheme>:<index>"`,
+and one HMAC-SHA512 expanded its key into the three inputs. The network's
+convention moved to the structure of draft
+[SLIP-0027](https://github.com/satoshilabs/slips/blob/465d3434a87d73988bd033e0a184639956c7020d/slip-0027.md)
+at revision `465d3434a87d73988bd033e0a184639956c7020d`, which gives SLH-DSA
+keys a derivation other wallets can share.
+
+- **The draft can move.** The convention pins the revision, and a later one
+  needs a review there first. Krusty follows the convention, not the draft.
+- **BLAKE2s is an extension.** SLIP-0027 registers neither
+  `SLH-BLAKE2s-128s` nor `SLH-BLAKE2s-128f`.
+- **A signer needs four levels.** A device that gives an application only the
+  key of a child of the master node cannot follow this path, which was why
+  4.3.0 used one label. The convention leaves device support to be checked on
+  each device.
+- **No old mode.** The convention replaces the derivation in place and keeps
+  no version. Krusty does the same: two derivations behind one set of names
+  would give a mnemonic two accounts per index, and the network is not
+  released. `docs/migration-5.0.md` gives the way back to an account of 4.3.0.
+
+The scheme tags, the key generation, the address and the signed message do not
+change.
+
+## Delayed fee cap
+
+A transfer that waits pays its fee when it is included, so a stolen key that
+can only send transfers that wait could still burn the balance in fees. In its
+#806 the reference gave each policy a cap on what the waiting transfers may
+have paid together:
+
+```text
+policy = … || threshold as watcher (0 | 1 || 1 byte) || delayed fee cap (u128)
+```
+
+`L1AccountPolicy::delayed_fee_cap` is that field. The rule on it needs no
+state, so `check`, `encode` and `decode` apply it: it is above zero if a
+transfer triplet has a delay or the policy names a watcher. The largest body
+grows from 1,165 bytes to 1,181.
+
+The field is required in Rust and in WASM. A default filled in for a caller
+that left it out would be a signed value nobody chose or saw.
+`L1_DEFAULT_DELAYED_FEE_CAP`, 10,000 STRK, is the reference's default for a
+caller that wants one.
+
+The body's version byte and hash tag did not change. A policy change encoded
+without the cap ends 16 bytes early, so neither side reads it.
+
+## Compatibility
+
+Both changes are breaking and need a major version:
+
+- A changed key for a valid input is breaking by the release rules, although
+  no signature changes and `cargo-semver-checks` does not see it.
+- `L1AccountPolicy` is built as a literal, so a new public field breaks its
+  callers. `cargo-semver-checks` fails on it until the version is a major one.
+
+The types deprecated since
+[2026-12-22](2026-12-22-starknet-l1-price-only-body.md) are removed here. They
+share the policy's encoder, which no longer writes what 4.3.0 wrote, and they
+were to go in the next major version.
+
+## Verification
+
+- The reference's three vector files are copied unchanged, and the native
+  tests hold Krusty to every entry: sixteen accounts from the mnemonic to the
+  address through each leaf key; twelve bodies and their hashes; four signed
+  transactions, signed again by Krusty and equal byte for byte; and 51
+  encodings that must not decode.
+- `tools/l1-transaction-vectors.py` writes the cap, and the WASM tests replay
+  its output and the account vectors.
+- Outside the repository, a throwaway program linked Krusty and the reference,
+  at `8da8d13` merged with `8ea47ee`:
+  - 96 random BIP-39 seeds and indices, 24 under each scheme, gave the same
+    keys and addresses, and sixteen authorizations were the same bytes;
+  - on about nine million mutated bodies the two accepted the same ones, with
+    the same encoding and hash, and refused the same ones.
+  - on a local one-node devnet built from that merge, under each of the four
+    schemes: the node included a transfer and two policy changes signed by an
+    account of the new derivation, gave back the caps they set, refused a
+    waiting transfer whose fee passed a cap of 1, and queued it under the
+    default cap;
+  - on the same devnet, the steps of `docs/migration-5.0.md` moved the balance
+    of an account of the published 4.3.0 to one of the new derivation.
+
+## To do when the reference merges
+
+1. Compare its `docs/wallet_key_derivation_vectors.json`,
+   `docs/transaction_vectors.json` and `docs/signed_transaction_vectors.json`
+   with the copies in `crates/kms/tests/fixtures/`. If all three are the same,
+   nothing else is needed but the commits named in that directory's README and
+   in this note.
+2. If one differs, copy it and run `cargo test -p krusty-kms --lib l1_`. The
+   failures say what moved.
+3. Release as a major version.

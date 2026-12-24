@@ -72,6 +72,11 @@ fn l1_refuses_unknown_and_missing_fields() {
     earlier["priority"] = json!("1000000000");
     let error = encode(&earlier).unwrap_err();
     assert!(error.contains("priority"), "{error}");
+    // A policy's fee cap has no default here: it is part of what is signed.
+    let mut uncapped = single_key_policy();
+    uncapped.as_object_mut().unwrap().remove("delayed_fee_cap");
+    let error = encode(&body_of(change(0, uncapped), Value::Null)).unwrap_err();
+    assert!(error.contains("delayed_fee_cap"), "{error}");
     let mut extra = one();
     extra["action"]["policy"] = single_key_policy();
     assert!(encode(&extra).is_err());

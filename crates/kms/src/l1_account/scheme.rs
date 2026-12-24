@@ -60,8 +60,8 @@ impl L1Scheme {
         }
     }
 
-    /// The scheme's name. It is also in the scheme's key derivation label and
-    /// keygen message, so it never changes.
+    /// The scheme's name. It is also a label of the scheme's key derivation
+    /// paths, so it never changes.
     pub fn name(self) -> &'static str {
         match self {
             Self::SlhDsaSha2_128s => "SLH-DSA-SHA2-128s",

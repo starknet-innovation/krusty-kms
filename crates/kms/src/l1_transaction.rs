@@ -27,6 +27,7 @@
 //!        || count || count * watcher address (32)
 //!        || threshold as guardian (0 | 1 || 1 byte)
 //!        || threshold as watcher (0 | 1 || 1 byte)
+//!        || delayed fee cap (u128)
 //! key     = 1 || public key | 2 || public key || public key
 //! public key  = scheme tag (1 byte, 1 to 4) || 32 bytes
 //! triplet row = guardian required (0 | 1) || owner threshold (1 byte) || delay
@@ -70,14 +71,6 @@
 //! the sender's then the guardian's. Its documentation gives the layout
 //! and the rules.
 //!
-//! # The format of 4.3.0
-//!
-//! Krusty 4.3.0 released this body with a `priority` after the price, which
-//! the network has since dropped. Its types, `L1ActionBody` and
-//! `L1Transaction`, still read and write that format and are deprecated: a
-//! node reads the format above and not theirs. Both formats have the same
-//! version byte and hash tag, so nothing in the bytes tells them apart.
-//!
 //! # Provisional
 //!
 //! The format tracks the network's reference implementation, the
@@ -89,7 +82,6 @@ mod codec;
 mod policy;
 mod signed;
 mod triplet;
-mod with_priority;
 
 #[cfg(test)]
 mod tests;
@@ -100,8 +92,6 @@ use krusty_kms_common::{KmsError, Result};
 pub use policy::{L1AccountPolicy, L1LogicalKey, L1PublicKey};
 pub use signed::L1SignedTransaction;
 pub use triplet::{L1Delay, L1Triplet};
-#[allow(deprecated)]
-pub use with_priority::{L1ActionBody, L1Transaction};
 
 /// Bytes of an address and a transaction hash.
 pub(crate) const L1_HASH_BYTES: usize = 32;
@@ -117,6 +107,10 @@ pub const L1_MAX_GUARDIAN_SIGNATURES: usize = 6;
 pub const L1_MAX_TRIPLETS: usize = 6;
 /// Most watchers in a policy.
 pub const L1_MAX_WATCHERS: usize = 6;
+/// The [`delayed_fee_cap`](L1AccountPolicy::delayed_fee_cap) the network's
+/// reference implementation gives a policy whose owner chose none: 10,000
+/// STRK, in base units.
+pub const L1_DEFAULT_DELAYED_FEE_CAP: u128 = 10_000 * 10u128.pow(18);
 
 /// The version of the format, a body's first byte.
 const VERSION: u8 = 1;
@@ -232,51 +226,6 @@ fn unbroken(rule: Option<String>) -> Result<()> {
     }
 }
 
-/// The encoding of a body with these fields, whatever rule it breaks.
-/// `prices` is the price alone, or in the format of 4.3.0 the price and the
-/// priority. A list longer than 255 items would not be written whole.
-fn write_body(
-    sender: &[u8; 32],
-    nonce: u64,
-    prices: &[u128],
-    action: &L1Action,
-    metadata: Option<&[u8; 32]>,
-) -> Vec<u8> {
-    let mut out = Vec::with_capacity(128);
-    out.push(VERSION);
-    out.extend_from_slice(sender);
-    out.extend_from_slice(&nonce.to_le_bytes());
-    for price in prices {
-        out.extend_from_slice(&price.to_le_bytes());
-    }
-    match action {
-        L1Action::Transfers { triplet, transfers } => {
-            out.extend_from_slice(&[ACTION_TRANSFERS, *triplet]);
-            write_list(&mut out, transfers, |out, transfer| {
-                out.extend_from_slice(&transfer.recipient);
-                out.extend_from_slice(&transfer.amount.to_le_bytes());
-            });
-        }
-        L1Action::ChangePolicy { triplet, policy } => {
-            out.extend_from_slice(&[ACTION_CHANGE_POLICY, *triplet]);
-            policy.write(&mut out);
-        }
-        L1Action::Alert(level) => out.extend_from_slice(&[ACTION_ALERT, level.tag()]),
-    }
-    write_option(&mut out, metadata, |out, metadata| {
-        out.extend_from_slice(metadata);
-    });
-    out
-}
-
-/// Reads the version byte, which must be [`VERSION`].
-fn read_version(reader: &mut Reader<'_>) -> Result<()> {
-    match reader.u8()? {
-        VERSION => Ok(()),
-        version => Err(malformed(format!("version {version}, not {VERSION}"))),
-    }
-}
-
 /// The hash, on the network with the id `network`, of the body with that
 /// encoding.
 fn hash_of_encoding(network: u64, encoding: &[u8]) -> [u8; 32] {
@@ -317,13 +266,29 @@ impl L1TransactionBody {
     /// The encoding, whatever rule the body breaks. A list longer than 255
     /// items would not be written whole: [`Self::encode`] checks first.
     fn write(&self) -> Vec<u8> {
-        write_body(
-            &self.sender,
-            self.nonce,
-            &[self.price],
-            &self.action,
-            self.metadata.as_ref(),
-        )
+        let mut out = Vec::with_capacity(128);
+        out.push(VERSION);
+        out.extend_from_slice(&self.sender);
+        out.extend_from_slice(&self.nonce.to_le_bytes());
+        out.extend_from_slice(&self.price.to_le_bytes());
+        match &self.action {
+            L1Action::Transfers { triplet, transfers } => {
+                out.extend_from_slice(&[ACTION_TRANSFERS, *triplet]);
+                write_list(&mut out, transfers, |out, transfer| {
+                    out.extend_from_slice(&transfer.recipient);
+                    out.extend_from_slice(&transfer.amount.to_le_bytes());
+                });
+            }
+            L1Action::ChangePolicy { triplet, policy } => {
+                out.extend_from_slice(&[ACTION_CHANGE_POLICY, *triplet]);
+                policy.write(&mut out);
+            }
+            L1Action::Alert(level) => out.extend_from_slice(&[ACTION_ALERT, level.tag()]),
+        }
+        write_option(&mut out, self.metadata.as_ref(), |out, metadata| {
+            out.extend_from_slice(metadata);
+        });
+        out
     }
 
     /// The body that `bytes` encode: all of them, in canonical form. Takes
@@ -344,7 +309,10 @@ impl L1TransactionBody {
 
     /// The body at the reader, held to the rules.
     fn read(reader: &mut Reader<'_>) -> Result<Self> {
-        read_version(reader)?;
+        match reader.u8()? {
+            VERSION => {}
+            version => return Err(malformed(format!("version {version}, not {VERSION}"))),
+        }
         let body = Self {
             sender: reader.array()?,
             nonce: reader.u64()?,

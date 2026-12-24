@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 
 mod decoding;
 mod hash;
+mod reference;
 mod rules;
 
 const VECTORS: &str = include_str!("../../tests/fixtures/l1_transaction_vectors.json");
@@ -107,6 +108,7 @@ fn full_policy() -> L1AccountPolicy {
         watchers: (0x10..0x16).map(address).collect(),
         threshold_as_guardian: Some(6),
         threshold_as_watcher: Some(12),
+        delayed_fee_cap: u128::MAX,
     }
 }
 
@@ -125,6 +127,7 @@ fn mixed_scheme_policy() -> L1AccountPolicy {
         watchers: vec![address(0xaa)],
         threshold_as_guardian: None,
         threshold_as_watcher: Some(1),
+        delayed_fee_cap: 1,
     }
 }
 
@@ -134,6 +137,7 @@ fn guardian_only_policy() -> L1AccountPolicy {
         change_config_triplets: vec![row(true, 0, 0), row(false, 1, 11)],
         guardian: Some(address(0x20)),
         threshold_as_guardian: None,
+        delayed_fee_cap: 0,
         ..L1AccountPolicy::single_key(public_key(1, 1))
     }
 }
@@ -260,7 +264,8 @@ fn a_policy_is_laid_out_field_by_field() {
     expected.push(1);
     expected.extend_from_slice(&[0xaa; 32]);
     expected.extend_from_slice(&[0, 1, 1]);
-    // No metadata.
+    // A fee cap of 1, then no metadata.
+    expected.extend_from_slice(&1u128.to_le_bytes());
     expected.push(0);
     assert_eq!(encoding, expected);
 }

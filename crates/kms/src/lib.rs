@@ -69,11 +69,10 @@ pub use l1_account::{
 };
 pub use l1_transaction::{
     L1AccountPolicy, L1Action, L1Delay, L1LogicalKey, L1PublicKey, L1SignedTransaction,
-    L1TransactionBody, L1Transfer, L1Triplet, L1_MAX_GUARDIAN_SIGNATURES, L1_MAX_LOGICAL_KEYS,
-    L1_MAX_TRANSFERS, L1_MAX_TRIPLETS, L1_MAX_WATCHERS,
+    L1TransactionBody, L1Transfer, L1Triplet, L1_DEFAULT_DELAYED_FEE_CAP,
+    L1_MAX_GUARDIAN_SIGNATURES, L1_MAX_LOGICAL_KEYS, L1_MAX_TRANSFERS, L1_MAX_TRIPLETS,
+    L1_MAX_WATCHERS,
 };
-#[allow(deprecated)]
-pub use l1_transaction::{L1ActionBody, L1Transaction};
 pub use mnemonic::{generate_mnemonic, mnemonic_from_entropy, mnemonic_to_seed, validate_mnemonic};
 pub use multisig::{OpenZeppelinMultisig, OzMultisigDeploymentDescriptor};
 pub use nostr_application_data::{

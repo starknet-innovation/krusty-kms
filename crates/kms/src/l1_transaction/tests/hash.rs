@@ -71,6 +71,7 @@ fn the_hash_commits_to_every_field_of_a_policy_and_to_the_alert_level() {
         |p| p.threshold_as_guardian = None,
         |p| p.threshold_as_watcher = Some(11),
         |p| p.threshold_as_watcher = None,
+        |p| p.delayed_fee_cap -= 1,
     ];
     let mut hashes = vec![hash(&base), hash(&change(1, full_policy()))];
     for edit in edits {

@@ -98,25 +98,6 @@ fn verify_signatures(tx_hash: &[u8; 32], sender: &[Vec<u8>], guardian: &[Vec<u8>
     Ok(())
 }
 
-/// The encoding of a transaction for `network`: `body`, the encoding of its
-/// body, then the two lists, held to their rules and verified.
-pub(super) fn encode_signed(
-    body: Vec<u8>,
-    network: u64,
-    sender: &[Vec<u8>],
-    guardian: &[Vec<u8>],
-) -> Result<Vec<u8>> {
-    unbroken(lists_broken_rule(sender, guardian))?;
-    verify_signatures(&hash_of_encoding(network, &body), sender, guardian)?;
-    let mut out = body;
-    for list in [sender, guardian] {
-        write_list(&mut out, list, |out, authorization| {
-            out.extend_from_slice(authorization);
-        });
-    }
-    Ok(out)
-}
-
 /// The sender's list and the guardian's, the rest of the bytes at the
 /// reader, held to their rules. No signature is verified.
 fn read_lists(reader: &mut Reader<'_>) -> Result<Lists> {
@@ -135,20 +116,6 @@ fn read_lists(reader: &mut Reader<'_>) -> Result<Lists> {
     }
 }
 
-/// The body that `read_body` reads from `bytes`, then the two lists, each
-/// authorization verified on the hash that `tx_hash` gives the body.
-pub(super) fn decode_signed<B>(
-    bytes: &[u8],
-    read_body: impl FnOnce(&mut Reader<'_>) -> Result<B>,
-    tx_hash: impl FnOnce(&B) -> Result<[u8; 32]>,
-) -> Result<(B, Lists)> {
-    let mut reader = Reader::new(bytes);
-    let body = read_body(&mut reader)?;
-    let lists = read_lists(&mut reader)?;
-    verify_signatures(&tx_hash(&body)?, &lists.0, &lists.1)?;
-    Ok((body, lists))
-}
-
 impl L1SignedTransaction {
     /// The transaction's canonical encoding, for the network with the id
     /// `network`. The id is not in the bytes: it is what the authorizations
@@ -161,7 +128,16 @@ impl L1SignedTransaction {
     /// [`L1SignedTransaction`]. [`KmsError::CryptoError`] if an authorization
     /// does not verify on the body's hash for `network`.
     pub fn encode(&self, network: u64) -> Result<Vec<u8>> {
-        encode_signed(self.body.encode()?, network, &self.sender, &self.guardian)
+        let mut out = self.body.encode()?;
+        unbroken(lists_broken_rule(&self.sender, &self.guardian))?;
+        let tx_hash = hash_of_encoding(network, &out);
+        verify_signatures(&tx_hash, &self.sender, &self.guardian)?;
+        for list in [&self.sender, &self.guardian] {
+            write_list(&mut out, list, |out, authorization| {
+                out.extend_from_slice(authorization);
+            });
+        }
+        Ok(out)
     }
 
     /// The transaction that `bytes` encode: all of them, in canonical form,
@@ -178,8 +154,10 @@ impl L1SignedTransaction {
     /// [`KmsError::CryptoError`] if an authorization does not verify on the
     /// body's hash for `network`.
     pub fn decode(bytes: &[u8], network: u64) -> Result<Self> {
-        let (body, (sender, guardian)) =
-            decode_signed(bytes, L1TransactionBody::read, |body| body.tx_hash(network))?;
+        let mut reader = Reader::new(bytes);
+        let body = L1TransactionBody::read(&mut reader)?;
+        let (sender, guardian) = read_lists(&mut reader)?;
+        verify_signatures(&body.tx_hash(network)?, &sender, &guardian)?;
         Ok(Self {
             body,
             sender,

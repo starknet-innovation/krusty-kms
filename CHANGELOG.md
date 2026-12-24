@@ -4,14 +4,12 @@ All notable changes to the published Rust crates are documented here.
 
 ## [Unreleased]
 
-### Deprecated
+### Removed
 
-- `L1ActionBody` and `L1Transaction` in `krusty-kms`, for `L1TransactionBody`
-  and `L1SignedTransaction` below. They keep the format of 4.3.0, whose body
-  has a `priority`, and no node reads it since the network's reference
-  implementation dropped the field (its #648). Do not sign a hash of
-  `L1ActionBody`: the two formats share a version byte and a hash tag, and
-  some bytes are a body in both.
+- **Breaking:** `L1ActionBody` and `L1Transaction` in `krusty-kms`, the
+  Starknet L1 body and signed transaction in the format of 4.3.0, whose body
+  has a `priority`. No node reads that format. Use `L1TransactionBody` and
+  `L1SignedTransaction` below.
 
 ### Added
 
@@ -19,7 +17,8 @@ All notable changes to the published Rust crates are documented here.
   Starknet L1 transaction and the signed transaction in the network's current
   format, with a price and no priority. The body pays exactly its price. It is
   16 bytes shorter than the body of 4.3.0 and every hash differs; the other
-  fields, the rules on them and the functions are the same. See
+  fields, the rules on them and the functions are the same but for a policy's
+  `delayed_fee_cap` (under Changed). See
   `docs/design/2026-12-22-starknet-l1-price-only-body.md`.
 - C ABI functions `kms_l1_authorization_len`, `kms_l1_public_key`,
   `kms_l1_address`, `kms_l1_authorize_tx` and `kms_l1_verify_tx` for Starknet
@@ -41,6 +40,23 @@ All notable changes to the published Rust crates are documented here.
 
 ### Changed
 
+- **Breaking:** every Starknet L1 key and address derived from a mnemonic or a
+  BIP-39 seed changes, under all four schemes. The network's wallet convention
+  moved to the structure of draft SLIP-0027: `SK.seed`, `SK.prf` and `PK.seed`
+  are each the first 16 bytes of the SLIP-0021 key at
+  `m / "Starknet L1 account" / <index> / <scheme name> / <input>`. The
+  signatures of the functions do not change, in Rust, WASM, the C ABI, Swift
+  or the JVM. Nothing derives the keys of 4.3.0 any more:
+  `docs/migration-5.0.md` says how to reach an account made with them. See
+  `docs/design/2026-12-24-starknet-l1-slip27-and-fee-cap.md`.
+- **Breaking:** `L1AccountPolicy` has a new field, `delayed_fee_cap`, the most
+  that an account's waiting transfers may have paid in fees together. It is
+  the last field of an encoded policy (16 bytes), and above zero if a transfer
+  triplet waits or the policy names a watcher. A policy change encoded without
+  it is refused by the network. `L1_DEFAULT_DELAYED_FEE_CAP` is the network's
+  value for an owner who chose none, 10,000 STRK, and
+  `L1AccountPolicy::single_key` uses it. In WASM the field is a required
+  decimal string.
 - Retired the repository-only Dart wrapper. The C ABI and the Swift and JVM
   packages remain available.
 

@@ -10,8 +10,8 @@
 //!
 //! - An address, a public key and the metadata are `0x` followed by 64
 //!   lowercase hex digits.
-//! - The nonce, the price and an amount are decimal strings,
-//!   since a `u64` or a `u128` does not fit a JS number. A string is the
+//! - The nonce, the price, an amount and a policy's delayed fee cap are
+//!   decimal strings, since a `u64` or a `u128` does not fit a JS number. A string is the
 //!   integer's one decimal form: digits only, no sign, no leading zero.
 //! - A triplet's position, a threshold, a scheme tag and a delay are
 //!   numbers, exact and in range. A delay is its tag on the wire, `0` (none)
@@ -55,6 +55,7 @@ export interface L1AccountPolicy {
   watchers: string[];
   threshold_as_guardian?: number | null;
   threshold_as_watcher?: number | null;
+  delayed_fee_cap: string;
 }
 export interface L1Transfer { recipient: string; amount: string }
 export type L1Action =
@@ -106,6 +107,7 @@ struct Policy {
     threshold_as_guardian: Option<u8>,
     #[serde(default)]
     threshold_as_watcher: Option<u8>,
+    delayed_fee_cap: String,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -211,6 +213,7 @@ fn policy_in(policy: &Policy) -> Result<L1AccountPolicy, String> {
             .collect::<Result<_, _>>()?,
         threshold_as_guardian: policy.threshold_as_guardian,
         threshold_as_watcher: policy.threshold_as_watcher,
+        delayed_fee_cap: integer(&policy.delayed_fee_cap, "the delayed fee cap")?,
     })
 }
 

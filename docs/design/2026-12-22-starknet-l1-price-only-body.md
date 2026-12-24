@@ -2,7 +2,10 @@
 
 Status: built. It changes the format of
 [2026-12-14](2026-12-14-starknet-l1-transactions.md) and the object of
-[2026-12-21](2026-12-21-starknet-l1-transaction-body-wasm.md).
+[2026-12-21](2026-12-21-starknet-l1-transaction-body-wasm.md). The
+deprecated types it keeps are gone since
+[2026-12-24](2026-12-24-starknet-l1-slip27-and-fee-cap.md), which also adds a
+field to a policy.
 
 ## Context
 

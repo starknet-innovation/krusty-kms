@@ -138,7 +138,7 @@
     },
     {
       "path": "crates/kms/src/l1_transaction.rs",
-      "lines": 394
+      "lines": 362
     },
     {
       "path": "crates/kms/src/tx_hash.rs",

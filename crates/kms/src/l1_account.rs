@@ -19,27 +19,32 @@
 //! # Keys
 //!
 //! ```text
-//! S    = BIP-39 seed of (mnemonic, passphrase)
-//! K    = SLIP-0021 node m/<label> of S
-//!        label = "Starknet L1 account:" || <scheme name> || ":" || decimal(i)
-//! seed = HMAC-SHA512(K, "<scheme name> keygen")[0..48]
-//!      = SK.seed || SK.prf || PK.seed            (FIPS 205 Algorithm 18)
+//! S       = BIP-39 seed of (mnemonic, passphrase)
+//! base    = SLIP-0021 path m / "Starknet L1 account" / decimal(i) / <scheme name>
+//! SK.seed = Key(base / "SK.seed")[0..16]
+//! SK.prf  = Key(base / "SK.prf")[0..16]
+//! PK.seed = Key(base / "PK.seed")[0..16]
+//! seed    = SK.seed || SK.prf || PK.seed         (FIPS 205 Algorithm 18)
 //! ```
 //!
-//! The path is one label, so the node is a child of the master node: a
-//! signer that gives an application the key of such a child and nothing else
-//! of the tree, as a hardware wallet may, derives the same accounts. The
-//! index is in decimal ASCII with no leading zero, so index 0 is `"0"` and
-//! every byte of a label is printable: a signer that takes a label as text,
-//! or that a zero byte would end, reads it whole. The label reads one way: no
-//! scheme name holds a `:`, and an index has one way to be written. Its parts
-//! are joined by colons, not the slashes SLIP-0021 writes between the labels
-//! of a path. It does not hold the `0x00` SLIP-0021 puts before a label.
+//! This is the network's wallet convention, on the structure of draft
+//! SLIP-0027 at revision `465d3434a87d73988bd033e0a184639956c7020d`. Each
+//! path is four labels, each a derivation level of its own: the slashes above
+//! are not label bytes. `Key` is the last 32 bytes of a node, and each input
+//! of the key generation is the first 16 bytes of its own leaf's key, so no
+//! input gives another. The index is in decimal ASCII with no leading zero,
+//! so index 0 is `"0"`. SLIP-0027 does not register the two BLAKE2s scheme
+//! names: using them here extends it.
 //!
-//! The scheme name is in the label, so no secret is ever used under two hash
-//! functions or two parameter sets. No network is in the label: one mnemonic
+//! The scheme name is in the path, so no secret is ever used under two hash
+//! functions or two parameter sets. No network is in the path: one mnemonic
 //! gives the same keys on every Starknet L1 network. This mapping is a
-//! compatibility contract: it must not change for valid inputs.
+//! compatibility contract: changing it for valid inputs is a breaking change.
+//!
+//! Krusty 4.3.0 derived other keys, from one label per account
+//! (`"Starknet L1 account:<scheme name>:<index>"`). The network's convention
+//! replaced that derivation before the network's release, so nothing here
+//! gives those keys: only 4.3.0 does.
 //!
 //! `S` must be the 64 bytes BIP-39 produces. `pq_account` takes a seed of any
 //! length; this module is stricter so that a truncated or foreign seed is an
@@ -74,7 +79,7 @@
 //!
 //! # Memory
 //!
-//! `K`, the keygen seed and the secret key parts live in `Zeroizing` buffers,
+//! The SLIP-0021 nodes, the keygen seed and the secret key parts live in `Zeroizing` buffers,
 //! and hashers keyed by secrets wipe themselves on drop. The limits are those
 //! of `pq_account` (see its Memory section).
 
@@ -91,12 +96,11 @@ mod tests;
 
 use crate::mnemonic::mnemonic_to_seed;
 use crate::slh::{N, SEED_LEN};
-use crate::zeroizing_hmac::{hmac, slip21_child_key};
+use crate::zeroizing_hmac::slip21_key;
 use ::blake2::{Blake2s256, Digest};
 use krusty_kms_common::{KmsError, Result};
 use scheme::L1Key;
 pub use scheme::L1Scheme;
-use sha2::Sha512;
 use zeroize::Zeroizing;
 
 /// Bytes of a public key, `PK.seed || PK.root`, in every scheme.
@@ -121,13 +125,11 @@ pub const L1_MAX_AUTHORIZATION_BYTES: usize = {
 /// Bytes of a BIP-39 seed.
 const BIP39_SEED_BYTES: usize = 64;
 
-/// What every account's SLIP-0021 label starts with.
-const SLIP21_LABEL_PREFIX: &[u8] = b"Starknet L1 account:";
-/// Between the scheme name and the account index in a label. No scheme name
-/// holds it. Not a slash, which SLIP-0021 writes between the labels of a
-/// path: the label is one, not a path of three.
-const SLIP21_LABEL_SEPARATOR: u8 = b':';
-const KEYGEN_SUFFIX: &[u8] = b" keygen";
+/// The first SLIP-0021 label of every account's paths.
+const SLIP21_CONTEXT: &[u8] = b"Starknet L1 account";
+/// The last label of each path: the inputs of the key generation, in the
+/// order its seed holds them.
+const KEYGEN_INPUT_LABELS: [&[u8]; SEED_LEN / N] = [b"SK.seed", b"SK.prf", b"PK.seed"];
 /// Context string of a transaction authorization.
 const TX_AUTHORIZATION_CONTEXT: &[u8; 24] = b"SNPQ/TX-AUTHORIZATION/v0";
 /// Bytes of the message signed: two of header, the context, the hash.
@@ -138,17 +140,37 @@ const ADDRESS_TAG: &[u8; 15] = b"SNPQ/ADDRESS/v0";
 /// Largest account index, as for BIP-32 non-hardened indices.
 const MAX_ACCOUNT_INDEX: u32 = 0x7fff_ffff;
 
-/// The SLIP-0021 label of account `account_index` under `scheme`: the prefix,
-/// the scheme name, the separator, then the index in decimal ASCII with no
-/// leading zero.
-fn account_label(scheme: L1Scheme, account_index: u32) -> Vec<u8> {
-    [
-        SLIP21_LABEL_PREFIX,
+/// The SLIP-0021 leaf key of the key generation input `input_label`, for
+/// account `account_index` under `scheme`.
+fn input_leaf_key(
+    seed: &[u8],
+    scheme: L1Scheme,
+    account_index: u32,
+    input_label: &[u8],
+) -> Result<Zeroizing<[u8; 32]>> {
+    let index = account_index.to_string();
+    let labels = [
+        SLIP21_CONTEXT,
+        index.as_bytes(),
         scheme.name().as_bytes(),
-        &[SLIP21_LABEL_SEPARATOR],
-        account_index.to_string().as_bytes(),
-    ]
-    .concat()
+        input_label,
+    ];
+    slip21_key(seed, &labels)
+}
+
+/// The key generation seed of account `account_index` under `scheme`:
+/// `SK.seed || SK.prf || PK.seed`, each the start of its own leaf key.
+fn keygen_seed(
+    seed: &[u8],
+    scheme: L1Scheme,
+    account_index: u32,
+) -> Result<Zeroizing<[u8; SEED_LEN]>> {
+    let mut inputs = Zeroizing::new([0u8; SEED_LEN]);
+    for (input, label) in inputs.chunks_exact_mut(N).zip(KEYGEN_INPUT_LABELS) {
+        let leaf_key = input_leaf_key(seed, scheme, account_index, label)?;
+        input.copy_from_slice(&leaf_key[..N]);
+    }
+    Ok(inputs)
 }
 
 /// The key pair of `scheme` for account `account_index`.
@@ -163,12 +185,7 @@ fn key_pair(seed: &[u8], scheme: L1Scheme, account_index: u32) -> Result<L1Key> 
             "Starknet L1 account index {account_index} must be below 2^31"
         )));
     }
-    let name = scheme.name().as_bytes();
-    let k = slip21_child_key(seed, &account_label(scheme, account_index))?;
-    let expanded = hmac::<Sha512, 64>(k.as_ref(), &[name, KEYGEN_SUFFIX])?;
-    let mut keygen_seed = Zeroizing::new([0u8; SEED_LEN]);
-    keygen_seed.copy_from_slice(&expanded[..SEED_LEN]);
-    scheme.keygen(&keygen_seed)
+    scheme.keygen(&*keygen_seed(seed, scheme, account_index)?)
 }
 
 /// `0x00 || len(context) || context || hash`: FIPS 205's pure message.
@@ -207,6 +224,18 @@ fn authorize(key: &L1Key, tx_hash: &[u8; L1_TX_HASH_BYTES]) -> Result<Vec<u8>> {
     authorization.extend_from_slice(&public_key);
     authorization.extend_from_slice(&signature);
     Ok(authorization)
+}
+
+/// The authorization of `tx_hash` by the key of a key generation seed, for the
+/// tests that hold signed transactions to the reference's: its vectors give
+/// that seed, and no public function takes one.
+#[cfg(test)]
+pub(crate) fn authorize_from_keygen_seed(
+    seed: &[u8; SEED_LEN],
+    scheme: L1Scheme,
+    tx_hash: &[u8; L1_TX_HASH_BYTES],
+) -> Vec<u8> {
+    authorize(&scheme.keygen(seed).unwrap(), tx_hash).unwrap()
 }
 
 /// The public key `PK.seed || PK.root` of `scheme` for account

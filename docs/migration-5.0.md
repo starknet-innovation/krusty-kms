@@ -1,0 +1,41 @@
+# Migrating from Krusty 4.x to 5.0.0
+
+Status: pending. These are the notes for the breaking changes under
+`## [Unreleased]`; 5.0.0 is not released.
+
+Only the Starknet L1 functions change. Every other key and address stays the
+same.
+
+## Starknet L1 keys and addresses
+
+`l1_public_key`, `l1_authorize_tx`, their `_from_seed` forms and the same
+functions in WASM, C, Swift and the JVM give other keys, so other addresses,
+for the same mnemonic, passphrase, scheme and index. The calls do not change,
+and nothing fails: an account of 4.3.0 is just not found.
+
+The network is not released and its test networks start over, so in most cases
+a wallet needs only a fresh account and fresh test funds. To move what an
+account of 4.3.0 holds on a network that still runs:
+
+1. With 4.3.0, derive the old account's public key and address.
+2. With 5.0.0, derive the new address. Build an `L1TransactionBody` that sends
+   the balance from the old address to the new one, and take its `tx_hash`.
+3. With 4.3.0, pass that hash to `l1_authorize_tx` for the old account.
+4. With 5.0.0, put the authorization in an `L1SignedTransaction`, encode it
+   and send it.
+
+Do not encode the transaction with 4.3.0: its body format is not one a node
+reads. The npm package's 4.3.0 has the same derivation and
+`authorizeL1Transaction`.
+
+Stored Starknet L1 addresses and public keys must be derived again.
+
+## Starknet L1 transactions
+
+- `L1ActionBody` and `L1Transaction` are removed. Use `L1TransactionBody` and
+  `L1SignedTransaction`. The new `price` is what a transaction pays, not the
+  most it may pay: choose it again.
+- `L1AccountPolicy` has a required `delayed_fee_cap`, a `u128` in base units
+  (a decimal string in WASM). Show it to the user as part of the policy. Use
+  `L1_DEFAULT_DELAYED_FEE_CAP` if the owner has no preference, and when
+  changing a policy in force, carry its value over.

@@ -117,9 +117,9 @@ fn transactions_are_the_body_then_two_lists_and_decode() {
 /// alone, and with the guardian's alone. These are Krusty's own encodings
 /// under `SNPQ/TX/v0`. The design note records an earlier match with the
 /// reference signer, for the previous hash tag.
-const PIN_BOTH: &str = "fcf669b0899d77f57ca98e46164fba9a6162b28fc2d6160d20cd59c199386a99";
-const PIN_SENDER: &str = "ac913a2a8c6ae764406caabc4f251e42ec8f00cdcf901960425ce8fb1dd9ca3f";
-const PIN_GUARDIAN: &str = "a1ca79698048ddbdfb9cfd517f64e62808da6291e241069d253e1589408f0fd0";
+const PIN_BOTH: &str = "52cd8b5c4f4caeaf24e23088d4bc90392a5240c989650546018ba869a722daf1";
+const PIN_SENDER: &str = "d1150a1a8e06275e6fe6f72e06da630713b8af3834b5c23e7345eb1bfe3ea8d8";
+const PIN_GUARDIAN: &str = "d0c00768a34ef98e9aa0584075cfc2ea402ca5957b16c070d286f8e843622663";
 
 /// `count` well-formed entries by increasing key, with made-up keys.
 fn many(list: &mut Vec<Vec<u8>>, count: u8) {

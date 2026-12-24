@@ -3,7 +3,9 @@
 Status: draft for discussion. The reference dropped the body's `priority`
 field on 21 December 2026. This note describes the format before that, whose
 types are deprecated, and
-[2026-12-22](2026-12-22-starknet-l1-price-only-body.md) says what changed. The
+[2026-12-22](2026-12-22-starknet-l1-price-only-body.md) says what changed. A
+policy has since gained a delayed fee cap, and those types are removed:
+[2026-12-24](2026-12-24-starknet-l1-slip27-and-fee-cap.md). The
 work has two steps, and both are built and described here:
 
 1. `L1ActionBody`: a transaction's body, its canonical encoding, its

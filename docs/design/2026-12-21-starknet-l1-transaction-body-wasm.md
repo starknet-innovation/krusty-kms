@@ -34,13 +34,14 @@ and `public_key` (`scheme` and `bytes` in Rust; `scheme_tag` is the name the
   `transfers`), `"change_policy"` (with `triplet` and `policy`) or `"alert"`
   (with `level`). A tagged union is what TypeScript narrows on.
 - **Policy.** `keys`, `transfer_triplets`, `change_config_triplets`,
-  `guardian`, `watchers`, `threshold_as_guardian` and `threshold_as_watcher`.
+  `guardian`, `watchers`, `threshold_as_guardian`, `threshold_as_watcher` and
+  `delayed_fee_cap`.
   A key is `{ first, second }`, each a `{ scheme_tag, public_key }`. A triplet
   is `{ guardian_required, owner_threshold, delay }`.
 - **Bytes.** An address, a public key and the metadata are `0x` followed by 64
   lowercase hex digits, as in the `l1_account` exports.
-- **Large integers.** The nonce (`u64`), and the price and an amount
-  (`u128`), are decimal strings. A JS number cannot hold them, and a
+- **Large integers.** The nonce (`u64`), and the price, an amount and a
+  delayed fee cap (`u128`), are decimal strings. A JS number cannot hold them, and a
   `bigint` does not survive `JSON.stringify`, which a wallet uses to pass a
   request between its page, its service worker and a dapp. A string must be
   the integer's one decimal form: `"07"`, `"+7"` and `"7.0"` are refused, so
