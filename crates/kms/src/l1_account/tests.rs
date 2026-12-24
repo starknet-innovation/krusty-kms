@@ -319,3 +319,14 @@ fn print_the_test_mnemonic_vectors() {
     }
     println!("{}", serde_json::to_string_pretty(&vectors).unwrap());
 }
+
+/// The authorization of `tx_hash` by the key of a key generation seed, for the
+/// tests that hold signed transactions to the reference's: its vectors give
+/// that seed, and no public function takes one.
+pub(crate) fn authorize_from_keygen_seed(
+    seed: &[u8; SEED_LEN],
+    scheme: L1Scheme,
+    tx_hash: &[u8; L1_TX_HASH_BYTES],
+) -> Vec<u8> {
+    authorize(&scheme.keygen(seed).unwrap(), tx_hash).unwrap()
+}

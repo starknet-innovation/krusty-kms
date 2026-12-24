@@ -4,7 +4,7 @@
 //! bytes a node refuses.
 
 use super::*;
-use crate::l1_account::{authorize_from_keygen_seed, l1_address};
+use crate::l1_account::{l1_address, tests::authorize_from_keygen_seed};
 use serde_json::Value;
 
 const BODIES: &str = include_str!("../../../tests/fixtures/l1_reference_transaction_vectors.json");

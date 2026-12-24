@@ -92,7 +92,7 @@ mod acvp_tests;
 #[cfg(test)]
 mod derivation_tests;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use crate::mnemonic::mnemonic_to_seed;
 use crate::slh::{N, SEED_LEN};
@@ -166,7 +166,8 @@ fn keygen_seed(
     account_index: u32,
 ) -> Result<Zeroizing<[u8; SEED_LEN]>> {
     let mut inputs = Zeroizing::new([0u8; SEED_LEN]);
-    for (input, label) in inputs.chunks_exact_mut(N).zip(KEYGEN_INPUT_LABELS) {
+    let (input_blocks, _) = inputs.as_chunks_mut::<N>();
+    for (input, label) in input_blocks.iter_mut().zip(KEYGEN_INPUT_LABELS) {
         let leaf_key = input_leaf_key(seed, scheme, account_index, label)?;
         input.copy_from_slice(&leaf_key[..N]);
     }
@@ -224,18 +225,6 @@ fn authorize(key: &L1Key, tx_hash: &[u8; L1_TX_HASH_BYTES]) -> Result<Vec<u8>> {
     authorization.extend_from_slice(&public_key);
     authorization.extend_from_slice(&signature);
     Ok(authorization)
-}
-
-/// The authorization of `tx_hash` by the key of a key generation seed, for the
-/// tests that hold signed transactions to the reference's: its vectors give
-/// that seed, and no public function takes one.
-#[cfg(test)]
-pub(crate) fn authorize_from_keygen_seed(
-    seed: &[u8; SEED_LEN],
-    scheme: L1Scheme,
-    tx_hash: &[u8; L1_TX_HASH_BYTES],
-) -> Vec<u8> {
-    authorize(&scheme.keygen(seed).unwrap(), tx_hash).unwrap()
 }
 
 /// The public key `PK.seed || PK.root` of `scheme` for account
