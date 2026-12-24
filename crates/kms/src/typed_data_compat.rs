@@ -57,16 +57,21 @@ pub(super) fn message_hash(
         encode_struct(encoder, domain_type_hash, definition, typed_data.message())?
     } else {
         // The message is always a struct: starknet.js hashes the primary type
-        // as one and refuses a name `types` does not declare. A built-in,
-        // array, merkle tree or enum primary type would instead put a bare
-        // value where a struct hash belongs.
-        let CommonTypeReference::Custom(name) = primary_type.common() else {
-            return Err(invalid_typed_data_error());
+        // as one, so it takes a declared struct or a revision 1 preset
+        // (revision 0 presets are refused on decoding). A basic, array,
+        // merkle tree or enum primary type would instead put a bare value
+        // where a struct hash belongs.
+        let is_struct = match primary_type.common() {
+            CommonTypeReference::Custom(name) => matches!(
+                encoder.types().get_type(name),
+                Some(TypeDefinition::Struct(_))
+            ),
+            CommonTypeReference::U256
+            | CommonTypeReference::TokenAmount
+            | CommonTypeReference::NftId => revision == Revision::V1,
+            _ => false,
         };
-        if !matches!(
-            encoder.types().get_type(name),
-            Some(TypeDefinition::Struct(_))
-        ) {
+        if !is_struct {
             return Err(invalid_typed_data_error());
         }
         encode_value(encoder, primary_type, typed_data.message())?
