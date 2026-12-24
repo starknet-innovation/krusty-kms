@@ -212,7 +212,7 @@ function checkOptionalFields() {
 function checkBodyLists() {
   const item = { recipient: '0x' + '01'.repeat(32), amount: '1000000000000000000' };
   const body = {
-    sender: '0x' + 'aa'.repeat(32), nonce: '7', price: '2000000000', priority: '1000000000',
+    sender: '0x' + 'aa'.repeat(32), nonce: '7', price: '2000000000',
     action: { kind: 'transfers', triplet: 0, transfers: [item] },
   };
   const fixture = JSON.parse(read('../../crates/kms/tests/fixtures/l1_transaction_vectors.json'));
