@@ -106,6 +106,7 @@ fn chain_ids_are_names_of_the_alphabet_up_to_32_characters() {
     ];
     for (name, chain_id) in known {
         assert_eq!(name.parse::<L1ChainId>().unwrap(), chain_id);
+        assert_eq!(format!("{chain_id:?}"), format!("L1ChainId({name})"));
     }
     let longest = "Z".repeat(32);
     for name in ["A", "0", "_", "AZ09_", &longest] {

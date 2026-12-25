@@ -17,7 +17,7 @@ const CHAIN_ID_BYTES: usize = 32;
 /// A transaction's hash commits to it, as the name's bytes padded on the
 /// right with zeros to 32. Any valid name parses, known here or not, so a
 /// wallet should check the name against the chain it means to sign for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct L1ChainId([u8; CHAIN_ID_BYTES]);
 
 impl L1ChainId {
@@ -25,7 +25,8 @@ impl L1ChainId {
     pub const MAINNET: Self = Self::padded(b"SNL1_MAINNET");
     /// `SNL1_TESTNET`, the public test network.
     pub const TESTNET: Self = Self::padded(b"SNL1_TESTNET");
-    /// `SNL1_DEVNET`, a development network.
+    /// `SNL1_DEVNET`, the default name of a development network. Chains that
+    /// share a name share signatures.
     pub const DEVNET: Self = Self::padded(b"SNL1_DEVNET");
 
     /// `name` padded with zeros. The caller has checked it.
@@ -70,6 +71,12 @@ impl FromStr for L1ChainId {
             ));
         }
         Ok(Self::padded(name.as_bytes()))
+    }
+}
+
+impl fmt::Debug for L1ChainId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "L1ChainId({self})")
     }
 }
 

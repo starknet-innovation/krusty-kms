@@ -64,11 +64,11 @@ their canonical encoding and hash. It is the output of
 of the network's reference implementation and apart from Krusty's. The
 reference is the `starknet-pq-ledger-core` crate (`ledger_core` until it was
 renamed) of `starknet-innovation/starknet-pq`. The body has a price and no
-priority, the hash is under the tag `SNPQ/TX/v0` and starts with the chain's
-name, a guardian threshold is at most 6 and a policy ends with a delayed fee
-cap, as in that crate at `304e58b`. A
-throwaway program decoded every encoding back through the reference at that
-commit. Regenerate the file with the tool, not by hand.
+priority, the hash covers the tag `SNPQ/TX/v0`, the chain's name and the body,
+a guardian threshold is at most 6 and a policy ends with a delayed fee cap, as
+in that crate at `304e58b`. A throwaway program decoded every encoding back
+through the reference at that commit. Regenerate the file with the tool, not by
+hand.
 
 Three files are byte-identical copies of the reference's own vectors, from
 `docs/` of `starknet-innovation/starknet-pq`. Copy them again when the

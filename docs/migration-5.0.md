@@ -53,6 +53,8 @@ Stored Starknet L1 addresses and public keys must be derived again.
   `L1SignedTransaction::encode` and `decode` take an `L1ChainId` in the place
   of a `u64`: `L1ChainId::TESTNET`, or a name parsed from the `chain_id` of a
   node's `spq_getNetwork`. In WASM, `l1TransactionHash` takes the name, for
-  example `"SNL1_TESTNET"`, and refuses a number.
+  example `"SNL1_TESTNET"`. Builds between 4.3.0 and 5.0.0 took a network number
+  as a decimal string. Replace it: `"1"` is itself a well-formed name, so it is
+  not refused, and gives a hash that no chain accepts.
 - A hash or a signed transaction made before the change is not valid on a chain
   that has a name: build and sign it again.

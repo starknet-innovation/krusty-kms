@@ -85,9 +85,10 @@ chain ID = the name, 1 to 32 characters of A-Z, 0-9 and _, padded on the right
            with zeros to 32 bytes
 ```
 
-It was `network (u64)`. The names are `SNL1_TESTNET` and `SNL1_DEVNET`, and
-`SNL1_MAINNET` is reserved. The body's bytes, the tag and the signed
-transaction's layout did not change.
+It was `network (u64)`. The reference reserves `SNL1_MAINNET` and
+`SNL1_TESTNET`. `SNL1_DEVNET` is the default name of a development network:
+two that keep it share signatures, as any two chains of one name do. The body's
+bytes, the tag and the signed transaction's layout did not change.
 
 `L1ChainId` holds a name that has been checked, so no function that hashes
 takes a number or an unchecked string. It parses any name of that form, as the
@@ -121,8 +122,8 @@ were to go in the next major version.
   address through each leaf key; twelve bodies and their hashes; four signed
   transactions, signed again by Krusty and equal byte for byte; and 51
   encodings that must not decode.
-- `tools/l1-transaction-vectors.py` writes the cap and the chain ID, and the WASM tests replay
-  its output and the account vectors.
+- `tools/l1-transaction-vectors.py` writes the cap and the chain ID, and the
+  WASM tests replay its output and the account vectors.
 - Outside the repository, a throwaway program linked Krusty and the reference,
   at `304e58b` merged with `8ea47ee`:
   - 96 random BIP-39 seeds and indices, 24 under each scheme, gave the same
