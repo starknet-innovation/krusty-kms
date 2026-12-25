@@ -19,8 +19,10 @@ All notable changes to the published Rust crates are documented here.
   A transfer or an alert is 16 bytes shorter than in 4.3.0, and a policy change
   is as long as it was, since its policy gained a fee cap (under Changed).
   Every hash differs. The other fields, the rules on them and the functions are
-  the same. See
+  the same, but for the chain ID (under Changed). See
   `docs/design/2026-12-22-starknet-l1-price-only-body.md`.
+- `L1ChainId` in `krusty-kms`: the name of a Starknet L1 chain, 1 to 32
+  characters of `A-Z`, `0-9` and `_`, with `MAINNET`, `TESTNET` and `DEVNET`.
 - C ABI functions `kms_l1_authorization_len`, `kms_l1_public_key`,
   `kms_l1_address`, `kms_l1_authorize_tx` and `kms_l1_verify_tx` for Starknet
   L1 keys, addresses and transaction authorizations, and their Swift wrappers.
@@ -34,8 +36,8 @@ All notable changes to the published Rust crates are documented here.
   `authorizeL1Transaction` signs, for a body given as a plain object (the
   `L1TransactionBody` of the TypeScript declarations). The object has the
   field names of the Rust `L1TransactionBody` and the types under it, with three
-  exceptions the design note lists; large integers and the network id are
-  decimal strings; a field the shape does not name, and anything that is not
+  exceptions the design note lists; large integers are decimal strings and the
+  chain ID is its name; a field the shape does not name, and anything that is not
   plain data, is refused. See
   `docs/design/2026-12-21-starknet-l1-transaction-body-wasm.md`.
 
@@ -58,6 +60,12 @@ All notable changes to the published Rust crates are documented here.
   value for an owner who chose none, 10,000 STRK, and
   `L1AccountPolicy::single_key` uses it. In WASM the field is a required
   decimal string.
+- **Breaking:** the hash of a Starknet L1 transaction commits to the name of
+  its chain, padded with zeros to 32 bytes, and no longer to a network number.
+  `tx_hash` and the `encode` and `decode` of a signed transaction take an
+  `L1ChainId`, and WASM's `l1TransactionHash` takes the name as a string, for
+  example `"SNL1_TESTNET"`. The network refuses a signature on the earlier
+  hash. See `docs/design/2026-12-24-starknet-l1-slip27-and-fee-cap.md`.
 - Retired the repository-only Dart wrapper. The C ABI and the Swift and JVM
   packages remain available.
 

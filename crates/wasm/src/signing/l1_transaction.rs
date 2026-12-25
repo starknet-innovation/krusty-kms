@@ -26,8 +26,8 @@
 //!   class instance, a `bigint`, a number that is not an integer. See
 //!   `l1_transaction/reader.rs` for the three things the reading cannot see.
 //!
-//! The network's id is not in a body: it is given apart, as a decimal
-//! string, to the function that hashes. An encoding and a hash go out as
+//! The chain ID is not in a body: it is given apart, as its name, to the
+//! function that hashes. An encoding and a hash go out as
 //! `0x` and lowercase hex. Nothing here takes a secret.
 
 mod reader;
@@ -36,8 +36,8 @@ mod tests;
 
 use super::l1_account::{from_text, to_text};
 use krusty_kms::{
-    L1AccountPolicy, L1Action, L1Delay, L1LogicalKey, L1PublicKey, L1Scheme, L1TransactionBody,
-    L1Transfer, L1Triplet,
+    L1AccountPolicy, L1Action, L1ChainId, L1Delay, L1LogicalKey, L1PublicKey, L1Scheme,
+    L1TransactionBody, L1Transfer, L1Triplet,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -287,7 +287,7 @@ fn read_body(object: &JsValue) -> Result<L1TransactionBody, JsValue> {
 }
 
 /// The canonical encoding of `body`, which is what its hash covers after
-/// the network's id.
+/// the chain ID.
 ///
 /// Throws for an object that is not an `L1TransactionBody` and for a body
 /// that breaks a rule of `krusty_kms::l1_transaction`, naming the rule.
@@ -299,19 +299,21 @@ pub fn encode_l1_transaction_body(
     Ok(to_text(&encoding))
 }
 
-/// The hash of `body` on the network with the id `network_id`: 32 bytes,
-/// what `authorizeL1Transaction` signs and what that network knows the
-/// transaction by. The same body has another hash on another network.
+/// The hash of `body` on the chain `chain_id`, for example
+/// `"SNL1_TESTNET"`: 32 bytes, what `authorizeL1Transaction` signs and what
+/// that chain knows the transaction by. The same body has another hash on
+/// another chain. A node gives its `chain_id` in `spq_getNetwork`.
 ///
-/// Throws as `encodeL1TransactionBody`, and for a network id that is not
-/// the decimal string of an integer below 2^64.
+/// Throws as `encodeL1TransactionBody`, and for a chain ID that is not a
+/// string of 1 to 32 characters of `A-Z`, `0-9` and `_`. Any such string is
+/// taken, so check that it names the chain meant.
 #[wasm_bindgen(js_name = "l1TransactionHash")]
 pub fn l1_transaction_hash(
     #[wasm_bindgen(unchecked_param_type = "L1TransactionBody")] body: JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] network_id: JsValue,
+    #[wasm_bindgen(unchecked_param_type = "string")] chain_id: JsValue,
 ) -> Result<String, JsValue> {
-    let network = reader::short_string(&network_id).unwrap_or_default();
-    let network: u64 = integer(&network, "the network id").map_err(refused)?;
-    let hash = read_body(&body)?.tx_hash(network).map_err(kms_error)?;
+    let chain_id = reader::short_string(&chain_id).unwrap_or_default();
+    let chain_id: L1ChainId = chain_id.parse().map_err(kms_error)?;
+    let hash = read_body(&body)?.tx_hash(chain_id).map_err(kms_error)?;
     Ok(to_text(&hash))
 }

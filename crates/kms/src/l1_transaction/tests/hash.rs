@@ -3,14 +3,15 @@
 use super::*;
 
 fn hash(body: &L1TransactionBody) -> [u8; 32] {
-    body.tx_hash(1).unwrap()
+    body.tx_hash(L1ChainId::DEVNET).unwrap()
 }
 
 #[test]
-fn the_hash_commits_to_the_network_and_every_field_of_a_transfer() {
+fn the_hash_commits_to_the_chain_and_every_field_of_a_transfer() {
     let base = one_transfer();
-    assert_ne!(base.tx_hash(2).unwrap(), hash(&base));
-    assert_ne!(base.tx_hash(1 << 56).unwrap(), hash(&base));
+    for other in [L1ChainId::TESTNET, L1ChainId::MAINNET] {
+        assert_ne!(base.tx_hash(other).unwrap(), hash(&base));
+    }
 
     let mut changed = vec![base.clone(); 8];
     changed[0].sender = address(0xab);
@@ -94,4 +95,48 @@ fn the_hash_commits_to_every_field_of_a_policy_and_to_the_alert_level() {
     }
     let distinct: std::collections::BTreeSet<_> = hashes.iter().collect();
     assert_eq!(distinct.len(), hashes.len());
+}
+
+#[test]
+fn chain_ids_are_names_of_the_alphabet_up_to_32_characters() {
+    let known = [
+        ("SNL1_MAINNET", L1ChainId::MAINNET),
+        ("SNL1_TESTNET", L1ChainId::TESTNET),
+        ("SNL1_DEVNET", L1ChainId::DEVNET),
+    ];
+    for (name, chain_id) in known {
+        assert_eq!(name.parse::<L1ChainId>().unwrap(), chain_id);
+    }
+    let longest = "Z".repeat(32);
+    for name in ["A", "0", "_", "AZ09_", &longest] {
+        let chain_id: L1ChainId = name.parse().unwrap();
+        assert_eq!(
+            (chain_id.as_str(), chain_id.to_string()),
+            (name, name.to_string())
+        );
+    }
+    let too_long = "Z".repeat(33);
+    let refused = [
+        "",
+        "snl1_testnet",
+        " SNL1_DEVNET",
+        "SNL1_DEVNET\n",
+        "SNL1-DEVNET",
+        "SNL1_DEVNET\0",
+        "SNL1\0DEVNET",
+        "\0",
+        "@",
+        "[",
+        "/",
+        ":",
+        "\u{c9}",
+        &too_long,
+    ];
+    for name in refused {
+        let error = name.parse::<L1ChainId>().unwrap_err();
+        assert!(
+            matches!(error, KmsError::DeserializationError(_)),
+            "{name:?}"
+        );
+    }
 }

@@ -174,14 +174,14 @@ fn l1_bodies_encode_and_hash_as_the_fixture() {
         let vector = &vectors[name];
         let encoding = format!("0x{}", vector["encoding"].as_str().unwrap());
         let hash = format!("0x{}", vector["tx_hash"].as_str().unwrap());
-        let network = vector["network"].as_str().unwrap();
+        let chain_id = vector["chain_id"].as_str().unwrap();
         assert_eq!(
             encode_l1_transaction_body(js(&body)).unwrap(),
             encoding,
             "{name}"
         );
         assert_eq!(
-            l1_transaction_hash(js(&body), network.into()).unwrap(),
+            l1_transaction_hash(js(&body), chain_id.into()).unwrap(),
             hash,
             "{name}"
         );

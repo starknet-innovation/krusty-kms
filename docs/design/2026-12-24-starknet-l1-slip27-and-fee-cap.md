@@ -1,16 +1,17 @@
-# Starknet L1: SLIP-0027 key derivation and the delayed fee cap
+# Starknet L1: SLIP-0027 key derivation, the delayed fee cap and chain IDs
 
 Status: built, waiting for the reference. The network's reference
 implementation, `starknet-innovation/starknet-pq`, is read at two commits:
 
-- `8da8d13`, its `main` on 24 December 2026, for the transaction format;
+- `304e58b`, its `main` on 25 December 2026, for the transaction format;
 - `8ea47ee`, the head of its pull request 2, for the key derivation. It was
   open when this note was written. This change must not be released before
   that pull request is merged.
 
 It replaces the key derivation of
-[2026-12-09](2026-12-09-starknet-l1-signers.md) and adds a field to the policy
-of [2026-12-14](2026-12-14-starknet-l1-transactions.md).
+[2026-12-09](2026-12-09-starknet-l1-signers.md), adds a field to the policy of
+[2026-12-14](2026-12-14-starknet-l1-transactions.md) and changes the
+transaction hash of [2026-12-22](2026-12-22-starknet-l1-price-only-body.md).
 
 ## Key derivation
 
@@ -74,14 +75,39 @@ caller that wants one.
 The body's version byte and hash tag did not change. A policy change encoded
 without the cap ends 16 bytes early, so neither side reads it.
 
+## Chain IDs
+
+In its #816 the reference replaced the network number with a name:
+
+```text
+tx_hash  = BLAKE2s-256(u32le(10) || "SNPQ/TX/v0" || chain ID || body)
+chain ID = the name, 1 to 32 characters of A-Z, 0-9 and _, padded on the right
+           with zeros to 32 bytes
+```
+
+It was `network (u64)`. The names are `SNL1_TESTNET` and `SNL1_DEVNET`, and
+`SNL1_MAINNET` is reserved. The body's bytes, the tag and the signed
+transaction's layout did not change.
+
+`L1ChainId` holds a name that has been checked, so no function that hashes
+takes a number or an unchecked string. It parses any name of that form, as the
+reference does: a development network can have a name of its own. That a name is
+the one of the chain a user means is for the wallet to check, and in WASM a
+misspelt name gives a hash that no chain accepts.
+
+The number is not kept beside the name. No released version takes one for the
+current body, and no node verifies it.
+
 ## Compatibility
 
-Both changes are breaking and need a major version:
+All three changes are breaking and need a major version:
 
 - A changed key for a valid input is breaking by the release rules, although
   no signature changes and `cargo-semver-checks` does not see it.
 - `L1AccountPolicy` is built as a literal, so a new public field breaks its
   callers. `cargo-semver-checks` fails on it until the version is a major one.
+- The hash of 4.3.0 takes a number. Those functions are of the types removed
+  below, and nothing gives their hash any more.
 
 The types deprecated since
 [2026-12-22](2026-12-22-starknet-l1-price-only-body.md) are removed here. They
@@ -95,14 +121,17 @@ were to go in the next major version.
   address through each leaf key; twelve bodies and their hashes; four signed
   transactions, signed again by Krusty and equal byte for byte; and 51
   encodings that must not decode.
-- `tools/l1-transaction-vectors.py` writes the cap, and the WASM tests replay
+- `tools/l1-transaction-vectors.py` writes the cap and the chain ID, and the WASM tests replay
   its output and the account vectors.
 - Outside the repository, a throwaway program linked Krusty and the reference,
-  at `8da8d13` merged with `8ea47ee`:
+  at `304e58b` merged with `8ea47ee`:
   - 96 random BIP-39 seeds and indices, 24 under each scheme, gave the same
     keys and addresses, and sixteen authorizations were the same bytes;
-  - on about nine million mutated bodies the two accepted the same ones, with
-    the same encoding and hash, and refused the same ones;
+  - on about three and a half million mutated bodies the two accepted the same
+    ones, with the same encoding and the same hash on five chains, and refused
+    the same ones;
+  - on two million generated names the two took the same ones as chain IDs, and
+    gave the same hash on each;
   - on a local one-node devnet built from that merge, under each of the four
     schemes: the node included a transfer and two policy changes signed by an
     account of the new derivation, gave back the caps they set, refused a

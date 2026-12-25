@@ -52,9 +52,10 @@ and `public_key` (`scheme` and `bytes` in Rust; `scheme_tag` is the name the
 - **Optional fields.** `metadata`, `guardian`, the two thresholds and a key's
   `second` may be absent, `undefined` or `null`. Nothing else reads as absent.
 
-The network's id is not in the object, as it is not in the body's bytes.
-`l1TransactionHash` takes it apart, as a decimal string like the nonce: it is
-a `u64`, and a wallet that passes a request as JSON passes the network with it.
+The chain ID is not in the object, as it is not in the body's bytes.
+`l1TransactionHash` takes it apart, as the chain's name, for example
+`"SNL1_TESTNET"`. It was a decimal `u64` until
+[2026-12-24](2026-12-24-starknet-l1-slip27-and-fee-cap.md).
 
 ## Reading the object strictly
 
@@ -99,7 +100,7 @@ its `length`, before anything is read. The keys of an object, and of a proxy, ar
 listed by the engine, whatever their number, so an object of millions of keys
 costs the caller that listing. The largest body
 holds 16 entries in a list, 66 characters in a string, six levels and fewer
-than 250 values. The network id is held to the same 80 units before it is
+than 250 values. The chain ID is held to the same 80 units before it is
 copied.
 
 Three things the reader cannot see, all the caller's own doing:
@@ -175,7 +176,7 @@ integers.
 The tests also cover what the boundary adds: unknown and missing fields at
 each depth, arrays in the place of objects, integers that are not exact or
 not canonical, byte strings that are not lowercase hex of the right length,
-network ids out of range, the values `JSON.stringify` would have dropped in
+chain IDs that are no name, the values `JSON.stringify` would have dropped in
 each optional field, lists that are not plain or whose iterator lies, values
 that throw when read (two thousand times over, with the module still working
 after), and each bound by its own message.

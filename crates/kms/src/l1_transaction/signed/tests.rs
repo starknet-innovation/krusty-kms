@@ -6,7 +6,7 @@ use crate::l1_account::{l1_authorize_tx_from_seed, L1Scheme};
 use sha2::{Digest as _, Sha256};
 use std::sync::LazyLock;
 
-const NETWORK: u64 = 42;
+const CHAIN_ID: L1ChainId = L1ChainId::DEVNET;
 const SHA2: L1Scheme = L1Scheme::SlhDsaSha2_128f;
 const BLAKE2S: L1Scheme = L1Scheme::SlhBlake2s128f;
 
@@ -26,9 +26,9 @@ fn body() -> L1TransactionBody {
     }
 }
 
-/// The authorization of `body` on [`NETWORK`] by the key of `seed`.
+/// The authorization of `body` on [`CHAIN_ID`] by the key of `seed`.
 fn authorization(scheme: L1Scheme, seed: u8, body: &L1TransactionBody) -> Vec<u8> {
-    let tx_hash = body.tx_hash(NETWORK).unwrap();
+    let tx_hash = body.tx_hash(CHAIN_ID).unwrap();
     l1_authorize_tx_from_seed(&[seed; 64], scheme, 0, &tx_hash).unwrap()
 }
 
@@ -69,7 +69,7 @@ fn written(transaction: &L1SignedTransaction) -> Vec<u8> {
 }
 
 fn decode_error(bytes: &[u8]) -> KmsError {
-    L1SignedTransaction::decode(bytes, NETWORK).unwrap_err()
+    L1SignedTransaction::decode(bytes, CHAIN_ID).unwrap_err()
 }
 
 #[test]
@@ -91,11 +91,11 @@ fn transactions_are_the_body_then_two_lists_and_decode() {
         (edited(|t| t.sender.truncate(1)), None),
     ];
     for (transaction, pin) in kept {
-        let bytes = transaction.encode(NETWORK).unwrap();
+        let bytes = transaction.encode(CHAIN_ID).unwrap();
         assert_eq!(bytes, written(&transaction));
         assert!(bytes.starts_with(&transaction.body.encode().unwrap()));
         assert_eq!(
-            L1SignedTransaction::decode(&bytes, NETWORK).unwrap(),
+            L1SignedTransaction::decode(&bytes, CHAIN_ID).unwrap(),
             transaction
         );
         if let Some(pin) = pin {
@@ -110,16 +110,16 @@ fn transactions_are_the_body_then_two_lists_and_decode() {
     });
     let mut expected = body().encode().unwrap();
     expected.extend_from_slice(&[0, 0]);
-    assert_eq!(empty.encode(NETWORK).unwrap(), expected);
+    assert_eq!(empty.encode(CHAIN_ID).unwrap(), expected);
 }
 
 /// SHA-256 of the encodings of [`SIGNED`], of it with the sender's list
 /// alone, and with the guardian's alone. These are Krusty's own encodings
 /// under `SNPQ/TX/v0`. The design note records an earlier match with the
 /// reference signer, for the previous hash tag.
-const PIN_BOTH: &str = "52cd8b5c4f4caeaf24e23088d4bc90392a5240c989650546018ba869a722daf1";
-const PIN_SENDER: &str = "d1150a1a8e06275e6fe6f72e06da630713b8af3834b5c23e7345eb1bfe3ea8d8";
-const PIN_GUARDIAN: &str = "d0c00768a34ef98e9aa0584075cfc2ea402ca5957b16c070d286f8e843622663";
+const PIN_BOTH: &str = "e1886fdda9452413290e83de0f6172459ee38f7e33552a58c12f25a59909709b";
+const PIN_SENDER: &str = "ef41a6147dd8941cca043e4f893e6231aa1c74085c60606525247bb4f8680eb5";
+const PIN_GUARDIAN: &str = "d22880715b3b2500f9561651fa96d8b0b13a374c38a6319d6f3631e441383bbd";
 
 /// `count` well-formed entries by increasing key, with made-up keys.
 fn many(list: &mut Vec<Vec<u8>>, count: u8) {
@@ -151,7 +151,7 @@ fn lists_that_break_a_rule_neither_encode_nor_decode() {
         (edited(|t| many(&mut t.guardian, 13)), "13 guardian"),
     ];
     for (transaction, why) in broken {
-        let error = transaction.encode(NETWORK).unwrap_err();
+        let error = transaction.encode(CHAIN_ID).unwrap_err();
         assert!(matches!(error, KmsError::SerializationError(_)), "{error}");
         assert!(error.to_string().contains(why), "{error}");
         let error = decode_error(&written(&transaction));
@@ -169,7 +169,7 @@ fn lists_that_break_a_rule_neither_encode_nor_decode() {
             *t.sender[first].last_mut().unwrap() ^= 1;
         });
         assert_ne!(same_key.sender[0], same_key.sender[1]);
-        let error = same_key.encode(NETWORK).unwrap_err();
+        let error = same_key.encode(CHAIN_ID).unwrap_err();
         assert!(error.to_string().contains("strictly increase"), "{error}");
         let error = decode_error(&written(&same_key));
         assert!(error.to_string().contains("strictly increase"), "{error}");
@@ -199,7 +199,7 @@ fn lists_at_the_cap_and_of_every_scheme_are_read_and_verified() {
         edited(|t| t.sender = vec![short[0].clone()]),
     ];
     for transaction in read {
-        let error = transaction.encode(NETWORK).unwrap_err();
+        let error = transaction.encode(CHAIN_ID).unwrap_err();
         assert!(matches!(error, KmsError::CryptoError(_)), "{error}");
         let error = decode_error(&written(&transaction));
         assert!(matches!(error, KmsError::CryptoError(_)), "{error}");
@@ -220,7 +220,7 @@ fn authorizations_of_no_scheme_do_not_encode() {
         edited(|t| t.sender[0][0] = 1),
     ];
     for transaction in misshapen {
-        let error = transaction.encode(NETWORK).unwrap_err();
+        let error = transaction.encode(CHAIN_ID).unwrap_err();
         assert!(matches!(error, KmsError::SerializationError(_)), "{error}");
         assert!(error.to_string().contains("not a known scheme"), "{error}");
     }
@@ -243,24 +243,24 @@ fn an_authorization_that_does_not_verify_is_refused() {
         edited(|t| t.guardian[1][0] = 4),
     ];
     for transaction in unverified {
-        let error = transaction.encode(NETWORK).unwrap_err();
+        let error = transaction.encode(CHAIN_ID).unwrap_err();
         assert!(matches!(error, KmsError::CryptoError(_)), "{error}");
         let error = decode_error(&written(&transaction));
         assert!(matches!(error, KmsError::CryptoError(_)), "{error}");
     }
-    // The hash commits to the network, so the signatures are of one network.
-    let bytes = SIGNED.encode(NETWORK).unwrap();
-    for network in [NETWORK + 1, 0, u64::MAX] {
-        let error = SIGNED.encode(network).unwrap_err();
+    // The hash commits to the chain, so the signatures are of one chain.
+    let bytes = SIGNED.encode(CHAIN_ID).unwrap();
+    for chain_id in [L1ChainId::TESTNET, L1ChainId::MAINNET] {
+        let error = SIGNED.encode(chain_id).unwrap_err();
         assert!(matches!(error, KmsError::CryptoError(_)), "{error}");
-        let error = L1SignedTransaction::decode(&bytes, network).unwrap_err();
+        let error = L1SignedTransaction::decode(&bytes, chain_id).unwrap_err();
         assert!(matches!(error, KmsError::CryptoError(_)), "{error}");
     }
 }
 
 #[test]
 fn malformed_transactions_do_not_decode() {
-    let valid = SIGNED.encode(NETWORK).unwrap();
+    let valid = SIGNED.encode(CHAIN_ID).unwrap();
     let body_bytes = body().encode().unwrap().len();
     let entry = SIGNED.sender[0].len();
     // The sender's count, then its first entry's tag.

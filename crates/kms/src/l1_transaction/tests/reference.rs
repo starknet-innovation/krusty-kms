@@ -26,7 +26,7 @@ fn array<const L: usize>(value: &Value) -> [u8; L] {
     bytes(value).try_into().unwrap()
 }
 
-fn integer<T: core::str::FromStr<Err: core::fmt::Debug>>(value: &Value) -> T {
+fn parsed<T: core::str::FromStr<Err: core::fmt::Debug>>(value: &Value) -> T {
     value.as_str().unwrap().parse().unwrap()
 }
 
@@ -88,7 +88,7 @@ fn policy(policy: &Value) -> L1AccountPolicy {
         watchers: list(&policy["watchers"], array),
         threshold_as_guardian: optional(&policy["threshold_as_guardian"], small),
         threshold_as_watcher: optional(&policy["threshold_as_watcher"], small),
-        delayed_fee_cap: integer(&policy["delayed_fee_cap"]),
+        delayed_fee_cap: parsed(&policy["delayed_fee_cap"]),
     }
 }
 
@@ -98,7 +98,7 @@ fn action(action: &Value) -> L1Action {
             triplet: small(&transfer["triplet_index"]),
             transfers: list(&transfer["transfers"], |transfer| L1Transfer {
                 recipient: array(&transfer["recipient"]),
-                amount: integer(&transfer["amount"]),
+                amount: parsed(&transfer["amount"]),
             }),
         }
     } else if let Some(change) = action.get("change_policy") {
@@ -115,8 +115,8 @@ fn reference_body(body: &Value) -> L1TransactionBody {
     assert_eq!(small(&body["version"]), VERSION);
     L1TransactionBody {
         sender: array(&body["sender"]),
-        nonce: integer(&body["nonce"]),
-        price: integer(&body["price"]),
+        nonce: parsed(&body["nonce"]),
+        price: parsed(&body["price"]),
         action: action(&body["action"]),
         metadata: optional(&body["metadata"], array),
     }
@@ -131,7 +131,7 @@ fn bodies_encode_hash_and_decode_as_the_reference_says() {
         let encoding = bytes(&vector["body_encoding"]);
         assert_eq!(body.encode().unwrap(), encoding, "{name}");
         assert_eq!(L1TransactionBody::decode(&encoding).unwrap(), body);
-        let tx_hash = body.tx_hash(integer(&vector["network"])).unwrap();
+        let tx_hash = body.tx_hash(parsed(&vector["chain_id"])).unwrap();
         assert_eq!(tx_hash, array(&vector["tx_hash"]), "{name}");
         longest = longest.max(encoding.len());
     }
@@ -154,9 +154,9 @@ fn bodies_the_reference_refuses_do_not_decode() {
 fn signed_transactions_are_the_references_byte_for_byte() {
     for vector in vectors(SIGNED, "vectors", 4) {
         let name = &vector["name"];
-        let network = integer(&vector["network"]);
+        let chain_id: L1ChainId = parsed(&vector["chain_id"]);
         let body = reference_body(&vector["body"]);
-        let tx_hash = body.tx_hash(network).unwrap();
+        let tx_hash = body.tx_hash(chain_id).unwrap();
         assert_eq!(tx_hash, array(&vector["tx_hash"]), "{name}");
         let sign = |signer: &Value| {
             let scheme = scheme(&signer["scheme"]);
@@ -173,9 +173,9 @@ fn signed_transactions_are_the_references_byte_for_byte() {
             guardian: list(&vector["guardian_signers"], sign),
         };
         let encoding = bytes(&vector["encoding"]);
-        assert_eq!(transaction.encode(network).unwrap(), encoding, "{name}");
+        assert_eq!(transaction.encode(chain_id).unwrap(), encoding, "{name}");
         assert_eq!(
-            L1SignedTransaction::decode(&encoding, network).unwrap(),
+            L1SignedTransaction::decode(&encoding, chain_id).unwrap(),
             transaction,
             "{name}"
         );
@@ -185,7 +185,7 @@ fn signed_transactions_are_the_references_byte_for_byte() {
 #[test]
 fn signed_transactions_the_reference_refuses_do_not_decode() {
     for vector in vectors(SIGNED, "undecodable", 10) {
-        let decoded = L1SignedTransaction::decode(&bytes(&vector["encoding"]), 1);
+        let decoded = L1SignedTransaction::decode(&bytes(&vector["encoding"]), L1ChainId::DEVNET);
         let refused = matches!(decoded, Err(KmsError::DeserializationError(_)));
         assert!(refused, "{}: {decoded:?}", vector["why"]);
     }

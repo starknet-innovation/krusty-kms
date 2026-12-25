@@ -49,3 +49,10 @@ Stored Starknet L1 addresses and public keys must be derived again.
   `L1_DEFAULT_DELAYED_FEE_CAP` if the owner has no preference: 10,000 STRK, in
   WASM the string `"10000000000000000000000"`. When changing a policy in
   force, carry its value over.
+- The hash a transaction is signed by names its chain. `tx_hash`,
+  `L1SignedTransaction::encode` and `decode` take an `L1ChainId` in the place
+  of a `u64`: `L1ChainId::TESTNET`, or a name parsed from the `chain_id` of a
+  node's `spq_getNetwork`. In WASM, `l1TransactionHash` takes the name, for
+  example `"SNL1_TESTNET"`, and refuses a number.
+- A hash or a signed transaction made before the change is not valid on a chain
+  that has a name: build and sign it again.

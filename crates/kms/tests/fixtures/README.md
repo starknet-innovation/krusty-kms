@@ -64,8 +64,9 @@ their canonical encoding and hash. It is the output of
 of the network's reference implementation and apart from Krusty's. The
 reference is the `starknet-pq-ledger-core` crate (`ledger_core` until it was
 renamed) of `starknet-innovation/starknet-pq`. The body has a price and no
-priority, the hash tag is `SNPQ/TX/v0`, a guardian threshold is at most 6 and
-a policy ends with a delayed fee cap, as in that crate at `8da8d13`. A
+priority, the hash is under the tag `SNPQ/TX/v0` and starts with the chain's
+name, a guardian threshold is at most 6 and a policy ends with a delayed fee
+cap, as in that crate at `304e58b`. A
 throwaway program decoded every encoding back through the reference at that
 commit. Regenerate the file with the tool, not by hand.
 
@@ -77,8 +78,8 @@ are held to every entry.
 | File here | File there | Commit |
 |---|---|---|
 | `l1_wallet_key_derivation_vectors.json` | `wallet_key_derivation_vectors.json` | `8ea47ee`, the head of its pull request 2, not merged when this was written |
-| `l1_reference_transaction_vectors.json` | `transaction_vectors.json` | `8da8d13` |
-| `l1_reference_signed_transaction_vectors.json` | `signed_transaction_vectors.json` | `8da8d13` |
+| `l1_reference_transaction_vectors.json` | `transaction_vectors.json` | `304e58b` |
+| `l1_reference_signed_transaction_vectors.json` | `signed_transaction_vectors.json` | `304e58b` |
 
 The first has sixteen accounts of the BIP-39 test mnemonic, four under each
 scheme, with every step of their derivation. The second has bodies with their

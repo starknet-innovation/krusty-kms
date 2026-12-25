@@ -192,7 +192,10 @@ fn bodies_that_break_a_rule_neither_encode_nor_decode() {
         assert!(matches!(error, KmsError::SerializationError(_)), "{why}");
         assert!(error.to_string().contains(why), "{error}");
         assert_eq!(body.encode().unwrap_err().to_string(), error.to_string());
-        assert_eq!(body.tx_hash(1).unwrap_err().to_string(), error.to_string());
+        assert_eq!(
+            body.tx_hash(L1ChainId::DEVNET).unwrap_err().to_string(),
+            error.to_string()
+        );
 
         let error = L1TransactionBody::decode(&body.write()).unwrap_err();
         assert!(
@@ -224,7 +227,7 @@ fn lists_past_a_one_byte_count_do_not_encode() {
         ),
     ];
     for (body, why) in long {
-        let error = body.tx_hash(1).unwrap_err().to_string();
+        let error = body.tx_hash(L1ChainId::DEVNET).unwrap_err().to_string();
         assert!(error.contains(why), "{error}");
     }
 }
