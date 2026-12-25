@@ -52,10 +52,29 @@ pub(super) fn message_hash(
     let encoder = &Encoder::new(typed_data.encoder());
     let domain_type_hash = domain_type_hash(revision, domain_name, definition);
     let domain_hash = encode_struct(encoder, domain_type_hash, definition, domain_value)?;
-    let message_hash = if typed_data.primary_type().common().is_domain(domain_name) {
+    let primary_type = typed_data.primary_type();
+    let message_hash = if primary_type.common().is_domain(domain_name) {
         encode_struct(encoder, domain_type_hash, definition, typed_data.message())?
     } else {
-        encode_value(encoder, typed_data.primary_type(), typed_data.message())?
+        // The message is always a struct: starknet.js hashes the primary type
+        // as one, so it takes a declared struct or a revision 1 preset
+        // (revision 0 presets are refused on decoding). A basic, array,
+        // merkle tree or enum primary type would instead put a bare value
+        // where a struct hash belongs.
+        let is_struct = match primary_type.common() {
+            CommonTypeReference::Custom(name) => matches!(
+                encoder.types().get_type(name),
+                Some(TypeDefinition::Struct(_))
+            ),
+            CommonTypeReference::U256
+            | CommonTypeReference::TokenAmount
+            | CommonTypeReference::NftId => revision == Revision::V1,
+            _ => false,
+        };
+        if !is_struct {
+            return Err(invalid_typed_data_error());
+        }
+        encode_value(encoder, primary_type, typed_data.message())?
     };
     let prefix =
         cairo_short_string_to_felt("StarkNet Message").map_err(|_| invalid_typed_data_error())?;
