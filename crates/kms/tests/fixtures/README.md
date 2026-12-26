@@ -50,9 +50,9 @@ not by hand.
 schemes, two accounts of the BIP-39 test mnemonic (account 1, and account 0
 under the passphrase `TREZOR`) with their public key, address and the SHA-256
 of the authorization of one hash. Krusty's native build recorded it. The keys
-are among those `derivation_from_the_test_mnemonic_is_pinned` holds to other
-implementations; the addresses and authorizations are held only to Krusty,
-whose signing `l1_account_vectors.json` holds to the reference from a seed. A
+and addresses are among those of `l1_wallet_key_derivation_vectors.json`; the
+authorizations are held only to Krusty, whose signing
+`l1_account_vectors.json` holds to the reference from a seed. A
 native test and the WASM build replay it, so that the two derive and sign
 alike. Regenerate it with
 `cargo test -p krusty-kms --release --lib print_the_test_mnemonic_vectors -- --ignored --nocapture`,
@@ -64,8 +64,25 @@ their canonical encoding and hash. It is the output of
 of the network's reference implementation and apart from Krusty's. The
 reference is the `starknet-pq-ledger-core` crate (`ledger_core` until it was
 renamed) of `starknet-innovation/starknet-pq`. The body has a price and no
-priority, the hash tag is `SNPQ/TX/v0` and a full policy's guardian
-threshold is at most 6, as in that crate at `021ae68`. A throwaway program
-last decoded every encoding back through the reference at `817082f`, before
-those three changes; that check has not been repeated. Regenerate the file
-with the tool, not by hand.
+priority, the hash covers the tag `SNPQ/TX/v0`, the chain's name and the body,
+a guardian threshold is at most 6 and a policy ends with a delayed fee cap, as
+in that crate at `304e58b`. A throwaway program decoded every encoding back
+through the reference at that commit. Regenerate the file with the tool, not by
+hand.
+
+Three files are byte-identical copies of the reference's own vectors, from
+`docs/` of `starknet-innovation/starknet-pq`. Copy them again when the
+reference changes them; never edit them. `l1_account` and `l1_transaction`
+are held to every entry.
+
+| File here | File there | Commit |
+|---|---|---|
+| `l1_wallet_key_derivation_vectors.json` | `wallet_key_derivation_vectors.json` | `8ea47ee`, the head of its pull request 2, not merged when this was written |
+| `l1_reference_transaction_vectors.json` | `transaction_vectors.json` | `304e58b` |
+| `l1_reference_signed_transaction_vectors.json` | `signed_transaction_vectors.json` | `304e58b` |
+
+The first has sixteen accounts of the BIP-39 test mnemonic, four under each
+scheme, with every step of their derivation. The second has bodies with their
+encodings and hashes, and encodings that must not decode. The third has signed
+transactions with the key generation seeds of their signers, under the two
+SHA-2 schemes, and encodings that must not decode.

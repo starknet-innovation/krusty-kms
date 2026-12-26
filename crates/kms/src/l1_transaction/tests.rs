@@ -5,18 +5,20 @@
 
 use super::*;
 use crate::L1Scheme;
+use ::blake2::{Blake2s256, Digest};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
 mod decoding;
 mod hash;
+mod reference;
 mod rules;
 
 const VECTORS: &str = include_str!("../../tests/fixtures/l1_transaction_vectors.json");
 
 #[derive(Deserialize)]
 struct Vector {
-    network: String,
+    chain_id: String,
     encoding: String,
     tx_hash: String,
 }
@@ -107,6 +109,7 @@ fn full_policy() -> L1AccountPolicy {
         watchers: (0x10..0x16).map(address).collect(),
         threshold_as_guardian: Some(6),
         threshold_as_watcher: Some(12),
+        delayed_fee_cap: u128::MAX,
     }
 }
 
@@ -125,6 +128,7 @@ fn mixed_scheme_policy() -> L1AccountPolicy {
         watchers: vec![address(0xaa)],
         threshold_as_guardian: None,
         threshold_as_watcher: Some(1),
+        delayed_fee_cap: 1,
     }
 }
 
@@ -134,6 +138,7 @@ fn guardian_only_policy() -> L1AccountPolicy {
         change_config_triplets: vec![row(true, 0, 0), row(false, 1, 11)],
         guardian: Some(address(0x20)),
         threshold_as_guardian: None,
+        delayed_fee_cap: 0,
         ..L1AccountPolicy::single_key(public_key(1, 1))
     }
 }
@@ -194,11 +199,11 @@ fn bodies_encode_hash_and_decode_as_the_second_implementation_does() {
     assert_eq!(cases.len(), fixture.vectors.len());
     for (name, body) in cases {
         let vector = &fixture.vectors[name];
-        let network: u64 = vector.network.parse().unwrap();
+        let chain_id = vector.chain_id.parse().unwrap();
         let encoding = hex::decode(&vector.encoding).unwrap();
         assert_eq!(body.encode().unwrap(), encoding, "{name}");
         assert_eq!(
-            hex::encode(body.tx_hash(network).unwrap()),
+            hex::encode(body.tx_hash(chain_id).unwrap()),
             vector.tx_hash,
             "{name}"
         );
@@ -260,14 +265,15 @@ fn a_policy_is_laid_out_field_by_field() {
     expected.push(1);
     expected.extend_from_slice(&[0xaa; 32]);
     expected.extend_from_slice(&[0, 1, 1]);
-    // No metadata.
+    // A fee cap of 1, then no metadata.
+    expected.extend_from_slice(&1u128.to_le_bytes());
     expected.push(0);
     assert_eq!(encoding, expected);
 }
 
 /// The one body the reference pins in its own tests
-/// (`starknet-pq-ledger-core/src/transaction_test.rs`, at `021ae68`): its
-/// bytes, and its hash on network 42 at two triplet positions.
+/// (`starknet-pq-ledger-core/src/transaction_test.rs`, at `304e58b`): its
+/// bytes, and its hash on chain `DEV_42` at two triplet positions.
 #[test]
 fn the_body_the_reference_pins_has_its_bytes_and_hashes() {
     let transfer = |triplet| L1TransactionBody {
@@ -283,6 +289,7 @@ fn the_body_the_reference_pins_has_its_bytes_and_hashes() {
         },
         metadata: None,
     };
+    let chain_id = "DEV_42".parse().unwrap();
     let mut expected = vec![1];
     expected.extend_from_slice(&[0x11; 32]);
     expected.extend_from_slice(&7u64.to_le_bytes());
@@ -293,26 +300,27 @@ fn the_body_the_reference_pins_has_its_bytes_and_hashes() {
     expected.push(0);
     assert_eq!(transfer(2).encode().unwrap(), expected);
     assert_eq!(
-        hex::encode(transfer(2).tx_hash(42).unwrap()),
-        "4e09eab63a16045698ba5c79a47d5a329ba0edcad17471e600bbbe2c441f0bbd"
+        hex::encode(transfer(2).tx_hash(chain_id).unwrap()),
+        "97eef29d0b0ea309011ef368ae451af739016574f57e6315132982b4213c6639"
     );
     assert_eq!(
-        hex::encode(transfer(1).tx_hash(42).unwrap()),
-        "66db1191f691368dab7a240abd534aa230321a9591d75bff0ea6a5ec3258a8cf"
+        hex::encode(transfer(1).tx_hash(chain_id).unwrap()),
+        "17d6d8f93206541b447ad4f2c6361c4a288a6380ffe96f9d342a81a639b7da6a"
     );
 }
 
-/// The preimage written out: the tag framed by its length, the network's id,
-/// then the body.
+/// The preimage written out: the tag framed by its length, the chain's name
+/// padded to 32 bytes, then the body.
 #[test]
-fn the_hash_is_of_the_tag_the_network_and_the_body() {
+fn the_hash_is_of_the_tag_the_chain_and_the_body() {
     let body = one_transfer();
     let mut preimage = 10u32.to_le_bytes().to_vec();
     preimage.extend_from_slice(b"SNPQ/TX/v0");
-    preimage.extend_from_slice(&0x0102_0304_0506_0708u64.to_le_bytes());
+    preimage.extend_from_slice(b"SNL1_TESTNET");
+    preimage.extend_from_slice(&[0; 20]);
     preimage.extend_from_slice(&body.encode().unwrap());
     let expected: [u8; 32] = Blake2s256::digest(&preimage).into();
-    assert_eq!(body.tx_hash(0x0102_0304_0506_0708).unwrap(), expected);
+    assert_eq!(body.tx_hash(L1ChainId::TESTNET).unwrap(), expected);
 }
 
 #[test]

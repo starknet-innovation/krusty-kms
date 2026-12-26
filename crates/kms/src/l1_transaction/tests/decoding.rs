@@ -90,10 +90,11 @@ fn malformed_policies_do_not_decode() {
     // triplets' count at 94 and the one row at 95 to 97; the same for
     // policy changes at 98 to 101; the guardian's option byte at 102, the
     // watchers' count at 103, the threshold as guardian at 104 and 105, the
-    // threshold as watcher's option byte at 106 and the metadata's at 107.
+    // threshold as watcher's option byte at 106, the delayed fee cap at 107
+    // to 122 and the metadata's option byte at 123.
     let policy = L1AccountPolicy::single_key(public_key(2, 1));
     let valid = change(0, policy).encode().unwrap();
-    assert_eq!(valid.len(), 108);
+    assert_eq!(valid.len(), 124);
     refuses(&[
         (with_byte(&valid, 59, 13), "13 keys"),
         (with_byte(&valid, 60, 0), "a key of 0 public keys"),
@@ -121,10 +122,13 @@ fn malformed_policies_do_not_decode() {
             "byte 2 before the optional threshold as watcher",
         ),
         // A second public key announced, a guardian, a watcher: each takes
-        // bytes the encoding does not have.
+        // bytes the encoding does not have. The second key's tag is read
+        // where the transfer triplets were.
         (with_byte(&valid, 60, 2), "end early"),
         (with_byte(&valid, 102, 1), "end early"),
         (with_byte(&valid, 103, 1), "end early"),
+        // A policy as it was before it had a fee cap.
+        ([&valid[..107], &valid[123..]].concat(), "end early"),
     ]);
 }
 

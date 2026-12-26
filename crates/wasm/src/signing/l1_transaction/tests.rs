@@ -68,6 +68,7 @@ fn single_key_policy() -> Value {
         "change_config_triplets": rows(&[(false, 1, 0)]),
         "guardian": null, "watchers": [],
         "threshold_as_guardian": 1, "threshold_as_watcher": null,
+        "delayed_fee_cap": "10000000000000000000000",
     })
 }
 
@@ -82,6 +83,7 @@ fn full_policy() -> Value {
         ]),
         "guardian": a(0x20), "watchers": (0x10..0x16).map(a).collect::<Vec<_>>(),
         "threshold_as_guardian": 6, "threshold_as_watcher": 12,
+        "delayed_fee_cap": u128::MAX.to_string(),
     })
 }
 
@@ -92,6 +94,7 @@ fn mixed_scheme_policy() -> Value {
         "change_config_triplets": rows(&[(false, 3, 7)]),
         "guardian": null, "watchers": [a(0xaa)],
         "threshold_as_guardian": null, "threshold_as_watcher": 1,
+        "delayed_fee_cap": "1",
     })
 }
 
@@ -102,6 +105,7 @@ fn guardian_only_policy() -> Value {
         "change_config_triplets": rows(&[(true, 0, 0), (false, 1, 11)]),
         "guardian": a(0x20), "watchers": [],
         "threshold_as_guardian": null, "threshold_as_watcher": null,
+        "delayed_fee_cap": "0",
     })
 }
 
@@ -170,14 +174,14 @@ fn l1_bodies_encode_and_hash_as_the_fixture() {
         let vector = &vectors[name];
         let encoding = format!("0x{}", vector["encoding"].as_str().unwrap());
         let hash = format!("0x{}", vector["tx_hash"].as_str().unwrap());
-        let network = vector["network"].as_str().unwrap();
+        let chain_id = vector["chain_id"].as_str().unwrap();
         assert_eq!(
             encode_l1_transaction_body(js(&body)).unwrap(),
             encoding,
             "{name}"
         );
         assert_eq!(
-            l1_transaction_hash(js(&body), network.into()).unwrap(),
+            l1_transaction_hash(js(&body), chain_id.into()).unwrap(),
             hash,
             "{name}"
         );

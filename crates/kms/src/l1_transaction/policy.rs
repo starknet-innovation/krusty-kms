@@ -2,10 +2,10 @@
 //! its watchers. A policy change carries a whole one.
 
 use super::codec::{malformed, over_cap, write_list, write_option, Reader};
-use super::triplet::L1Triplet;
+use super::triplet::{L1Delay, L1Triplet};
 use super::{
-    L1_HASH_BYTES, L1_MAX_GUARDIAN_SIGNATURES, L1_MAX_LOGICAL_KEYS, L1_MAX_TRIPLETS,
-    L1_MAX_WATCHERS,
+    L1_DEFAULT_DELAYED_FEE_CAP, L1_HASH_BYTES, L1_MAX_GUARDIAN_SIGNATURES, L1_MAX_LOGICAL_KEYS,
+    L1_MAX_TRIPLETS, L1_MAX_WATCHERS,
 };
 use crate::l1_account::{L1Scheme, L1_PUBLIC_KEY_BYTES};
 use krusty_kms_common::Result;
@@ -49,9 +49,10 @@ fn hashes_with_sha2(scheme: L1Scheme) -> bool {
 
 /// One signer of an account: one public key, or two of schemes that hash
 /// differently, in the order the network tries them. The network takes a
-/// signature from the first whose scheme it has enabled and does not flag as
-/// unsafe or, if it flags every enabled one, from the first enabled, and
-/// from no other. The two count once toward a threshold.
+/// signature from the first whose scheme it does not flag as unsafe or, if it
+/// flags both, from the first, and from no other. A node lists the schemes it
+/// flags as `unsafe_schemes` in `spq_getNetwork`. The two count once toward a
+/// threshold.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct L1LogicalKey {
     /// The key the network tries first. A policy's keys are ordered by it.
@@ -117,12 +118,21 @@ pub struct L1AccountPolicy {
     /// How many of the account's keys sign an alert: one to the number of
     /// keys, with no separate cap. `None` means the account sends none.
     pub threshold_as_watcher: Option<u8>,
+    /// The most, in base units, that the account's waiting transfers may
+    /// have paid in fees together. The network refuses a transfer that would
+    /// wait and pass it, so a stolen key that can only send transfers that
+    /// wait cannot burn the balance in fees. Above zero if a transfer
+    /// triplet waits or the policy names a watcher.
+    /// [`L1_DEFAULT_DELAYED_FEE_CAP`](super::L1_DEFAULT_DELAYED_FEE_CAP) is
+    /// the value for an owner who chose none.
+    pub delayed_fee_cap: u128,
 }
 
 impl L1AccountPolicy {
     /// The policy of one key: it signs alone, with no wait, no guardian and
     /// no watcher. An account that has set no policy behaves as this one of
-    /// its first key.
+    /// its first key. It has the default fee cap, which bounds nothing while
+    /// no transfer waits.
     pub fn single_key(key: L1PublicKey) -> Self {
         Self {
             keys: vec![L1LogicalKey {
@@ -135,6 +145,7 @@ impl L1AccountPolicy {
             watchers: Vec::new(),
             threshold_as_guardian: Some(1),
             threshold_as_watcher: None,
+            delayed_fee_cap: L1_DEFAULT_DELAYED_FEE_CAP,
         }
     }
 
@@ -144,6 +155,7 @@ impl L1AccountPolicy {
             .or_else(|| self.broken_triplet_rule("transfer", &self.transfer_triplets))
             .or_else(|| self.broken_triplet_rule("policy change", &self.change_config_triplets))
             .or_else(|| self.broken_role_rule(sender))
+            .or_else(|| self.broken_fee_cap_rule())
     }
 
     fn broken_key_rule(&self) -> Option<String> {
@@ -246,6 +258,18 @@ impl L1AccountPolicy {
             .then(|| "an account that is its own guardian".into())
     }
 
+    /// A cap of zero would refuse every transfer that waits, by its triplet
+    /// or by a watcher's alert.
+    fn broken_fee_cap_rule(&self) -> Option<String> {
+        let a_transfer_can_wait = !self.watchers.is_empty()
+            || self
+                .transfer_triplets
+                .iter()
+                .any(|row| row.delay != L1Delay::Zero);
+        (self.delayed_fee_cap == 0 && a_transfer_can_wait)
+            .then(|| "a delayed fee cap of zero in a policy that can make a transfer wait".into())
+    }
+
     /// Appends the encoding. The caller has checked the caps.
     pub(super) fn write(&self, out: &mut Vec<u8>) {
         let address = |out: &mut Vec<u8>, address: &[u8; L1_HASH_BYTES]| {
@@ -259,6 +283,7 @@ impl L1AccountPolicy {
         write_list(out, &self.watchers, address);
         write_option(out, self.threshold_as_guardian.as_ref(), threshold);
         write_option(out, self.threshold_as_watcher.as_ref(), threshold);
+        out.extend_from_slice(&self.delayed_fee_cap.to_le_bytes());
     }
 
     pub(super) fn read(reader: &mut Reader<'_>) -> Result<Self> {
@@ -278,6 +303,7 @@ impl L1AccountPolicy {
             watchers: reader.list("watchers", L1_MAX_WATCHERS, Reader::array)?,
             threshold_as_guardian: reader.option("threshold as guardian", Reader::u8)?,
             threshold_as_watcher: reader.option("threshold as watcher", Reader::u8)?,
+            delayed_fee_cap: reader.u128()?,
         })
     }
 }

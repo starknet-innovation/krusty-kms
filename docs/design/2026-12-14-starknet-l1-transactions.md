@@ -2,8 +2,12 @@
 
 Status: draft for discussion. The reference dropped the body's `priority`
 field on 21 December 2026. This note describes the format before that, whose
-types are deprecated, and
-[2026-12-22](2026-12-22-starknet-l1-price-only-body.md) says what changed. The
+types were deprecated and have since been removed, and
+[2026-12-22](2026-12-22-starknet-l1-price-only-body.md) says what changed. A
+policy has also gained a delayed fee cap, and the hash takes the chain's name
+in the place of the network's id. A network no longer enables schemes one by
+one, but takes all four. For these three, see
+[2026-12-24](2026-12-24-starknet-l1-slip27-and-fee-cap.md). The
 work has two steps, and both are built and described here:
 
 1. `L1ActionBody`: a transaction's body, its canonical encoding, its

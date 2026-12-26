@@ -34,26 +34,28 @@ and `public_key` (`scheme` and `bytes` in Rust; `scheme_tag` is the name the
   `transfers`), `"change_policy"` (with `triplet` and `policy`) or `"alert"`
   (with `level`). A tagged union is what TypeScript narrows on.
 - **Policy.** `keys`, `transfer_triplets`, `change_config_triplets`,
-  `guardian`, `watchers`, `threshold_as_guardian` and `threshold_as_watcher`.
+  `guardian`, `watchers`, `threshold_as_guardian`, `threshold_as_watcher` and
+  `delayed_fee_cap`.
   A key is `{ first, second }`, each a `{ scheme_tag, public_key }`. A triplet
   is `{ guardian_required, owner_threshold, delay }`.
 - **Bytes.** An address, a public key and the metadata are `0x` followed by 64
   lowercase hex digits, as in the `l1_account` exports.
-- **Large integers.** The nonce (`u64`), and the price and an amount
-  (`u128`), are decimal strings. A JS number cannot hold them, and a
-  `bigint` does not survive `JSON.stringify`, which a wallet uses to pass a
-  request between its page, its service worker and a dapp. A string must be
-  the integer's one decimal form: `"07"`, `"+7"` and `"7.0"` are refused, so
-  that two strings never name the same body.
+- **Large integers.** The nonce (`u64`), and the price, an amount and a
+  delayed fee cap (`u128`), are decimal strings. A JS number cannot hold
+  them, and a `bigint` does not survive `JSON.stringify`, which a wallet uses
+  to pass a request between its page, its service worker and a dapp. A string
+  must be the integer's one decimal form: `"07"`, `"+7"` and `"7.0"` are
+  refused, so that two strings never name the same body.
 - **Small integers.** A triplet's position, a threshold, a scheme tag and a
   delay are numbers, exact and in range. A delay is its tag on the wire, 0 to
   11, and a scheme its tag, 1 to 4, as everywhere else in the WASM API.
 - **Optional fields.** `metadata`, `guardian`, the two thresholds and a key's
   `second` may be absent, `undefined` or `null`. Nothing else reads as absent.
 
-The network's id is not in the object, as it is not in the body's bytes.
-`l1TransactionHash` takes it apart, as a decimal string like the nonce: it is
-a `u64`, and a wallet that passes a request as JSON passes the network with it.
+The chain ID is not in the object, as it is not in the body's bytes.
+`l1TransactionHash` takes it apart, as the chain's name, for example
+`"SNL1_TESTNET"`. It was a decimal `u64` until
+[2026-12-24](2026-12-24-starknet-l1-slip27-and-fee-cap.md).
 
 ## Reading the object strictly
 
@@ -98,7 +100,7 @@ its `length`, before anything is read. The keys of an object, and of a proxy, ar
 listed by the engine, whatever their number, so an object of millions of keys
 costs the caller that listing. The largest body
 holds 16 entries in a list, 66 characters in a string, six levels and fewer
-than 250 values. The network id is held to the same 80 units before it is
+than 250 values. The chain ID is held to the same 80 units before it is
 copied.
 
 Three things the reader cannot see, all the caller's own doing:
@@ -174,7 +176,7 @@ integers.
 The tests also cover what the boundary adds: unknown and missing fields at
 each depth, arrays in the place of objects, integers that are not exact or
 not canonical, byte strings that are not lowercase hex of the right length,
-network ids out of range, the values `JSON.stringify` would have dropped in
+chain IDs that are no name, the values `JSON.stringify` would have dropped in
 each optional field, lists that are not plain or whose iterator lies, values
 that throw when read (two thousand times over, with the module still working
 after), and each bound by its own message.

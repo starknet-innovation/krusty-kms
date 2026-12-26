@@ -72,6 +72,11 @@ fn l1_refuses_unknown_and_missing_fields() {
     earlier["priority"] = json!("1000000000");
     let error = encode(&earlier).unwrap_err();
     assert!(error.contains("priority"), "{error}");
+    // A policy's fee cap has no default here: it is part of what is signed.
+    let mut uncapped = single_key_policy();
+    uncapped.as_object_mut().unwrap().remove("delayed_fee_cap");
+    let error = encode(&body_of(change(0, uncapped), Value::Null)).unwrap_err();
+    assert!(error.contains("delayed_fee_cap"), "{error}");
     let mut extra = one();
     extra["action"]["policy"] = single_key_policy();
     assert!(encode(&extra).is_err());
@@ -167,21 +172,20 @@ fn l1_refuses_integers_that_are_not_exact_or_canonical() {
             "{error}"
         );
     }
-    // The network's id is a decimal string in its one form, below 2^64.
-    let hash = |network: JsValue| l1_transaction_hash(js(&one()), network);
-    assert!(hash("18446744073709551615".into()).is_ok());
-    assert!(hash("0".into()).is_ok());
-    let bigint = js_sys::BigInt::from(1u32).into();
-    for network in [
-        "18446744073709551616".into(),
-        "01".into(),
-        "-1".into(),
-        "".into(),
-        1.into(),
-        bigint,
-    ] {
-        assert!(hash(network).is_err());
+}
+
+#[wasm_bindgen_test]
+fn l1_refuses_chain_ids_that_are_not_a_name() {
+    let hash = |chain_id: JsValue| l1_transaction_hash(js(&one()), chain_id);
+    for name in ["SNL1_TESTNET", "1", &"Z".repeat(32)] {
+        assert!(hash(name.into()).is_ok(), "{name}");
     }
+    for name in ["", "snl1_testnet", "SNL1_TESTNET ", &"Z".repeat(33)] {
+        assert!(hash(name.into()).is_err(), "{name:?}");
+    }
+    // The network number that preceded the name.
+    assert!(hash(1.into()).is_err());
+    assert!(hash(js_sys::BigInt::from(1u32).into()).is_err());
     assert!(hash(JsValue::UNDEFINED).is_err());
 }
 

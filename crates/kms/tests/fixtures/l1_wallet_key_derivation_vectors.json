@@ -1,0 +1,322 @@
+[
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "",
+    "bip39_seed": "0x5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+    "scheme": "SLH-DSA-SHA2-128s",
+    "account_index": 0,
+    "slip21_path": [
+      "Starknet L1 account",
+      "0",
+      "SLH-DSA-SHA2-128s"
+    ],
+    "slip21_leaf_keys": {
+      "SK.seed": "0x02f09a1b6e138c0d5ed241f55e3a35afa4dc384caca68e50c9f397b20f8a2415",
+      "SK.prf": "0x68827f86782f3a7e4fd761cb728a729a0dcd227940ed4fb586ee93d1e90daab4",
+      "PK.seed": "0x3f8c46aa54541a9521dc1dd3725d24e20fb8c7f3629fdb2383f4e58e069f2bcb"
+    },
+    "keygen_seed": "0x02f09a1b6e138c0d5ed241f55e3a35af68827f86782f3a7e4fd761cb728a729a3f8c46aa54541a9521dc1dd3725d24e2",
+    "public_key": "0x3f8c46aa54541a9521dc1dd3725d24e2dd177a357322d92baeec2694058b5618",
+    "address": "0xf25d321ec2313b8ac8e36e38e113ad7258745c01b385e70f6a7a2e57851d9ee6"
+  },
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "",
+    "bip39_seed": "0x5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+    "scheme": "SLH-DSA-SHA2-128s",
+    "account_index": 1,
+    "slip21_path": [
+      "Starknet L1 account",
+      "1",
+      "SLH-DSA-SHA2-128s"
+    ],
+    "slip21_leaf_keys": {
+      "SK.seed": "0x7b59717fe8eee0e00dc3e88cb74e87ab67e4f47231d73f6c692c6919eada9c7c",
+      "SK.prf": "0xdc507a18f3283650a267dbfeb14664057b0cf12b53107863a70b57d40f493f2d",
+      "PK.seed": "0xe64a8623356eb773a614bc0ea9a67de53d14e7523b4f30214513b05f0ad8d432"
+    },
+    "keygen_seed": "0x7b59717fe8eee0e00dc3e88cb74e87abdc507a18f3283650a267dbfeb1466405e64a8623356eb773a614bc0ea9a67de5",
+    "public_key": "0xe64a8623356eb773a614bc0ea9a67de5b898463d2662bef9813d79ce0bf54d8e",
+    "address": "0xcb7b4ccee583973ac38f09ff5c395d7040a2e87da88c5b26b6bd21d02b8312d8"
+  },
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "TREZOR",
+    "bip39_seed": "0xc55257c360c07c72029aebc1b53c05ed0362ada38ead3e3e9efa3708e53495531f09a6987599d18264c1e1c92f2cf141630c7a3c4ab7c81b2f001698e7463b04",
+    "scheme": "SLH-DSA-SHA2-128s",
+    "account_index": 0,
+    "slip21_path": [
+      "Starknet L1 account",
+      "0",
+      "SLH-DSA-SHA2-128s"
+    ],
+    "slip21_leaf_keys": {
+      "SK.seed": "0x8bccf13def4d7d09a87a0e059ae5ee97f34c0d5239856939b389ba1d1e29eee3",
+      "SK.prf": "0x26e5794fa9f439dbdfc8ac15bb54d98d796ee0604230030069c28aca44ed44eb",
+      "PK.seed": "0x1498271d34f03d80825fa5864360d7d76c5e7b68f7e7e181a5e03510720ab64f"
+    },
+    "keygen_seed": "0x8bccf13def4d7d09a87a0e059ae5ee9726e5794fa9f439dbdfc8ac15bb54d98d1498271d34f03d80825fa5864360d7d7",
+    "public_key": "0x1498271d34f03d80825fa5864360d7d7a82be6334f708feb6a221f2348fbe2e4",
+    "address": "0x7852d6cc17676aaf9fa75b775119f36e7f327746295fbde98993f43bc9059b07"
+  },
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "",
+    "bip39_seed": "0x5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+    "scheme": "SLH-DSA-SHA2-128s",
+    "account_index": 2147483647,
+    "slip21_path": [
+      "Starknet L1 account",
+      "2147483647",
+      "SLH-DSA-SHA2-128s"
+    ],
+    "slip21_leaf_keys": {
+      "SK.seed": "0xbf0b43c938f465be31109e528d9c729b487db097c9e2f5d7dd50f948a126caba",
+      "SK.prf": "0xf98a16eb366ae94b3bfdc2b2faa48da710861363fba13c9ff4bf1742fb93b065",
+      "PK.seed": "0x7ae2735c8caa0b3660da568e67d9ef975de5635e9708394710280d21f142a977"
+    },
+    "keygen_seed": "0xbf0b43c938f465be31109e528d9c729bf98a16eb366ae94b3bfdc2b2faa48da77ae2735c8caa0b3660da568e67d9ef97",
+    "public_key": "0x7ae2735c8caa0b3660da568e67d9ef97c1960af58b6aa45fe62a146a5f14c76e",
+    "address": "0xeecae34dfb8c4721da2e33c117ce6f39dc9aee5a19fc7798fafcf35fc4851534"
+  },
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "",
+    "bip39_seed": "0x5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+    "scheme": "SLH-BLAKE2s-128s",
+    "account_index": 0,
+    "slip21_path": [
+      "Starknet L1 account",
+      "0",
+      "SLH-BLAKE2s-128s"
+    ],
+    "slip21_leaf_keys": {
+      "SK.seed": "0xf4b1701d95ff79b52ed75ddfd06cd3bfef5fcf28c285960223f7549564eb15f0",
+      "SK.prf": "0xa2a917b5bf0b02be30841c87a73f3e508e379edf3ea8b3aa2bd5b5b14d01698d",
+      "PK.seed": "0x1231573ae86453cc7d32e5fc596a794e3ec735487dab281e2014f80b5cb1b001"
+    },
+    "keygen_seed": "0xf4b1701d95ff79b52ed75ddfd06cd3bfa2a917b5bf0b02be30841c87a73f3e501231573ae86453cc7d32e5fc596a794e",
+    "public_key": "0x1231573ae86453cc7d32e5fc596a794e5ec224d1397aac0adae2b70ecacb6a73",
+    "address": "0x2e9a4d23fceca6445098065edf80aed2050836f4bcbca6644f508e514fb8c31d"
+  },
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "",
+    "bip39_seed": "0x5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+    "scheme": "SLH-BLAKE2s-128s",
+    "account_index": 1,
+    "slip21_path": [
+      "Starknet L1 account",
+      "1",
+      "SLH-BLAKE2s-128s"
+    ],
+    "slip21_leaf_keys": {
+      "SK.seed": "0xff17f4f6406edfcfa4cd3d2d8728296ef3be0e866b55e39dce0d8dc9928670ba",
+      "SK.prf": "0xd7c61bcf212946e9dfbf38526fb4e92466799c501347ba8b60cff069caf713cb",
+      "PK.seed": "0xc2f92e7316f9195ef514d7f644687e9cfb5ccb9dc2fb8365ac95de29e61c3890"
+    },
+    "keygen_seed": "0xff17f4f6406edfcfa4cd3d2d8728296ed7c61bcf212946e9dfbf38526fb4e924c2f92e7316f9195ef514d7f644687e9c",
+    "public_key": "0xc2f92e7316f9195ef514d7f644687e9c9960b03ac4c00ebc7e74c913c88cf258",
+    "address": "0x5f932820d8b8b16c8447ba0f32977b530052aeeab13a2b1e9c797f6c8df2a1c3"
+  },
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "TREZOR",
+    "bip39_seed": "0xc55257c360c07c72029aebc1b53c05ed0362ada38ead3e3e9efa3708e53495531f09a6987599d18264c1e1c92f2cf141630c7a3c4ab7c81b2f001698e7463b04",
+    "scheme": "SLH-BLAKE2s-128s",
+    "account_index": 0,
+    "slip21_path": [
+      "Starknet L1 account",
+      "0",
+      "SLH-BLAKE2s-128s"
+    ],
+    "slip21_leaf_keys": {
+      "SK.seed": "0xed3c7ab1b7a14286b798d71c36be62f839646d58ff7b78aac6b884e8fe75d647",
+      "SK.prf": "0x0f9d7ab5ef0439428b930196cf43c8b2ea338f1ffdc0835e1b656f6ddf4d09f2",
+      "PK.seed": "0x79f74fd169d73f44526def6a221896d67701128d93a81fb5f727c0f93126401d"
+    },
+    "keygen_seed": "0xed3c7ab1b7a14286b798d71c36be62f80f9d7ab5ef0439428b930196cf43c8b279f74fd169d73f44526def6a221896d6",
+    "public_key": "0x79f74fd169d73f44526def6a221896d63f34a4f990e80d845756163667885c30",
+    "address": "0xa5743c5a00c301fe5cd8ab4a67acf0001298f0488121b65cc6864ff6f4ab4cc8"
+  },
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "",
+    "bip39_seed": "0x5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+    "scheme": "SLH-BLAKE2s-128s",
+    "account_index": 2147483647,
+    "slip21_path": [
+      "Starknet L1 account",
+      "2147483647",
+      "SLH-BLAKE2s-128s"
+    ],
+    "slip21_leaf_keys": {
+      "SK.seed": "0x6798804f06f0e5da581f79dc6c99ab1d843679cf77e1d5df5354b6a5381eb8b0",
+      "SK.prf": "0xb916dd4818a2d0953ec230c37adbccb9f265ea8fad9061f601bc2f6bc94c1b49",
+      "PK.seed": "0x77f12795560a09bab37ed2fb1481b1aad8fb6645482fccfd18e78473d407623f"
+    },
+    "keygen_seed": "0x6798804f06f0e5da581f79dc6c99ab1db916dd4818a2d0953ec230c37adbccb977f12795560a09bab37ed2fb1481b1aa",
+    "public_key": "0x77f12795560a09bab37ed2fb1481b1aa9e17ae2dc95fea256553ab8a6860497d",
+    "address": "0xfebe0a8c73ed70db98b38e106038b732e7d0e1b55955225611d7f3643ab8698d"
+  },
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "",
+    "bip39_seed": "0x5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+    "scheme": "SLH-BLAKE2s-128f",
+    "account_index": 0,
+    "slip21_path": [
+      "Starknet L1 account",
+      "0",
+      "SLH-BLAKE2s-128f"
+    ],
+    "slip21_leaf_keys": {
+      "SK.seed": "0x0336cfae56c974b3e7d3d62a7d05529c6517e0d43209cbec4870709d6b5c4d42",
+      "SK.prf": "0x3b642982ece92a2ed09709ae96533bc146f3fc2635e8111d415bdedbfbbf5a7b",
+      "PK.seed": "0x3f4eff323c45d547dc7de9202c1bbb881f5fc5fe84fee1722be2a26f759b4e4b"
+    },
+    "keygen_seed": "0x0336cfae56c974b3e7d3d62a7d05529c3b642982ece92a2ed09709ae96533bc13f4eff323c45d547dc7de9202c1bbb88",
+    "public_key": "0x3f4eff323c45d547dc7de9202c1bbb88d43d9a0cdb99c4b0a25293658f6fe76d",
+    "address": "0x982aab49e81cc0a3c8db62fc289ef927d34089378b88b551a4dfc7f948a9c6af"
+  },
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "",
+    "bip39_seed": "0x5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+    "scheme": "SLH-BLAKE2s-128f",
+    "account_index": 1,
+    "slip21_path": [
+      "Starknet L1 account",
+      "1",
+      "SLH-BLAKE2s-128f"
+    ],
+    "slip21_leaf_keys": {
+      "SK.seed": "0x744fe6eb84b2074f3604a6cb91216d2ae7cf2d570f205c307a122cee6f44a50c",
+      "SK.prf": "0xd1db651c2ef07ebb5f4f79eac4c95bdc8879792590226ed612dd1cd1770bb871",
+      "PK.seed": "0x0d991c7e661750c080849393136313b2de6f767b8d351535b0c929c7cfa6f574"
+    },
+    "keygen_seed": "0x744fe6eb84b2074f3604a6cb91216d2ad1db651c2ef07ebb5f4f79eac4c95bdc0d991c7e661750c080849393136313b2",
+    "public_key": "0x0d991c7e661750c080849393136313b2e7581a868e894845d485bbda3a303183",
+    "address": "0x94724113beed81fa2c4c0b5ff26f878f28227a7868765f75140b277ce22fcdfa"
+  },
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "TREZOR",
+    "bip39_seed": "0xc55257c360c07c72029aebc1b53c05ed0362ada38ead3e3e9efa3708e53495531f09a6987599d18264c1e1c92f2cf141630c7a3c4ab7c81b2f001698e7463b04",
+    "scheme": "SLH-BLAKE2s-128f",
+    "account_index": 0,
+    "slip21_path": [
+      "Starknet L1 account",
+      "0",
+      "SLH-BLAKE2s-128f"
+    ],
+    "slip21_leaf_keys": {
+      "SK.seed": "0x5e8eb8e5326ced2410c23c3b926bf23abb51a1f5c9387089ae33311a0eb5c983",
+      "SK.prf": "0xac06d69c45de89e09f3c94665ffd4bd5834047a852908e90f0482132cf2b4fda",
+      "PK.seed": "0xe0997e129ee2290fd03cec703c5a397e4be02337c65c9c8af632b1d5a86dba05"
+    },
+    "keygen_seed": "0x5e8eb8e5326ced2410c23c3b926bf23aac06d69c45de89e09f3c94665ffd4bd5e0997e129ee2290fd03cec703c5a397e",
+    "public_key": "0xe0997e129ee2290fd03cec703c5a397e4ef08070b59c42df640dd9786cbc9400",
+    "address": "0x5d364a1bf655c4aae1689355906ea98a4f2d3c5f540cdba36966fbf2a06b9c6c"
+  },
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "",
+    "bip39_seed": "0x5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+    "scheme": "SLH-BLAKE2s-128f",
+    "account_index": 2147483647,
+    "slip21_path": [
+      "Starknet L1 account",
+      "2147483647",
+      "SLH-BLAKE2s-128f"
+    ],
+    "slip21_leaf_keys": {
+      "SK.seed": "0xc89509eb87255e2b67beb10cd0982552ae18620757b378c222911fe9b6835c0e",
+      "SK.prf": "0x10549f3ee5842d79fb55e7cb3a85b80bf8a312b7ccf051b0a1af9343d0f36bb9",
+      "PK.seed": "0xa8ca17cb0d36bd7621de5a991d4136f72106a2d3828618675c265e2b3e9a77b2"
+    },
+    "keygen_seed": "0xc89509eb87255e2b67beb10cd098255210549f3ee5842d79fb55e7cb3a85b80ba8ca17cb0d36bd7621de5a991d4136f7",
+    "public_key": "0xa8ca17cb0d36bd7621de5a991d4136f7190b998cade0a63f81e6ef1df7c7f3f2",
+    "address": "0xcbfdd2f8b87bff5cc5b4becb8fb9b392e4f323f9512bc4bbaec56dfbc3bd471c"
+  },
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "",
+    "bip39_seed": "0x5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+    "scheme": "SLH-DSA-SHA2-128f",
+    "account_index": 0,
+    "slip21_path": [
+      "Starknet L1 account",
+      "0",
+      "SLH-DSA-SHA2-128f"
+    ],
+    "slip21_leaf_keys": {
+      "SK.seed": "0x484abc4f6554db410361056ada0ef499ce76b4586dc83ba473f10011c6aff3b6",
+      "SK.prf": "0x906e910db75d550d278ea568286bde58f9d407cf5e665e09f4f7e4146fe8374f",
+      "PK.seed": "0xc70783834c0d50de1afd97d7fe93a42f22fa39805d75ba3646adcf64d6b5539d"
+    },
+    "keygen_seed": "0x484abc4f6554db410361056ada0ef499906e910db75d550d278ea568286bde58c70783834c0d50de1afd97d7fe93a42f",
+    "public_key": "0xc70783834c0d50de1afd97d7fe93a42f27b32d70df555a64b19c239eee64b258",
+    "address": "0xbd6d8b7ba4987bbf66a0c3fe75f397e3c43a20bd6343f24e8ffc5f3237503155"
+  },
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "",
+    "bip39_seed": "0x5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+    "scheme": "SLH-DSA-SHA2-128f",
+    "account_index": 1,
+    "slip21_path": [
+      "Starknet L1 account",
+      "1",
+      "SLH-DSA-SHA2-128f"
+    ],
+    "slip21_leaf_keys": {
+      "SK.seed": "0x7f1167809e2cc25529065b70c7e25aa0d29b5f7ee9d205a31b8ecde1a9c80a8e",
+      "SK.prf": "0x854d09c2eeb0216937012a85f29e23007b1ba7019296ada6e6be77d45e53f29c",
+      "PK.seed": "0x68c97da8316a33e779dbc4cd23faf786b315a386610084f3551bfb828b2fe833"
+    },
+    "keygen_seed": "0x7f1167809e2cc25529065b70c7e25aa0854d09c2eeb0216937012a85f29e230068c97da8316a33e779dbc4cd23faf786",
+    "public_key": "0x68c97da8316a33e779dbc4cd23faf7862f92f7f987e3e3ddb35bda920bb22d27",
+    "address": "0x8004204498583c887264e9af7214a604812ecd2c0b5d55b32a0c5e29f10e1198"
+  },
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "TREZOR",
+    "bip39_seed": "0xc55257c360c07c72029aebc1b53c05ed0362ada38ead3e3e9efa3708e53495531f09a6987599d18264c1e1c92f2cf141630c7a3c4ab7c81b2f001698e7463b04",
+    "scheme": "SLH-DSA-SHA2-128f",
+    "account_index": 0,
+    "slip21_path": [
+      "Starknet L1 account",
+      "0",
+      "SLH-DSA-SHA2-128f"
+    ],
+    "slip21_leaf_keys": {
+      "SK.seed": "0xcdb2b9a8d42ed0d2695f2512295aea9b2f5399fbb2d6d3313541d8174352ef26",
+      "SK.prf": "0x290e7dc6f606614d63c0e05754923f72a507575ab2824bd1d95b07cd9b27b2a9",
+      "PK.seed": "0x75dc3c0501a6121889b98f8c05ad3ea4f48b582a34733753ccba2bf92c41b946"
+    },
+    "keygen_seed": "0xcdb2b9a8d42ed0d2695f2512295aea9b290e7dc6f606614d63c0e05754923f7275dc3c0501a6121889b98f8c05ad3ea4",
+    "public_key": "0x75dc3c0501a6121889b98f8c05ad3ea45748de23bdb524e8c5400a4507427378",
+    "address": "0x83f55df53b8cfefa0d0a9f187fc6ba1b49b392fcf385b9d3e2d5e05338e91dec"
+  },
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "",
+    "bip39_seed": "0x5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+    "scheme": "SLH-DSA-SHA2-128f",
+    "account_index": 2147483647,
+    "slip21_path": [
+      "Starknet L1 account",
+      "2147483647",
+      "SLH-DSA-SHA2-128f"
+    ],
+    "slip21_leaf_keys": {
+      "SK.seed": "0x698ed3df67dae43e5b954ba3a150c4fe78c56988b5f983e19d1bf35817f42fc4",
+      "SK.prf": "0x270c809c7d2c1e87571df85538a6ee9ddb017064413c053ff8f490d10eca7f7f",
+      "PK.seed": "0xd6f3b9c5647b032606fc4d3afecb555ec396951b809175d78ca7b506caffe514"
+    },
+    "keygen_seed": "0x698ed3df67dae43e5b954ba3a150c4fe270c809c7d2c1e87571df85538a6ee9dd6f3b9c5647b032606fc4d3afecb555e",
+    "public_key": "0xd6f3b9c5647b032606fc4d3afecb555e765dcc2c4ddb5755b4b1d9a4aa69f88f",
+    "address": "0xfcdfa12f25333c26c747dd3dde68d78e7bc2e64d580495bf6991270dd027bc42"
+  }
+]

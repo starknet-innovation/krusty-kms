@@ -36,6 +36,7 @@ def policy(p):
     out += lst([hexb(w) for w in p.get('watchers', [])])
     out += opt(p.get('threshold_as_guardian'), lambda t: u(t, 1))
     out += opt(p.get('threshold_as_watcher'), lambda t: u(t, 1))
+    out += u(p['delayed_fee_cap'], 16)
     return out
 
 def body(b):
@@ -50,31 +51,33 @@ def body(b):
         out += b'\x02' + u(a['alert'], 1)
     return out + opt(b.get('metadata'), hexb)
 
-def tx_hash(network, encoding):
-    return H('SNPQ/TX/v0', u(network, 8) + encoding)
+def tx_hash(chain_id, encoding):
+    return H('SNPQ/TX/v0', chain_id.encode().ljust(32, b'\0') + encoding)
 
 A = lambda i: (bytes([i]) * 32).hex()
 # Scheme tags: 1 and 4 hash with SHA-256, 2 and 3 with BLAKE2s.
 # Delay tags: 0 none, 3 two hours, 8 one week, 9 two weeks, 11 eight weeks.
-base = dict(network=1, sender=A(0xaa), nonce=7, price=2_000_000_000)
+base = dict(chain_id='SNL1_DEVNET', sender=A(0xaa), nonce=7, price=2_000_000_000)
 one = {'transfers': [[A(1), 1_000_000_000_000_000_000]], 'triplet': 0}
 single_key = dict(keys=[[[2, A(1)]]], transfer_triplets=[[False, 1, 0]],
-    change_config_triplets=[[False, 1, 0]], threshold_as_guardian=1)
+    change_config_triplets=[[False, 1, 0]], threshold_as_guardian=1,
+    delayed_fee_cap=10_000 * 10**18)
 full = dict(
     keys=[[[1, A(i)], [2, A(0x40 + i)]] for i in range(1, 13)],
     transfer_triplets=[[False, 1, 0], [False, 12, 8], [True, 0, 1], [True, 1, 2], [True, 12, 3], [False, 2, 4]],
     change_config_triplets=[[False, 1, 11], [True, 0, 10], [True, 12, 9], [False, 12, 0], [True, 3, 5], [False, 3, 6]],
     guardian=A(0x20), watchers=[A(i) for i in range(0x10, 0x16)],
-    threshold_as_guardian=6, threshold_as_watcher=12)
+    threshold_as_guardian=6, threshold_as_watcher=12, delayed_fee_cap=2**128-1)
 mixed = dict(
     keys=[[[2, A(3)], [4, A(1)]], [[3, A(0)]], [[4, A(9)], [3, A(8)]]],
     transfer_triplets=[[False, 2, 0]], change_config_triplets=[[False, 3, 7]],
-    watchers=[A(0xaa)], threshold_as_watcher=1)
+    watchers=[A(0xaa)], threshold_as_watcher=1, delayed_fee_cap=1)
 guardian_only = dict(keys=[[[1, A(1)]]], transfer_triplets=[[True, 0, 0]],
-    change_config_triplets=[[True, 0, 0], [False, 1, 11]], guardian=A(0x20))
+    change_config_triplets=[[True, 0, 0], [False, 1, 11]], guardian=A(0x20),
+    delayed_fee_cap=0)
 cases = {
   'one_transfer': {**base, 'action': one},
-  'sixteen_transfers': {**base, 'network': 2**64-1, 'nonce': 2**64-1, 'price': 2**128-1,
+  'sixteen_transfers': {**base, 'chain_id': 'Z' * 32, 'nonce': 2**64-1, 'price': 2**128-1,
       'action': {'triplet': 5, 'transfers': [[A(i), 2**128 - i] for i in range(1, 17)]}},
   'single_key_policy': {**base, 'action': {'triplet': 0, 'policy': single_key}},
   'full_policy': {**base, 'action': {'triplet': 5, 'policy': full}},
@@ -91,8 +94,8 @@ cases = {
 vectors = {}
 for name, b in cases.items():
     enc = body(b)
-    vectors[name] = {'network': str(b['network']), 'encoding': enc.hex(),
-                     'tx_hash': tx_hash(b['network'], enc).hex()}
+    vectors[name] = {'chain_id': b['chain_id'], 'encoding': enc.hex(),
+                     'tx_hash': tx_hash(b['chain_id'], enc).hex()}
 print(json.dumps({
     '_source': 'tools/l1-transaction-vectors.py, an implementation apart from Krusty\'s, '
                'written from the source of the starknet-pq-ledger-core crate.',

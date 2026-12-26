@@ -72,7 +72,8 @@ fn tags_round_trip_and_unknown_tags_fail() {
     assert_eq!(named.count(), L1Scheme::ALL.len());
 }
 
-/// A scheme's name is in its key derivation label, so it must not move.
+/// A scheme's name is a label of its key derivation paths, so it must not
+/// move.
 #[test]
 fn scheme_names_are_pinned() {
     let names = SCHEMES.map(L1Scheme::name);
@@ -194,7 +195,7 @@ fn an_authorization_from_the_test_mnemonic_is_pinned() {
     );
     assert_eq!(
         hex::encode(Sha256::digest(&authorization)),
-        "75975888927d6319bf0ac16ab8269d973a3321158f3f09497b22c562e5fdc45c"
+        "c0470beb63097adf2e9af2312d12464fc659787424119638d2606164dddd7fbe"
     );
     assert!(l1_verify_tx(&authorization, &tx_hash).unwrap());
     assert!(l1_authorize_tx("not a mnemonic", None, SCHEME, 0, &tx_hash).is_err());
@@ -251,9 +252,9 @@ fn an_address_commits_to_its_scheme() {
 /// `tests/fixtures/l1_account_mnemonic_vectors.json`: under each scheme, two
 /// accounts of the BIP-39 test mnemonic, one of them under a passphrase, with
 /// the authorization of one hash. Recorded from this implementation by
-/// `print_the_test_mnemonic_vectors`; the keys are among those
-/// `derivation_from_the_test_mnemonic_is_pinned` holds to other
-/// implementations. The WASM build replays the same file.
+/// `print_the_test_mnemonic_vectors`; the keys and addresses are among those
+/// `every_vector_of_the_wallet_convention_is_reproduced` holds to the
+/// reference. The WASM build replays the same file.
 #[test]
 fn keys_addresses_and_authorizations_from_the_test_mnemonic_are_pinned() {
     #[derive(Deserialize)]
@@ -317,4 +318,15 @@ fn print_the_test_mnemonic_vectors() {
         }
     }
     println!("{}", serde_json::to_string_pretty(&vectors).unwrap());
+}
+
+/// The authorization of `tx_hash` by the key of a key generation seed, for the
+/// tests that hold signed transactions to the reference's: its vectors give
+/// that seed, and no public function takes one.
+pub(crate) fn authorize_from_keygen_seed(
+    seed: &[u8; SEED_LEN],
+    scheme: L1Scheme,
+    tx_hash: &[u8; L1_TX_HASH_BYTES],
+) -> Vec<u8> {
+    authorize(&scheme.keygen(seed).unwrap(), tx_hash).unwrap()
 }

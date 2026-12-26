@@ -1,0 +1,837 @@
+{
+  "source": "docs/transaction_vectors.py, an implementation apart from starknet-pq-ledger-core.",
+  "vectors": [
+    {
+      "name": "one_transfer",
+      "chain_id": "SNL1_DEVNET",
+      "body": {
+        "version": 1,
+        "sender": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "nonce": "7",
+        "price": "2000000000",
+        "action": {
+          "transfer": {
+            "triplet_index": 0,
+            "transfers": [
+              {
+                "recipient": "0x0101010101010101010101010101010101010101010101010101010101010101",
+                "amount": "1000000000000000000"
+              }
+            ]
+          }
+        },
+        "metadata": null
+      },
+      "body_encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000000010101010101010101010101010101010101010101010101010101010101010101000064a7b3b6e00d000000000000000000",
+      "tx_hash": "0xea5babf8a8629d192327b077dee53408f218318d7b19adcf8ef837ea46c15cd7"
+    },
+    {
+      "name": "one_transfer_on_testnet",
+      "chain_id": "SNL1_TESTNET",
+      "body": {
+        "version": 1,
+        "sender": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "nonce": "7",
+        "price": "2000000000",
+        "action": {
+          "transfer": {
+            "triplet_index": 0,
+            "transfers": [
+              {
+                "recipient": "0x0101010101010101010101010101010101010101010101010101010101010101",
+                "amount": "1000000000000000000"
+              }
+            ]
+          }
+        },
+        "metadata": null
+      },
+      "body_encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000000010101010101010101010101010101010101010101010101010101010101010101000064a7b3b6e00d000000000000000000",
+      "tx_hash": "0x98c92e33805cac8d2740f2d67c0074ee3986e951c1b6e9bbc79fced8f2191a66"
+    },
+    {
+      "name": "one_transfer_with_metadata",
+      "chain_id": "SNL1_DEVNET",
+      "body": {
+        "version": 1,
+        "sender": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "nonce": "7",
+        "price": "2000000000",
+        "action": {
+          "transfer": {
+            "triplet_index": 0,
+            "transfers": [
+              {
+                "recipient": "0x0101010101010101010101010101010101010101010101010101010101010101",
+                "amount": "1000000000000000000"
+              }
+            ]
+          }
+        },
+        "metadata": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+      },
+      "body_encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000000010101010101010101010101010101010101010101010101010101010101010101000064a7b3b6e00d000000000000000001000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "tx_hash": "0xc1c07cdcd6da1402dc8dadbc4aa91c98ccc397a8ee4729873d29dfbe4f275c87"
+    },
+    {
+      "name": "one_transfer_with_metadata_of_zeros",
+      "chain_id": "SNL1_DEVNET",
+      "body": {
+        "version": 1,
+        "sender": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "nonce": "7",
+        "price": "2000000000",
+        "action": {
+          "transfer": {
+            "triplet_index": 0,
+            "transfers": [
+              {
+                "recipient": "0x0101010101010101010101010101010101010101010101010101010101010101",
+                "amount": "1000000000000000000"
+              }
+            ]
+          }
+        },
+        "metadata": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "body_encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000000010101010101010101010101010101010101010101010101010101010101010101000064a7b3b6e00d0000000000000000010000000000000000000000000000000000000000000000000000000000000000",
+      "tx_hash": "0x5ab53a0a844c4ce11e293fb1f22b954fb0fdd663be5e7e2bd5f6f3cf30a247cc"
+    },
+    {
+      "name": "sixteen_transfers_by_the_last_row",
+      "chain_id": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "body": {
+        "version": 1,
+        "sender": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "nonce": "18446744073709551615",
+        "price": "340282366920938463463374607431768211455",
+        "action": {
+          "transfer": {
+            "triplet_index": 5,
+            "transfers": [
+              {
+                "recipient": "0x0101010101010101010101010101010101010101010101010101010101010101",
+                "amount": "340282366920938463463374607431768211455"
+              },
+              {
+                "recipient": "0x0202020202020202020202020202020202020202020202020202020202020202",
+                "amount": "340282366920938463463374607431768211454"
+              },
+              {
+                "recipient": "0x0303030303030303030303030303030303030303030303030303030303030303",
+                "amount": "340282366920938463463374607431768211453"
+              },
+              {
+                "recipient": "0x0404040404040404040404040404040404040404040404040404040404040404",
+                "amount": "340282366920938463463374607431768211452"
+              },
+              {
+                "recipient": "0x0505050505050505050505050505050505050505050505050505050505050505",
+                "amount": "340282366920938463463374607431768211451"
+              },
+              {
+                "recipient": "0x0606060606060606060606060606060606060606060606060606060606060606",
+                "amount": "340282366920938463463374607431768211450"
+              },
+              {
+                "recipient": "0x0707070707070707070707070707070707070707070707070707070707070707",
+                "amount": "340282366920938463463374607431768211449"
+              },
+              {
+                "recipient": "0x0808080808080808080808080808080808080808080808080808080808080808",
+                "amount": "340282366920938463463374607431768211448"
+              },
+              {
+                "recipient": "0x0909090909090909090909090909090909090909090909090909090909090909",
+                "amount": "340282366920938463463374607431768211447"
+              },
+              {
+                "recipient": "0x0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+                "amount": "340282366920938463463374607431768211446"
+              },
+              {
+                "recipient": "0x0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+                "amount": "340282366920938463463374607431768211445"
+              },
+              {
+                "recipient": "0x0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c",
+                "amount": "340282366920938463463374607431768211444"
+              },
+              {
+                "recipient": "0x0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d",
+                "amount": "340282366920938463463374607431768211443"
+              },
+              {
+                "recipient": "0x0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                "amount": "340282366920938463463374607431768211442"
+              },
+              {
+                "recipient": "0x0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+                "amount": "340282366920938463463374607431768211441"
+              },
+              {
+                "recipient": "0x1010101010101010101010101010101010101010101010101010101010101010",
+                "amount": "340282366920938463463374607431768211440"
+              }
+            ]
+          }
+        },
+        "metadata": null
+      },
+      "body_encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaffffffffffffffffffffffffffffffffffffffffffffffff0005100101010101010101010101010101010101010101010101010101010101010101ffffffffffffffffffffffffffffffff0202020202020202020202020202020202020202020202020202020202020202feffffffffffffffffffffffffffffff0303030303030303030303030303030303030303030303030303030303030303fdffffffffffffffffffffffffffffff0404040404040404040404040404040404040404040404040404040404040404fcffffffffffffffffffffffffffffff0505050505050505050505050505050505050505050505050505050505050505fbffffffffffffffffffffffffffffff0606060606060606060606060606060606060606060606060606060606060606faffffffffffffffffffffffffffffff0707070707070707070707070707070707070707070707070707070707070707f9ffffffffffffffffffffffffffffff0808080808080808080808080808080808080808080808080808080808080808f8ffffffffffffffffffffffffffffff0909090909090909090909090909090909090909090909090909090909090909f7ffffffffffffffffffffffffffffff0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0af6ffffffffffffffffffffffffffffff0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0bf5ffffffffffffffffffffffffffffff0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0cf4ffffffffffffffffffffffffffffff0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0df3ffffffffffffffffffffffffffffff0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0ef2ffffffffffffffffffffffffffffff0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0ff1ffffffffffffffffffffffffffffff1010101010101010101010101010101010101010101010101010101010101010f0ffffffffffffffffffffffffffffff00",
+      "tx_hash": "0xe6c7de57e21ddfb72f3f5e2799f4830db35a5d9f030a8a15605a6e16eb0aaef0"
+    },
+    {
+      "name": "change_to_the_initial_policy",
+      "chain_id": "SNL1_DEVNET",
+      "body": {
+        "version": 1,
+        "sender": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "nonce": "7",
+        "price": "2000000000",
+        "action": {
+          "change_policy": {
+            "triplet_index": 0,
+            "policy": {
+              "keys": [
+                [
+                  {
+                    "scheme": "slh_blake2s_128s",
+                    "public_key": "0x0101010101010101010101010101010101010101010101010101010101010101"
+                  }
+                ]
+              ],
+              "transfer_triplets": [
+                {
+                  "guardian_required": false,
+                  "owner_threshold": 1,
+                  "delay_seconds": 0
+                }
+              ],
+              "change_policy_triplets": [
+                {
+                  "guardian_required": false,
+                  "owner_threshold": 1,
+                  "delay_seconds": 0
+                }
+              ],
+              "guardian": null,
+              "watchers": [],
+              "threshold_as_guardian": 1,
+              "threshold_as_watcher": null,
+              "delayed_fee_cap": "100000000000000000000"
+            }
+          }
+        },
+        "metadata": null
+      },
+      "body_encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000100010102010101010101010101010101010101010101010101010101010101010101010101000100010001000000010100000010632d5ec76b050000000000000000",
+      "tx_hash": "0xe9f4aa9f7ab74e4bd003f679d7e3c6a88fdfa67daf31f67c661577be771469c3"
+    },
+    {
+      "name": "change_to_a_zero_fee_cap",
+      "chain_id": "SNL1_DEVNET",
+      "body": {
+        "version": 1,
+        "sender": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "nonce": "7",
+        "price": "2000000000",
+        "action": {
+          "change_policy": {
+            "triplet_index": 0,
+            "policy": {
+              "keys": [
+                [
+                  {
+                    "scheme": "slh_blake2s_128s",
+                    "public_key": "0x0101010101010101010101010101010101010101010101010101010101010101"
+                  }
+                ]
+              ],
+              "transfer_triplets": [
+                {
+                  "guardian_required": false,
+                  "owner_threshold": 1,
+                  "delay_seconds": 0
+                }
+              ],
+              "change_policy_triplets": [
+                {
+                  "guardian_required": false,
+                  "owner_threshold": 1,
+                  "delay_seconds": 0
+                }
+              ],
+              "guardian": null,
+              "watchers": [],
+              "threshold_as_guardian": 1,
+              "threshold_as_watcher": null,
+              "delayed_fee_cap": "0"
+            }
+          }
+        },
+        "metadata": null
+      },
+      "body_encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa07000000000000000094357700000000000000000000000001000101020101010101010101010101010101010101010101010101010101010101010101010001000100010000000101000000000000000000000000000000000000",
+      "tx_hash": "0xe02796061bc64a0f816a35438166e94c9841226c01d1b40bdb34f5449b1cbb9f"
+    },
+    {
+      "name": "change_to_a_guarded_policy",
+      "chain_id": "SNL1_DEVNET",
+      "body": {
+        "version": 1,
+        "sender": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "nonce": "7",
+        "price": "2000000000",
+        "action": {
+          "change_policy": {
+            "triplet_index": 2,
+            "policy": {
+              "keys": [
+                [
+                  {
+                    "scheme": "slh_dsa_sha2_128s",
+                    "public_key": "0x0101010101010101010101010101010101010101010101010101010101010101"
+                  }
+                ],
+                [
+                  {
+                    "scheme": "slh_blake2s_128s",
+                    "public_key": "0x0202020202020202020202020202020202020202020202020202020202020202"
+                  },
+                  {
+                    "scheme": "slh_dsa_sha2_128f",
+                    "public_key": "0x0303030303030303030303030303030303030303030303030303030303030303"
+                  }
+                ],
+                [
+                  {
+                    "scheme": "slh_dsa_sha2_128f",
+                    "public_key": "0x0404040404040404040404040404040404040404040404040404040404040404"
+                  },
+                  {
+                    "scheme": "slh_blake2s_128f",
+                    "public_key": "0x0505050505050505050505050505050505050505050505050505050505050505"
+                  }
+                ]
+              ],
+              "transfer_triplets": [
+                {
+                  "guardian_required": false,
+                  "owner_threshold": 2,
+                  "delay_seconds": 0
+                },
+                {
+                  "guardian_required": true,
+                  "owner_threshold": 1,
+                  "delay_seconds": 600
+                }
+              ],
+              "change_policy_triplets": [
+                {
+                  "guardian_required": true,
+                  "owner_threshold": 2,
+                  "delay_seconds": 86400
+                },
+                {
+                  "guardian_required": true,
+                  "owner_threshold": 0,
+                  "delay_seconds": 1209600
+                },
+                {
+                  "guardian_required": false,
+                  "owner_threshold": 3,
+                  "delay_seconds": 4838400
+                }
+              ],
+              "guardian": "0x2020202020202020202020202020202020202020202020202020202020202020",
+              "watchers": [
+                "0x1010101010101010101010101010101010101010101010101010101010101010",
+                "0x1111111111111111111111111111111111111111111111111111111111111111"
+              ],
+              "threshold_as_guardian": null,
+              "threshold_as_watcher": 2,
+              "delayed_fee_cap": "1"
+            }
+          }
+        },
+        "metadata": null
+      },
+      "body_encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa070000000000000000943577000000000000000000000000010203010101010101010101010101010101010101010101010101010101010101010101010202020202020202020202020202020202020202020202020202020202020202020204030303030303030303030303030303030303030303030303030303030303030302040404040404040404040404040404040404040404040404040404040404040404030505050505050505050505050505050505050505050505050505050505050505020002000101010301020501000900030b01202020202020202020202020202020202020202020202020202020202020202002101010101010101010101010101010101010101010101010101010101010101011111111111111111111111111111111111111111111111111111111111111110001020100000000000000000000000000000000",
+      "tx_hash": "0xabdcd2de3b07682cfae7935d73e86332daf9202fe7a741c40e7e78288986c38b"
+    },
+    {
+      "name": "change_to_the_largest_policy",
+      "chain_id": "SNL1_DEVNET",
+      "body": {
+        "version": 1,
+        "sender": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "nonce": "7",
+        "price": "2000000000",
+        "action": {
+          "change_policy": {
+            "triplet_index": 5,
+            "policy": {
+              "keys": [
+                [
+                  {
+                    "scheme": "slh_dsa_sha2_128s",
+                    "public_key": "0x0101010101010101010101010101010101010101010101010101010101010101"
+                  },
+                  {
+                    "scheme": "slh_blake2s_128f",
+                    "public_key": "0x8181818181818181818181818181818181818181818181818181818181818181"
+                  }
+                ],
+                [
+                  {
+                    "scheme": "slh_dsa_sha2_128s",
+                    "public_key": "0x0202020202020202020202020202020202020202020202020202020202020202"
+                  },
+                  {
+                    "scheme": "slh_blake2s_128f",
+                    "public_key": "0x8282828282828282828282828282828282828282828282828282828282828282"
+                  }
+                ],
+                [
+                  {
+                    "scheme": "slh_dsa_sha2_128s",
+                    "public_key": "0x0303030303030303030303030303030303030303030303030303030303030303"
+                  },
+                  {
+                    "scheme": "slh_blake2s_128f",
+                    "public_key": "0x8383838383838383838383838383838383838383838383838383838383838383"
+                  }
+                ],
+                [
+                  {
+                    "scheme": "slh_dsa_sha2_128s",
+                    "public_key": "0x0404040404040404040404040404040404040404040404040404040404040404"
+                  },
+                  {
+                    "scheme": "slh_blake2s_128f",
+                    "public_key": "0x8484848484848484848484848484848484848484848484848484848484848484"
+                  }
+                ],
+                [
+                  {
+                    "scheme": "slh_dsa_sha2_128s",
+                    "public_key": "0x0505050505050505050505050505050505050505050505050505050505050505"
+                  },
+                  {
+                    "scheme": "slh_blake2s_128f",
+                    "public_key": "0x8585858585858585858585858585858585858585858585858585858585858585"
+                  }
+                ],
+                [
+                  {
+                    "scheme": "slh_dsa_sha2_128s",
+                    "public_key": "0x0606060606060606060606060606060606060606060606060606060606060606"
+                  },
+                  {
+                    "scheme": "slh_blake2s_128f",
+                    "public_key": "0x8686868686868686868686868686868686868686868686868686868686868686"
+                  }
+                ],
+                [
+                  {
+                    "scheme": "slh_dsa_sha2_128s",
+                    "public_key": "0x0707070707070707070707070707070707070707070707070707070707070707"
+                  },
+                  {
+                    "scheme": "slh_blake2s_128f",
+                    "public_key": "0x8787878787878787878787878787878787878787878787878787878787878787"
+                  }
+                ],
+                [
+                  {
+                    "scheme": "slh_dsa_sha2_128s",
+                    "public_key": "0x0808080808080808080808080808080808080808080808080808080808080808"
+                  },
+                  {
+                    "scheme": "slh_blake2s_128f",
+                    "public_key": "0x8888888888888888888888888888888888888888888888888888888888888888"
+                  }
+                ],
+                [
+                  {
+                    "scheme": "slh_dsa_sha2_128s",
+                    "public_key": "0x0909090909090909090909090909090909090909090909090909090909090909"
+                  },
+                  {
+                    "scheme": "slh_blake2s_128f",
+                    "public_key": "0x8989898989898989898989898989898989898989898989898989898989898989"
+                  }
+                ],
+                [
+                  {
+                    "scheme": "slh_dsa_sha2_128s",
+                    "public_key": "0x0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+                  },
+                  {
+                    "scheme": "slh_blake2s_128f",
+                    "public_key": "0x8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a"
+                  }
+                ],
+                [
+                  {
+                    "scheme": "slh_dsa_sha2_128s",
+                    "public_key": "0x0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"
+                  },
+                  {
+                    "scheme": "slh_blake2s_128f",
+                    "public_key": "0x8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b"
+                  }
+                ],
+                [
+                  {
+                    "scheme": "slh_dsa_sha2_128s",
+                    "public_key": "0x0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c"
+                  },
+                  {
+                    "scheme": "slh_blake2s_128f",
+                    "public_key": "0x8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c"
+                  }
+                ]
+              ],
+              "transfer_triplets": [
+                {
+                  "guardian_required": true,
+                  "owner_threshold": 12,
+                  "delay_seconds": 0
+                },
+                {
+                  "guardian_required": true,
+                  "owner_threshold": 11,
+                  "delay_seconds": 600
+                },
+                {
+                  "guardian_required": true,
+                  "owner_threshold": 10,
+                  "delay_seconds": 1800
+                },
+                {
+                  "guardian_required": true,
+                  "owner_threshold": 9,
+                  "delay_seconds": 7200
+                },
+                {
+                  "guardian_required": true,
+                  "owner_threshold": 8,
+                  "delay_seconds": 21600
+                },
+                {
+                  "guardian_required": true,
+                  "owner_threshold": 7,
+                  "delay_seconds": 86400
+                }
+              ],
+              "change_policy_triplets": [
+                {
+                  "guardian_required": false,
+                  "owner_threshold": 1,
+                  "delay_seconds": 172800
+                },
+                {
+                  "guardian_required": true,
+                  "owner_threshold": 2,
+                  "delay_seconds": 345600
+                },
+                {
+                  "guardian_required": false,
+                  "owner_threshold": 3,
+                  "delay_seconds": 604800
+                },
+                {
+                  "guardian_required": true,
+                  "owner_threshold": 4,
+                  "delay_seconds": 1209600
+                },
+                {
+                  "guardian_required": false,
+                  "owner_threshold": 5,
+                  "delay_seconds": 2419200
+                },
+                {
+                  "guardian_required": true,
+                  "owner_threshold": 6,
+                  "delay_seconds": 4838400
+                }
+              ],
+              "guardian": "0x2020202020202020202020202020202020202020202020202020202020202020",
+              "watchers": [
+                "0x1111111111111111111111111111111111111111111111111111111111111111",
+                "0x1212121212121212121212121212121212121212121212121212121212121212",
+                "0x1313131313131313131313131313131313131313131313131313131313131313",
+                "0x1414141414141414141414141414141414141414141414141414141414141414",
+                "0x1515151515151515151515151515151515151515151515151515151515151515",
+                "0x1616161616161616161616161616161616161616161616161616161616161616"
+              ],
+              "threshold_as_guardian": 6,
+              "threshold_as_watcher": 1,
+              "delayed_fee_cap": "340282366920938463463374607431768211455"
+            }
+          }
+        },
+        "metadata": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      },
+      "body_encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa07000000000000000094357700000000000000000000000001050c02010101010101010101010101010101010101010101010101010101010101010101038181818181818181818181818181818181818181818181818181818181818181020102020202020202020202020202020202020202020202020202020202020202020382828282828282828282828282828282828282828282828282828282828282820201030303030303030303030303030303030303030303030303030303030303030303838383838383838383838383838383838383838383838383838383838383838302010404040404040404040404040404040404040404040404040404040404040404038484848484848484848484848484848484848484848484848484848484848484020105050505050505050505050505050505050505050505050505050505050505050385858585858585858585858585858585858585858585858585858585858585850201060606060606060606060606060606060606060606060606060606060606060603868686868686868686868686868686868686868686868686868686868686868602010707070707070707070707070707070707070707070707070707070707070707038787878787878787878787878787878787878787878787878787878787878787020108080808080808080808080808080808080808080808080808080808080808080388888888888888888888888888888888888888888888888888888888888888880201090909090909090909090909090909090909090909090909090909090909090903898989898989898989898989898989898989898989898989898989898989898902010a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a038a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a02010b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b038b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b02010c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c038c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c06010c00010b01010a020109030108040107050600010601020700030801040900050a01060b0120202020202020202020202020202020202020202020202020202020202020200611111111111111111111111111111111111111111111111111111111111111111212121212121212121212121212121212121212121212121212121212121212131313131313131313131313131313131313131313131313131313131313131314141414141414141414141414141414141414141414141414141414141414141515151515151515151515151515151515151515151515151515151515151515161616161616161616161616161616161616161616161616161616161616161601060101ffffffffffffffffffffffffffffffff01ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "tx_hash": "0x96040a44f68ff593a5254dbfea34c0f5ddc5870325efb5b0f1ca36fa55d4b016"
+    },
+    {
+      "name": "alert_cleared",
+      "chain_id": "SNL1_DEVNET",
+      "body": {
+        "version": 1,
+        "sender": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "nonce": "7",
+        "price": "2000000000",
+        "action": {
+          "alert_seconds": 0
+        },
+        "metadata": null
+      },
+      "body_encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa070000000000000000943577000000000000000000000000020000",
+      "tx_hash": "0x8a831d04a979ffea46207e491d7d51e9499094a19b1b1761ed2782b5dfb0426e"
+    },
+    {
+      "name": "alert_of_two_hours",
+      "chain_id": "SNL1_DEVNET",
+      "body": {
+        "version": 1,
+        "sender": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "nonce": "7",
+        "price": "2000000000",
+        "action": {
+          "alert_seconds": 7200
+        },
+        "metadata": null
+      },
+      "body_encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa070000000000000000943577000000000000000000000000020300",
+      "tx_hash": "0xedffe24d31966f14a05837eb5cef4e44743834f2e39983ad6f39cb096f80f62f"
+    },
+    {
+      "name": "alert_of_two_weeks",
+      "chain_id": "SNL1_DEVNET",
+      "body": {
+        "version": 1,
+        "sender": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "nonce": "7",
+        "price": "2000000000",
+        "action": {
+          "alert_seconds": 1209600
+        },
+        "metadata": null
+      },
+      "body_encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa070000000000000000943577000000000000000000000000020900",
+      "tx_hash": "0xcd78dc0becc7ca8552f924e47d67cc7c2510e9d567f4c817f23d6def40d75a3e"
+    }
+  ],
+  "undecodable": [
+    {
+      "name": "unknown_version_0",
+      "encoding": "0x00aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000000010101010101010101010101010101010101010101010101010101010101010101000064a7b3b6e00d000000000000000000",
+      "why": "version 0 is no format"
+    },
+    {
+      "name": "unknown_version_2",
+      "encoding": "0x02aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000000010101010101010101010101010101010101010101010101010101010101010101000064a7b3b6e00d000000000000000000",
+      "why": "version 2 is no format"
+    },
+    {
+      "name": "unknown_action",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000300010101010101010101010101010101010101010101010101010101010101010101000064a7b3b6e00d000000000000000000",
+      "why": "action byte 3 is no action"
+    },
+    {
+      "name": "transfer_triplet_index_6",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000006010101010101010101010101010101010101010101010101010101010101010101000064a7b3b6e00d000000000000000000",
+      "why": "a triplet index is at most 5"
+    },
+    {
+      "name": "change_policy_triplet_index_6",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000106010102010101010101010101010101010101010101010101010101010101010101010101000100010001000000010100000010632d5ec76b050000000000000000",
+      "why": "a triplet index is at most 5"
+    },
+    {
+      "name": "seventeen_transfers",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa07000000000000000094357700000000000000000000000000001101010101010101010101010101010101010101010101010101010101010101010100000000000000000000000000000001010101010101010101010101010101010101010101010101010101010101010100000000000000000000000000000001010101010101010101010101010101010101010101010101010101010101010100000000000000000000000000000001010101010101010101010101010101010101010101010101010101010101010100000000000000000000000000000001010101010101010101010101010101010101010101010101010101010101010100000000000000000000000000000001010101010101010101010101010101010101010101010101010101010101010100000000000000000000000000000001010101010101010101010101010101010101010101010101010101010101010100000000000000000000000000000001010101010101010101010101010101010101010101010101010101010101010100000000000000000000000000000001010101010101010101010101010101010101010101010101010101010101010100000000000000000000000000000001010101010101010101010101010101010101010101010101010101010101010100000000000000000000000000000001010101010101010101010101010101010101010101010101010101010101010100000000000000000000000000000001010101010101010101010101010101010101010101010101010101010101010100000000000000000000000000000001010101010101010101010101010101010101010101010101010101010101010100000000000000000000000000000001010101010101010101010101010101010101010101010101010101010101010100000000000000000000000000000001010101010101010101010101010101010101010101010101010101010101010100000000000000000000000000000001010101010101010101010101010101010101010101010101010101010101010100000000000000000000000000000001010101010101010101010101010101010101010101010101010101010101010100000000000000000000000000000000",
+      "why": "a body has at most 16 transfers"
+    },
+    {
+      "name": "no_keys",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa07000000000000000094357700000000000000000000000001000001000100010001000000010100000010632d5ec76b050000000000000000",
+      "why": "a policy has at least one key"
+    },
+    {
+      "name": "thirteen_keys",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa07000000000000000094357700000000000000000000000001000d01020101010101010101010101010101010101010101010101010101010101010101010202020202020202020202020202020202020202020202020202020202020202020102030303030303030303030303030303030303030303030303030303030303030301020404040404040404040404040404040404040404040404040404040404040404010205050505050505050505050505050505050505050505050505050505050505050102060606060606060606060606060606060606060606060606060606060606060601020707070707070707070707070707070707070707070707070707070707070707010208080808080808080808080808080808080808080808080808080808080808080102090909090909090909090909090909090909090909090909090909090909090901020a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a01020b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b01020c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c01020d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d01000100010001000000010100000010632d5ec76b050000000000000000",
+      "why": "a policy has at most 12 keys"
+    },
+    {
+      "name": "key_with_no_slots",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000100010001000100010001000000010100000010632d5ec76b050000000000000000",
+      "why": "a key has one or two slots"
+    },
+    {
+      "name": "key_with_three_slots",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000100010302010101010101010101010101010101010101010101010101010101010101010101000100010001000000010100000010632d5ec76b050000000000000000",
+      "why": "a key has one or two slots"
+    },
+    {
+      "name": "unknown_scheme_0",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000100010100010101010101010101010101010101010101010101010101010101010101010101000100010001000000010100000010632d5ec76b050000000000000000",
+      "why": "scheme tag 0 is no scheme"
+    },
+    {
+      "name": "unknown_scheme_5",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000100010105010101010101010101010101010101010101010101010101010101010101010101000100010001000000010100000010632d5ec76b050000000000000000",
+      "why": "scheme tag 5 is no scheme"
+    },
+    {
+      "name": "key_slots_of_one_hash_function",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000100010202010101010101010101010101010101010101010101010101010101010101010103020202020202020202020202020202020202020202020202020202020202020201000100010001000000010100000010632d5ec76b050000000000000000",
+      "why": "the two slots of a key use different hash functions"
+    },
+    {
+      "name": "keys_out_of_order",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa070000000000000000943577000000000000000000000000010002010202020202020202020202020202020202020202020202020202020202020202020102010101010101010101010101010101010101010101010101010101010101010101000100010001000000010100000010632d5ec76b050000000000000000",
+      "why": "keys are in increasing order of their first slot"
+    },
+    {
+      "name": "slot_in_two_keys",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa070000000000000000943577000000000000000000000000010002020101010101010101010101010101010101010101010101010101010101010101010203030303030303030303030303030303030303030303030303030303030303030201020202020202020202020202020202020202020202020202020202020202020202030303030303030303030303030303030303030303030303030303030303030301000100010001000000010100000010632d5ec76b050000000000000000",
+      "why": "no scheme and public key occur twice in a policy"
+    },
+    {
+      "name": "no_transfer_triplets",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000100010102010101010101010101010101010101010101010101010101010101010101010100010001000000010100000010632d5ec76b050000000000000000",
+      "why": "each action has at least one triplet"
+    },
+    {
+      "name": "seven_transfer_triplets",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000100010102010101010101010101010101010101010101010101010101010101010101010107000100000101000102000103000104000105000106010001000000010100000010632d5ec76b050000000000000000",
+      "why": "an action has at most 6 triplets"
+    },
+    {
+      "name": "seven_change_policy_triplets",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000100010102010101010101010101010101010101010101010101010101010101010101010101000100070001000001010001020001030001040001050001060000010100000010632d5ec76b050000000000000000",
+      "why": "an action has at most 6 triplets"
+    },
+    {
+      "name": "triplet_guardian_byte_2",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000100010102010101010101010101010101010101010101010101010101010101010101010101020100010001000000010100000010632d5ec76b050000000000000000",
+      "why": "the guardian byte of a triplet is 0 or 1"
+    },
+    {
+      "name": "triplet_without_signer",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000100010102010101010101010101010101010101010101010101010101010101010101010101000000010001000000010100000010632d5ec76b050000000000000000",
+      "why": "a triplet with no guardian needs an owner"
+    },
+    {
+      "name": "triplet_of_thirteen_owners",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000100010102010101010101010101010101010101010101010101010101010101010101010101000d00010001000000010100000010632d5ec76b050000000000000000",
+      "why": "a triplet names at most 12 owners"
+    },
+    {
+      "name": "unknown_delay_12",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa070000000000000000943577000000000000000000000000010001010201010101010101010101010101010101010101010101010101010101010101010100010c010001000000010100000010632d5ec76b050000000000000000",
+      "why": "delay tag 12 is no delay"
+    },
+    {
+      "name": "transfer_delay_of_two_weeks",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000100010102010101010101010101010101010101010101010101010101010101010101010101000109010001000000010100000010632d5ec76b050000000000000000",
+      "why": "a transfer's delay is at most one week"
+    },
+    {
+      "name": "repeated_triplet",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000100010102010101010101010101010101010101010101010101010101010101010101010101000100030001000001050001000000010100000010632d5ec76b050000000000000000",
+      "why": "a triplet occurs once in a list"
+    },
+    {
+      "name": "more_owners_than_keys",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000100010102010101010101010101010101010101010101010101010101010101010101010101000100010002000000010100000010632d5ec76b050000000000000000",
+      "why": "a triplet's owner count is at most the number of keys"
+    },
+    {
+      "name": "guardian_required_but_absent",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000100010102010101010101010101010101010101010101010101010101010101010101010101010100010001000000010100000010632d5ec76b050000000000000000",
+      "why": "a triplet that requires a guardian needs the policy to name one"
+    },
+    {
+      "name": "guardian_byte_2",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000100010102010101010101010101010101010101010101010101010101010101010101010101000100010001000200010100000010632d5ec76b050000000000000000",
+      "why": "the guardian's byte is 0 or 1"
+    },
+    {
+      "name": "seven_watchers",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa07000000000000000094357700000000000000000000000001000101020101010101010101010101010101010101010101010101010101010101010101010001000100010000070101010101010101010101010101010101010101010101010101010101010101020202020202020202020202020202020202020202020202020202020202020203030303030303030303030303030303030303030303030303030303030303030404040404040404040404040404040404040404040404040404040404040404050505050505050505050505050505050505050505050505050505050505050506060606060606060606060606060606060606060606060606060606060606060707070707070707070707070707070707070707070707070707070707070707010100000010632d5ec76b050000000000000000",
+      "why": "a policy has at most 6 watchers"
+    },
+    {
+      "name": "watchers_out_of_order",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa070000000000000000943577000000000000000000000000010001010201010101010101010101010101010101010101010101010101010101010101010100010001000100000202020202020202020202020202020202020202020202020202020202020202020101010101010101010101010101010101010101010101010101010101010101010100000010632d5ec76b050000000000000000",
+      "why": "watchers are in increasing order"
+    },
+    {
+      "name": "repeated_watcher",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa070000000000000000943577000000000000000000000000010001010201010101010101010101010101010101010101010101010101010101010101010100010001000100000201010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010100000010632d5ec76b050000000000000000",
+      "why": "a watcher occurs once"
+    },
+    {
+      "name": "threshold_as_guardian_0",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000100010102010101010101010101010101010101010101010101010101010101010101010101000100010001000000010000000010632d5ec76b050000000000000000",
+      "why": "a role's threshold is at least 1"
+    },
+    {
+      "name": "threshold_as_guardian_7",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa07000000000000000094357700000000000000000000000001000c02010101010101010101010101010101010101010101010101010101010101010101038181818181818181818181818181818181818181818181818181818181818181020102020202020202020202020202020202020202020202020202020202020202020382828282828282828282828282828282828282828282828282828282828282820201030303030303030303030303030303030303030303030303030303030303030303838383838383838383838383838383838383838383838383838383838383838302010404040404040404040404040404040404040404040404040404040404040404038484848484848484848484848484848484848484848484848484848484848484020105050505050505050505050505050505050505050505050505050505050505050385858585858585858585858585858585858585858585858585858585858585850201060606060606060606060606060606060606060606060606060606060606060603868686868686868686868686868686868686868686868686868686868686868602010707070707070707070707070707070707070707070707070707070707070707038787878787878787878787878787878787878787878787878787878787878787020108080808080808080808080808080808080808080808080808080808080808080388888888888888888888888888888888888888888888888888888888888888880201090909090909090909090909090909090909090909090909090909090909090903898989898989898989898989898989898989898989898989898989898989898902010a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a038a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a02010b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b038b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b02010c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c038c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c06010c00010b01010a020109030108040107050600010601020700030801040900050a01060b0120202020202020202020202020202020202020202020202020202020202020200611111111111111111111111111111111111111111111111111111111111111111212121212121212121212121212121212121212121212121212121212121212131313131313131313131313131313131313131313131313131313131313131314141414141414141414141414141414141414141414141414141414141414141515151515151515151515151515151515151515151515151515151515151515161616161616161616161616161616161616161616161616161616161616161601070101ffffffffffffffffffffffffffffffff00",
+      "why": "a guardian may require at most six signatures"
+    },
+    {
+      "name": "threshold_as_watcher_above_keys",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa070000000000000000943577000000000000000000000000010001010201010101010101010101010101010101010101010101010101010101010101010100010001000100000001010102000010632d5ec76b050000000000000000",
+      "why": "a role's threshold is at most the number of keys"
+    },
+    {
+      "name": "zero_fee_cap_with_a_delayed_transfer",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa07000000000000000094357700000000000000000000000001000101020101010101010101010101010101010101010101010101010101010101010101020001000001010100010000000101000000000000000000000000000000000000",
+      "why": "the delayed fee cap is above zero if a transfer triplet has a delay"
+    },
+    {
+      "name": "zero_fee_cap_with_a_watcher",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa070000000000000000943577000000000000000000000000010001010201010101010101010101010101010101010101010101010101010101010101010100010001000100000101010101010101010101010101010101010101010101010101010101010101010101000000000000000000000000000000000000",
+      "why": "the delayed fee cap is above zero if the policy has a watcher"
+    },
+    {
+      "name": "unknown_alert_delay_12",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa070000000000000000943577000000000000000000000000020c00",
+      "why": "delay tag 12 is no delay"
+    },
+    {
+      "name": "metadata_byte_2",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000000010101010101010101010101010101010101010101010101010101010101010101000064a7b3b6e00d000000000000000002",
+      "why": "the metadata's byte is 0 or 1"
+    },
+    {
+      "name": "metadata_cut_short",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000000010101010101010101010101010101010101010101010101010101010101010101000064a7b3b6e00d00000000000000000100000000000000000000000000000000000000000000000000000000000000",
+      "why": "metadata is 32 bytes"
+    },
+    {
+      "name": "trailing_byte",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000000010101010101010101010101010101010101010101010101010101010101010101000064a7b3b6e00d00000000000000000000",
+      "why": "a byte follows the body"
+    },
+    {
+      "name": "no_metadata_byte",
+      "encoding": "0x01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0700000000000000009435770000000000000000000000000000010101010101010101010101010101010101010101010101010101010101010101000064a7b3b6e00d0000000000000000",
+      "why": "the body ends before its metadata byte"
+    },
+    {
+      "name": "empty",
+      "encoding": "0x",
+      "why": "no bytes"
+    }
+  ]
+}

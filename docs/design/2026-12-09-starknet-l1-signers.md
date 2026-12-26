@@ -13,6 +13,10 @@ commit before the last, part of it is not built yet:
 7. `l1_account`: signing and verifying.
 8. `l1_account`: the SLH-BLAKE2s-128s scheme.
 
+**The key derivation changed.** The section "Keys" below, its one label per
+account and its `keygen` step are what Krusty 4.3.0 did.
+[2026-12-24](2026-12-24-starknet-l1-slip27-and-fee-cap.md) replaces them.
+
 The WASM exports came later:
 [2026-12-21](2026-12-21-starknet-l1-wasm-exports.md).
 
