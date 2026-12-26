@@ -1,9 +1,11 @@
 # Starknet L1: SLIP-0027 key derivation, the delayed fee cap and chain IDs
 
 Status: built, waiting for the reference. The network's reference
-implementation, `starknet-innovation/starknet-pq`, is read at two commits:
+implementation, `starknet-innovation/starknet-pq`, is read at three commits:
 
 - `304e58b`, its `main` on 25 December 2026, for the transaction format;
+- `169161d`, its `main` later that day, for the signature schemes a network
+  takes. The transaction format did not change between the two;
 - `8ea47ee`, the head of its pull request 2, for the key derivation. It was
   open when this note was written. This change must not be released before
   that pull request is merged.
@@ -108,8 +110,8 @@ reads changed, and no rule it checks. What
 longer holds. Of a logical key with two public keys, the one to sign is the
 first whose scheme the network does not flag as unsafe, or the first if it
 flags both. A node lists the flagged schemes for its next block as
-`unsafe_schemes` in `spq_getNetwork`, in place of `schemes`. Krusty signs with
-the key it is given: the choice is the wallet's.
+`unsafe_schemes` in `spq_getNetwork`, which no longer has a `schemes` field.
+Krusty signs with the key it is given: the choice is the wallet's.
 
 ## Compatibility
 
