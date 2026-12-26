@@ -56,9 +56,8 @@
 //! Decoding takes untrusted bytes: no input makes it panic, a count is held
 //! to its cap before anything is allocated, and trailing bytes are an error.
 //!
-//! A node also refuses a policy with a key none of whose schemes the network
-//! has enabled, and a price outside the bounds the network sets (an alert
-//! has no upper bound). Those need the network's parameters, which this
+//! A node also refuses a price outside the bounds the network sets (an alert
+//! has no upper bound). That needs the network's parameters, which this
 //! module does not have.
 //!
 //! Everything that reads the state is the network's to judge: the nonce, the

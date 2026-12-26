@@ -40,8 +40,8 @@ const KEY_BYTES: usize = 1 + L1_PUBLIC_KEY_BYTES;
 /// chain. It does not say they are the sender's or the guardian's keys, nor
 /// that there are as many as the triplet asks for: the policies in the
 /// network's state say that. A transaction with no authorization encodes,
-/// and no policy accepts it. A node also refuses an authorization whose
-/// scheme its network has not enabled.
+/// and no policy accepts it. A node also refuses an authorization by the key
+/// of an [`L1LogicalKey`](super::L1LogicalKey) that is not the one to sign.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct L1SignedTransaction {
     /// What the signers approved.

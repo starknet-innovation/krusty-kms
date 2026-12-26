@@ -99,6 +99,18 @@ misspelt name gives a hash that no chain accepts.
 The number is not kept beside the name. No released version takes one for the
 current body, and no node verifies it.
 
+## Signature schemes
+
+In its #867, on 25 December 2026, the reference dropped the set of schemes a
+network enables: every network takes all four. No byte that Krusty writes or
+reads changed, and no rule it checks. What
+[2026-12-14](2026-12-14-starknet-l1-transactions.md) says of enabled schemes no
+longer holds. Of a logical key with two public keys, the one to sign is the
+first whose scheme the network does not flag as unsafe, or the first if it
+flags both. A node lists the flagged schemes for its next block as
+`unsafe_schemes` in `spq_getNetwork`, in place of `schemes`. Krusty signs with
+the key it is given: the choice is the wallet's.
+
 ## Compatibility
 
 All three changes are breaking and need a major version:

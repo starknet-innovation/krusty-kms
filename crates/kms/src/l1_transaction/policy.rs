@@ -49,9 +49,10 @@ fn hashes_with_sha2(scheme: L1Scheme) -> bool {
 
 /// One signer of an account: one public key, or two of schemes that hash
 /// differently, in the order the network tries them. The network takes a
-/// signature from the first whose scheme it has enabled and does not flag as
-/// unsafe or, if it flags every enabled one, from the first enabled, and
-/// from no other. The two count once toward a threshold.
+/// signature from the first whose scheme it does not flag as unsafe or, if it
+/// flags both, from the first, and from no other. A node lists the schemes it
+/// flags as `unsafe_schemes` in `spq_getNetwork`. The two count once toward a
+/// threshold.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct L1LogicalKey {
     /// The key the network tries first. A policy's keys are ordered by it.
