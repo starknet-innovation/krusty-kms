@@ -143,7 +143,8 @@ Krusty signs with the key it is given: the choice is the wallet's.
 
 ## Compatibility
 
-The changes of keys, policy, transfer and hash are breaking and need a major version:
+The changes of keys, policy, transfer and hash are breaking and need a major
+version:
 
 - A changed key for a valid input is breaking by the release rules, although
   no signature changes and `cargo-semver-checks` does not see it.

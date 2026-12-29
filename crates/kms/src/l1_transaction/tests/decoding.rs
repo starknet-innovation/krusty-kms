@@ -74,17 +74,22 @@ fn malformed_bodies_do_not_decode() {
 }
 
 /// The first vector as the network had it before the flags, the token and
-/// the metadata's length: the sender's first byte is read as the flags. With
-/// a sender whose first byte is zero the reader goes on, a byte ahead, and
-/// takes the recipient's first bytes for a token.
+/// the metadata's length, and as 4.3.0 wrote it, with a priority after its
+/// price: the sender's first byte is read as the flags. With a sender whose
+/// first byte is zero the reader goes on, a byte ahead, and takes the
+/// recipient's first bytes for a token.
 #[test]
-fn the_first_vector_in_the_format_before_does_not_decode() {
+fn the_first_vector_in_earlier_formats_does_not_decode() {
     let valid = one_transfer().encode().unwrap();
     let earlier = [&valid[..1], &valid[2..60], &valid[62..112]].concat();
     assert_eq!(earlier.len(), 109);
+    let priority = 1_000_000_000u128.to_le_bytes();
+    let with_priority = [&earlier[..57], &priority[..], &earlier[57..]].concat();
+    assert_eq!(with_priority.len(), 125);
     refuses(&[
         (with_byte(&earlier, 1, 0), "token ID 257"),
         (earlier, "flags 170,"),
+        (with_priority, "flags 170,"),
     ]);
 }
 

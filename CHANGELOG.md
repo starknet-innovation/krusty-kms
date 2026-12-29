@@ -15,11 +15,12 @@ All notable changes to the published Rust crates are documented here.
 
 - `L1TransactionBody` and `L1SignedTransaction` in `krusty-kms`: the body of a
   Starknet L1 transaction and the signed transaction in the network's current
-  format, with a price and no priority. The body pays exactly its price.
-  A byte of reserved flags, always 0, follows the version, and the metadata's
-  length, two bytes, takes the place of its presence byte. Every hash differs
-  from 4.3.0. The other fields, the rules on them and the functions are the
-  same, but for the token, the fee cap and the chain ID (under Changed). See `docs/design/2026-12-22-starknet-l1-price-only-body.md` and
+  format, with a price and no priority. The body pays exactly its price. A byte
+  of reserved flags, always 0, follows the version, and the metadata's length,
+  two bytes, takes the place of its presence byte. Every hash differs from
+  4.3.0. The other fields, the rules on them and the functions are the same,
+  but for the token, the fee cap and the chain ID (under Changed). See
+  `docs/design/2026-12-22-starknet-l1-price-only-body.md` and
   `docs/design/2026-12-24-starknet-l1-slip27-and-fee-cap.md`.
 - `L1ChainId` in `krusty-kms`: the name of a Starknet L1 chain, 1 to 32
   characters of `A-Z`, `0-9` and `_`, with `MAINNET`, `TESTNET` and `DEVNET`.
@@ -31,15 +32,15 @@ All notable changes to the published Rust crates are documented here.
 - JVM wrapper (`packages/kms-jvm`): `Kms.l1PublicKey`, `Kms.l1Address`,
   `Kms.l1AuthorizeTx` and `Kms.l1VerifyTx` with the `L1Scheme` enum, and their
   Kotlin functions, over the same five C functions. No change to the C ABI.
-- WASM exports `encodeL1TransactionBody` and `l1TransactionHash`: the
-  canonical encoding of the body of a Starknet L1 transaction and the hash
+- WASM exports `encodeL1TransactionBody` and `l1TransactionHash`: the canonical
+  encoding of the body of a Starknet L1 transaction and the hash
   `authorizeL1Transaction` signs, for a body given as a plain object (the
-  `L1TransactionBody` of the TypeScript declarations). The object has the
-  field names of the Rust `L1TransactionBody` and the types under it, with three
+  `L1TransactionBody` of the TypeScript declarations). The object has the field
+  names of the Rust `L1TransactionBody` and the types under it, with three
   exceptions the design note lists; large integers are decimal strings and the
-  chain ID is its name; a transfer's `token_id` is a number, 0 for STRK; a field the shape does not name, and anything that is not
-  plain data, is refused. See
-  `docs/design/2026-12-21-starknet-l1-transaction-body-wasm.md`.
+  chain ID is its name; a transfer's `token_id` is a number, 0 for STRK; a
+  field the shape does not name, and anything that is not plain data, is
+  refused. See `docs/design/2026-12-21-starknet-l1-transaction-body-wasm.md`.
 
 ### Changed
 

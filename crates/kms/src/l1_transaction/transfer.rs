@@ -14,6 +14,9 @@ pub enum L1TokenId {
 }
 
 impl L1TokenId {
+    /// Every token the network has.
+    const ALL: [Self; 1] = [Self::Strk];
+
     /// The token's number on the wire: 0 for STRK.
     pub fn number(self) -> u16 {
         match self {
@@ -23,7 +26,7 @@ impl L1TokenId {
 
     /// The token of that number, if the network has one.
     pub fn from_number(number: u16) -> Option<Self> {
-        (number == Self::Strk.number()).then_some(Self::Strk)
+        Self::ALL.into_iter().find(|token| token.number() == number)
     }
 
     pub(super) fn read(reader: &mut Reader<'_>) -> Result<Self> {

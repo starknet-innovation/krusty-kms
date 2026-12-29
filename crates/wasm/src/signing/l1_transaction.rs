@@ -15,8 +15,8 @@
 //!   string is the integer's one decimal form: digits only, no sign, no
 //!   leading zero.
 //! - A triplet's position, a token's ID, a threshold, a scheme tag and a delay
-//!   are numbers, exact and in range. The one token is `0`, STRK. A delay is its tag on the wire, `0` (none)
-//!   to `11` (eight weeks).
+//!   are numbers, exact and in range. The one token is `0`, STRK. A delay is
+//!   its tag on the wire, `0` (none) to `11` (eight weeks).
 //! - An optional field is absent, `undefined` or `null`. Nothing else reads
 //!   as absent: the object is read property by property and not through
 //!   `JSON.stringify`, so `NaN` or a function is an error and not a field

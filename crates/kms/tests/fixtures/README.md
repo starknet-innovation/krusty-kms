@@ -60,16 +60,16 @@ not by hand.
 
 `l1_transaction_vectors.json` holds bodies of Starknet L1 transactions with
 their canonical encoding and hash. It is the output of
-`tools/l1-transaction-vectors.py`, an implementation written from the source
-of the network's reference implementation and apart from Krusty's. The
-reference is the `starknet-pq-ledger-core` crate (`ledger_core` until it was
-renamed) of `starknet-innovation/starknet-pq`. The body has a price and no
-priority, the hash covers the tag `SNPQ/TX/v0`, the chain's name and the body,
-a guardian threshold is at most 6 and a policy ends with a delayed fee cap. A
-byte of reserved flags follows the version, a transfer names its token and the
-metadata's length precedes it, as in that crate at `ddcd499`. A throwaway program decoded every encoding back
-through the reference at that commit. Regenerate the file with the tool, not by
-hand.
+`tools/l1-transaction-vectors.py`, an implementation written from the source of
+the network's reference implementation and apart from Krusty's. The reference
+is the `starknet-pq-ledger-core` crate (`ledger_core` until it was renamed) of
+`starknet-innovation/starknet-pq`. The body has a price and no priority, the
+hash covers the tag `SNPQ/TX/v0`, the chain's name and the body, a guardian
+threshold is at most 6 and a policy ends with a delayed fee cap. A byte of
+reserved flags follows the version, a transfer names its token and the
+metadata's length precedes it, as in that crate at `ddcd499`. A throwaway
+program decoded every encoding back through the reference at that commit.
+Regenerate the file with the tool, not by hand.
 
 Three files are byte-identical copies of the reference's own vectors, from
 `docs/` of `starknet-innovation/starknet-pq`. Copy them again when the
