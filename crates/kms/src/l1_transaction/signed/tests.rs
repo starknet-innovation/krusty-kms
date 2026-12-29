@@ -17,6 +17,7 @@ fn body() -> L1TransactionBody {
         price: 2_000_000_000,
         action: L1Action::Transfers {
             triplet: 1,
+            token_id: L1TokenId::Strk,
             transfers: vec![L1Transfer {
                 recipient: [1; 32],
                 amount: 1000,
@@ -117,9 +118,9 @@ fn transactions_are_the_body_then_two_lists_and_decode() {
 /// alone, and with the guardian's alone. These are Krusty's own encodings
 /// under `SNPQ/TX/v0`. The design note records an earlier match with the
 /// reference signer, for the previous hash tag.
-const PIN_BOTH: &str = "e1886fdda9452413290e83de0f6172459ee38f7e33552a58c12f25a59909709b";
-const PIN_SENDER: &str = "ef41a6147dd8941cca043e4f893e6231aa1c74085c60606525247bb4f8680eb5";
-const PIN_GUARDIAN: &str = "d22880715b3b2500f9561651fa96d8b0b13a374c38a6319d6f3631e441383bbd";
+const PIN_BOTH: &str = "67b12b5218ff2b6b0fafe92c74920751c947040e13779773a08a39aa2b83fe3a";
+const PIN_SENDER: &str = "87eed82a10a4dcfc388f7335b59fe5da9f9855b6ebf0ca3f02c956f064bdf2ed";
+const PIN_GUARDIAN: &str = "5756dd7a30b3dabfbbf92c9a90d71a24f3974afc8844de17f36c8acfb31f50fb";
 
 /// `count` well-formed entries by increasing key, with made-up keys.
 fn many(list: &mut Vec<Vec<u8>>, count: u8) {
@@ -277,6 +278,7 @@ fn malformed_transactions_do_not_decode() {
     let broken_body = edited(|t| {
         t.body.action = L1Action::Transfers {
             triplet: 6,
+            token_id: L1TokenId::Strk,
             transfers: Vec::new(),
         }
     });

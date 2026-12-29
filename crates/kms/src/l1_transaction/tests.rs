@@ -52,6 +52,7 @@ fn with_metadata(metadata: [u8; 32], body: L1TransactionBody) -> L1TransactionBo
 fn one_transfer() -> L1TransactionBody {
     body(L1Action::Transfers {
         triplet: 0,
+        token_id: L1TokenId::Strk,
         transfers: vec![L1Transfer {
             recipient: address(1),
             amount: 1_000_000_000_000_000_000,
@@ -165,6 +166,7 @@ pub(super) fn cases() -> Vec<(&'static str, L1TransactionBody)> {
                 price: u128::MAX,
                 ..body(L1Action::Transfers {
                     triplet: 5,
+                    token_id: L1TokenId::Strk,
                     transfers: sixteen,
                 })
             },
@@ -220,22 +222,23 @@ fn bodies_encode_hash_and_decode_as_the_second_implementation_does() {
 #[test]
 fn a_transfer_is_laid_out_field_by_field() {
     let encoding = one_transfer().encode().unwrap();
-    let mut expected = vec![1];
+    // The version, then the reserved flags.
+    let mut expected = vec![1, 0];
     expected.extend_from_slice(&[0xaa; 32]);
     expected.extend_from_slice(&7u64.to_le_bytes());
     expected.extend_from_slice(&2_000_000_000u128.to_le_bytes());
-    // The action, the triplet's position, the count.
-    expected.extend_from_slice(&[0, 0, 1]);
+    // The action, the triplet's position, the token's two bytes, the count.
+    expected.extend_from_slice(&[0, 0, 0, 0, 1]);
     expected.extend_from_slice(&[1; 32]);
     expected.extend_from_slice(&1_000_000_000_000_000_000u128.to_le_bytes());
-    expected.push(0);
+    expected.extend_from_slice(&[0, 0]);
     assert_eq!(encoding, expected);
-    assert_eq!(encoding.len(), 109);
+    assert_eq!(encoding.len(), 113);
 
-    // With metadata, the last byte becomes 1 and the 32 bytes follow.
+    // With metadata, the last two bytes are its length and it follows.
     let metadata = [0x5a; 32];
     let with = with_metadata(metadata, one_transfer()).encode().unwrap();
-    *expected.last_mut().unwrap() = 1;
+    expected[111] = 32;
     expected.extend_from_slice(&metadata);
     assert_eq!(with, expected);
 }
@@ -244,7 +247,7 @@ fn a_transfer_is_laid_out_field_by_field() {
 #[test]
 fn a_policy_is_laid_out_field_by_field() {
     let encoding = change(1, mixed_scheme_policy()).encode().unwrap();
-    let mut expected = one_transfer().encode().unwrap()[..57].to_vec();
+    let mut expected = one_transfer().encode().unwrap()[..58].to_vec();
     // The action, the triplet's position, then three keys.
     expected.extend_from_slice(&[1, 1, 3]);
     expected.extend_from_slice(&[2, 2]);
@@ -267,12 +270,12 @@ fn a_policy_is_laid_out_field_by_field() {
     expected.extend_from_slice(&[0, 1, 1]);
     // A fee cap of 1, then no metadata.
     expected.extend_from_slice(&1u128.to_le_bytes());
-    expected.push(0);
+    expected.extend_from_slice(&[0, 0]);
     assert_eq!(encoding, expected);
 }
 
 /// The one body the reference pins in its own tests
-/// (`starknet-pq-ledger-core/src/transaction_test.rs`, at `304e58b`): its
+/// (`starknet-pq-ledger-core/src/transaction_test.rs`, at `ddcd499`): its
 /// bytes, and its hash on chain `DEV_42` at two triplet positions.
 #[test]
 fn the_body_the_reference_pins_has_its_bytes_and_hashes() {
@@ -282,6 +285,7 @@ fn the_body_the_reference_pins_has_its_bytes_and_hashes() {
         price: 5,
         action: L1Action::Transfers {
             triplet,
+            token_id: L1TokenId::Strk,
             transfers: vec![L1Transfer {
                 recipient: address(0x33),
                 amount: 1000,
@@ -290,22 +294,22 @@ fn the_body_the_reference_pins_has_its_bytes_and_hashes() {
         metadata: None,
     };
     let chain_id = "DEV_42".parse().unwrap();
-    let mut expected = vec![1];
+    let mut expected = vec![1, 0];
     expected.extend_from_slice(&[0x11; 32]);
     expected.extend_from_slice(&7u64.to_le_bytes());
     expected.extend_from_slice(&5u128.to_le_bytes());
-    expected.extend_from_slice(&[0, 2, 1]);
+    expected.extend_from_slice(&[0, 2, 0, 0, 1]);
     expected.extend_from_slice(&[0x33; 32]);
     expected.extend_from_slice(&1000u128.to_le_bytes());
-    expected.push(0);
+    expected.extend_from_slice(&[0, 0]);
     assert_eq!(transfer(2).encode().unwrap(), expected);
     assert_eq!(
         hex::encode(transfer(2).tx_hash(chain_id).unwrap()),
-        "97eef29d0b0ea309011ef368ae451af739016574f57e6315132982b4213c6639"
+        "efefe3df3998667e4844c9ba9c8e7df463ae2eb96ddd5ed06b21a8704c93a945"
     );
     assert_eq!(
         hex::encode(transfer(1).tx_hash(chain_id).unwrap()),
-        "17d6d8f93206541b447ad4f2c6361c4a288a6380ffe96f9d342a81a639b7da6a"
+        "481f46379cd19e71bb33d0746a3dcee46b2d935338f6a095ec0af6cea83187f1"
     );
 }
 

@@ -11,6 +11,7 @@ fn transfers(triplet: u8, amounts: &[u128]) -> L1TransactionBody {
     };
     body(L1Action::Transfers {
         triplet,
+        token_id: L1TokenId::Strk,
         transfers: amounts.iter().enumerate().map(transfer).collect(),
     })
 }
@@ -23,6 +24,7 @@ fn paying(recipients: &[u8]) -> L1TransactionBody {
     };
     body(L1Action::Transfers {
         triplet: 0,
+        token_id: L1TokenId::Strk,
         transfers: recipients.iter().map(transfer).collect(),
     })
 }
@@ -246,6 +248,7 @@ fn bodies_at_the_edge_of_a_rule_encode() {
         paying(&[0xa9, 0xab]),
         body(L1Action::Transfers {
             triplet: 0,
+            token_id: L1TokenId::Strk,
             transfers: [[1, 0xff], [2, 0]]
                 .map(|[first, rest]| {
                     let mut recipient = address(rest);
@@ -259,6 +262,7 @@ fn bodies_at_the_edge_of_a_rule_encode() {
         }),
         body(L1Action::Transfers {
             triplet: 0,
+            token_id: L1TokenId::Strk,
             transfers: [[0xaa, 0], [0xaa, 1]]
                 .map(|[first, last]| {
                     let mut recipient = address(first);

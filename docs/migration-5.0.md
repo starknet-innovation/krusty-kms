@@ -44,6 +44,9 @@ Stored Starknet L1 addresses and public keys must be derived again.
 - `L1ActionBody` and `L1Transaction` are removed. Use `L1TransactionBody` and
   `L1SignedTransaction`. The new `price` is what a transaction pays, not the
   most it may pay: choose it again.
+- `L1Action::Transfers` has a required `token_id`, the token that all its
+  recipients are paid in: `L1TokenId::Strk`, or `0` in WASM. The network has no
+  other. It is signed, so show it with the amounts.
 - `L1AccountPolicy` has a required `delayed_fee_cap`, a `u128` in base units
   (a decimal string in WASM). Show it to the user as part of the policy. Use
   `L1_DEFAULT_DELAYED_FEE_CAP` if the owner has no preference: 10,000 STRK, in
@@ -56,5 +59,5 @@ Stored Starknet L1 addresses and public keys must be derived again.
   example `"SNL1_TESTNET"`. Builds between 4.3.0 and 5.0.0 took a network number
   as a decimal string. Replace it: `"1"` is itself a well-formed name, so it is
   not refused, and gives a hash that no chain accepts.
-- A hash or a signed transaction made before the change is not valid on a chain
-  that has a name: build and sign it again.
+- A hash or a signed transaction made with 4.3.0, or with a build between it and
+  5.0.0, is not valid any more. Discard it, then build and sign again.

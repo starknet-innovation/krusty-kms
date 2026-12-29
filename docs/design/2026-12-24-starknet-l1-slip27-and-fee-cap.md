@@ -1,11 +1,10 @@
-# Starknet L1: SLIP-0027 key derivation, the delayed fee cap and chain IDs
+# Starknet L1: SLIP-0027 key derivation and the format of December 2026
 
 Status: built, waiting for the reference. The network's reference
-implementation, `starknet-innovation/starknet-pq`, is read at three commits:
+implementation, `starknet-innovation/starknet-pq`, is read at two commits:
 
-- `304e58b`, its `main` on 25 December 2026, for the transaction format;
-- `169161d`, its `main` later that day, for the signature schemes a network
-  takes. The transaction format did not change between the two;
+- `ddcd499`, its `main` on 28 December 2026, for the transaction format and the
+  signature schemes a network takes;
 - `8ea47ee`, the head of its pull request 2, for the key derivation. It was
   open when this note was written. This change must not be released before
   that pull request is merged.
@@ -101,6 +100,35 @@ misspelt name gives a hash that no chain accepts.
 The number is not kept beside the name. No released version takes one for the
 current body, and no node verifies it.
 
+## Flags, token and metadata length
+
+On 27 December 2026 the reference changed the body three times, in its #889 and
+#895:
+
+```text
+before  body     = version (1) || sender (32) || nonce (u64) || price (u128)
+                || action || (0 | 1 || metadata (32))
+        transfer = 0 || triplet (1) || count || payments
+after   body     = version (1) || flags (1) || sender (32) || nonce (u64) || price (u128)
+                || action || metadata length (u16) || metadata
+        transfer = 0 || triplet (1) || token ID (u16) || count || payments
+```
+
+- **Flags.** Every bit is reserved, and a body with one set is refused. Krusty
+  writes zero and has no field for it: there is nothing to choose.
+- **Token.** One token for all of a transfer's recipients, present even if it
+  has none. The one ID is 0, STRK. `L1Action::Transfers::token_id` is an
+  `L1TokenId`, required in Rust and in WASM for the reason the fee cap is: it is
+  signed, so the caller names it. The enum is non-exhaustive, so another token
+  will not break callers.
+- **Metadata length.** 0 or 32, and any other is refused. 32 zero bytes are
+  still metadata, and hash differently from none.
+
+The largest body grows from 1,181 bytes to 1,183. The version byte and the hash
+tag did not change, so the network cannot tell the hash of an earlier body from
+that of a new one. Hashes and signatures of the earlier format are to be
+discarded. No released version of Krusty made any.
+
 ## Signature schemes
 
 In its #867, on 25 December 2026, the reference dropped the set of schemes a
@@ -115,12 +143,13 @@ Krusty signs with the key it is given: the choice is the wallet's.
 
 ## Compatibility
 
-All three changes are breaking and need a major version:
+The changes of keys, policy, transfer and hash are breaking and need a major version:
 
 - A changed key for a valid input is breaking by the release rules, although
   no signature changes and `cargo-semver-checks` does not see it.
-- `L1AccountPolicy` is built as a literal, so a new public field breaks its
-  callers. `cargo-semver-checks` fails on it until the version is a major one.
+- `L1AccountPolicy` and `L1Action::Transfers` are built as literals, so a new
+  public field in each breaks their callers. `cargo-semver-checks` fails on
+  them until the version is a major one.
 - The hash of 4.3.0 takes a number. Those functions are of the types removed
   below, and nothing gives their hash any more.
 
@@ -134,15 +163,15 @@ were to go in the next major version.
 - The reference's three vector files are copied unchanged, and the native
   tests hold Krusty to every entry: sixteen accounts from the mnemonic to the
   address through each leaf key; twelve bodies and their hashes; four signed
-  transactions, signed again by Krusty and equal byte for byte; and 51
+  transactions, signed again by Krusty and equal byte for byte; and 61
   encodings that must not decode.
-- `tools/l1-transaction-vectors.py` writes the cap and the chain ID, and the
+- `tools/l1-transaction-vectors.py` writes the same format, and the
   WASM tests replay its output and the account vectors.
 - Outside the repository, a throwaway program linked Krusty and the reference,
-  at `304e58b` merged with `8ea47ee`:
+  at `ddcd499` merged with `8ea47ee`:
   - 96 random BIP-39 seeds and indices, 24 under each scheme, gave the same
     keys and addresses, and sixteen authorizations were the same bytes;
-  - on about three and a half million mutated bodies the two accepted the same
+  - on about four and a half million mutated bodies the two accepted the same
     ones, with the same encoding and the same hash on five chains, and refused
     the same ones;
   - on two million generated names the two took the same ones as chain IDs, and

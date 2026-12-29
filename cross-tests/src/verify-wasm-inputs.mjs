@@ -213,7 +213,7 @@ function checkBodyLists() {
   const item = { recipient: '0x' + '01'.repeat(32), amount: '1000000000000000000' };
   const body = {
     sender: '0x' + 'aa'.repeat(32), nonce: '7', price: '2000000000',
-    action: { kind: 'transfers', triplet: 0, transfers: [item] },
+    action: { kind: 'transfers', triplet: 0, token_id: 0, transfers: [item] },
   };
   const fixture = JSON.parse(read('../../crates/kms/tests/fixtures/l1_transaction_vectors.json'));
   const expected = '0x' + fixture.vectors.one_transfer.encoding;

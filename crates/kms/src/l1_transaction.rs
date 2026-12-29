@@ -11,13 +11,14 @@
 //!
 //! Integers are fixed-width little-endian, a list is a one-byte count then
 //! its items, an optional field is one byte (0 absent, 1 present) then the
-//! value, and nothing is padded:
+//! value, and nothing is padded. The metadata alone is preceded by its length:
 //!
 //! ```text
-//! body    = version (1 byte, 1) || sender (32) || nonce (u64)
-//!        || price (u128) || action
-//!        || metadata (0 | 1 || 32 bytes)
-//! action  = 0 || triplet (1 byte) || count || count * (recipient (32) || amount (u128))
+//! body    = version (1 byte, 1) || flags (1 byte, 0) || sender (32)
+//!        || nonce (u64) || price (u128) || action
+//!        || metadata length (u16, 0 or 32) || metadata
+//! action  = 0 || triplet (1 byte) || token ID (u16, 0)
+//!             || count || count * (recipient (32) || amount (u128))
 //!         | 1 || triplet (1 byte) || policy
 //!         | 2 || alert level (a delay)
 //! policy  = count || count * key
@@ -34,6 +35,9 @@
 //! delay   = 1 byte, 0 to 11
 //! tx_hash = BLAKE2s-256(u32le(10) || "SNPQ/TX/v0" || chain ID (32) || body)
 //! ```
+//!
+//! The flags are reserved, and a node refuses any that is set. They are not a
+//! field of [`L1TransactionBody`], as there is nothing to choose.
 //!
 //! The chain ID is a name padded with zeros ([`L1ChainId`]). It is in the
 //! hash and not in the body, so a signature for one chain is not valid on
@@ -81,16 +85,18 @@ mod chain_id;
 mod codec;
 mod policy;
 mod signed;
+mod transfer;
 mod triplet;
 
 #[cfg(test)]
 mod tests;
 
 pub use chain_id::L1ChainId;
-use codec::{malformed, over_cap, write_list, write_option, Reader};
+use codec::{malformed, Reader};
 use krusty_kms_common::{KmsError, Result};
 pub use policy::{L1AccountPolicy, L1LogicalKey, L1PublicKey};
 pub use signed::L1SignedTransaction;
+pub use transfer::{L1TokenId, L1Transfer};
 pub use triplet::{L1Delay, L1Triplet};
 
 /// Bytes of an address and a transaction hash.
@@ -114,21 +120,16 @@ pub const L1_DEFAULT_DELAYED_FEE_CAP: u128 = 10_000 * 10u128.pow(18);
 
 /// The version of the format, a body's first byte.
 const VERSION: u8 = 1;
+/// The flags after the version, all reserved.
+const FLAGS: u8 = 0;
+/// Bytes of a body's metadata, when it has any.
+const METADATA_BYTES: u16 = 32;
 /// Domain tag of a body's hash, framed by its length as the network's hash
 /// does.
 const TX_HASH_TAG: &[u8; 10] = b"SNPQ/TX/v0";
 const ACTION_TRANSFERS: u8 = 0;
 const ACTION_CHANGE_POLICY: u8 = 1;
 const ACTION_ALERT: u8 = 2;
-
-/// One transfer of a transaction.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct L1Transfer {
-    /// The address that is paid.
-    pub recipient: [u8; 32],
-    /// The amount in base units, above zero.
-    pub amount: u128,
-}
 
 /// What a transaction does when it executes.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -140,6 +141,9 @@ pub enum L1Action {
         /// the one the signers meet. It is signed, so the signatures cannot
         /// be counted against another.
         triplet: u8,
+        /// The token that every recipient is paid in. It is signed too, also
+        /// when there is no recipient.
+        token_id: L1TokenId,
         /// At most [`L1_MAX_TRANSFERS`], and possibly none, by strictly
         /// increasing recipient, none of them the sender.
         transfers: Vec<L1Transfer>,
@@ -182,32 +186,12 @@ fn triplet_out_of_range(triplet: u8) -> Option<String> {
         .then(|| format!("triplet {triplet}, at or above the {L1_MAX_TRIPLETS} a policy holds"))
 }
 
-/// The first rule the transfers of `sender` break.
-fn transfers_broken_rule(sender: &[u8; 32], transfers: &[L1Transfer]) -> Option<String> {
-    if let Some(rule) = over_cap(transfers.len(), "transfers", L1_MAX_TRANSFERS) {
-        return Some(rule);
-    }
-    if transfers.iter().any(|transfer| transfer.amount == 0) {
-        return Some("a transfer of no amount".into());
-    }
-    if transfers
-        .iter()
-        .any(|transfer| transfer.recipient == *sender)
-    {
-        return Some("a transfer to the sender".into());
-    }
-    transfers
-        .windows(2)
-        .any(|pair| pair[0].recipient >= pair[1].recipient)
-        .then(|| "recipients that do not strictly increase".into())
-}
-
 /// The first rule that `action`, sent by `sender`, breaks.
 fn action_broken_rule(sender: &[u8; 32], action: &L1Action) -> Option<String> {
     match action {
-        L1Action::Transfers { triplet, transfers } => {
-            triplet_out_of_range(*triplet).or_else(|| transfers_broken_rule(sender, transfers))
-        }
+        L1Action::Transfers {
+            triplet, transfers, ..
+        } => triplet_out_of_range(*triplet).or_else(|| transfer::broken_rule(sender, transfers)),
         L1Action::ChangePolicy { triplet, policy } => {
             triplet_out_of_range(*triplet).or_else(|| policy.broken_rule(sender))
         }
@@ -255,17 +239,19 @@ impl L1TransactionBody {
     /// items would not be written whole: [`Self::encode`] checks first.
     fn write(&self) -> Vec<u8> {
         let mut out = Vec::with_capacity(128);
-        out.push(VERSION);
+        out.extend_from_slice(&[VERSION, FLAGS]);
         out.extend_from_slice(&self.sender);
         out.extend_from_slice(&self.nonce.to_le_bytes());
         out.extend_from_slice(&self.price.to_le_bytes());
         match &self.action {
-            L1Action::Transfers { triplet, transfers } => {
+            L1Action::Transfers {
+                triplet,
+                token_id,
+                transfers,
+            } => {
                 out.extend_from_slice(&[ACTION_TRANSFERS, *triplet]);
-                write_list(&mut out, transfers, |out, transfer| {
-                    out.extend_from_slice(&transfer.recipient);
-                    out.extend_from_slice(&transfer.amount.to_le_bytes());
-                });
+                out.extend_from_slice(&token_id.number().to_le_bytes());
+                transfer::write(&mut out, transfers);
             }
             L1Action::ChangePolicy { triplet, policy } => {
                 out.extend_from_slice(&[ACTION_CHANGE_POLICY, *triplet]);
@@ -273,9 +259,13 @@ impl L1TransactionBody {
             }
             L1Action::Alert(level) => out.extend_from_slice(&[ACTION_ALERT, level.tag()]),
         }
-        write_option(&mut out, self.metadata.as_ref(), |out, metadata| {
-            out.extend_from_slice(metadata);
-        });
+        match &self.metadata {
+            None => out.extend_from_slice(&0u16.to_le_bytes()),
+            Some(metadata) => {
+                out.extend_from_slice(&METADATA_BYTES.to_le_bytes());
+                out.extend_from_slice(metadata);
+            }
+        }
         out
     }
 
@@ -301,12 +291,20 @@ impl L1TransactionBody {
             VERSION => {}
             version => return Err(malformed(format!("version {version}, not {VERSION}"))),
         }
+        match reader.u8()? {
+            FLAGS => {}
+            flags => return Err(malformed(format!("flags {flags}, all of them reserved"))),
+        }
         let body = Self {
             sender: reader.array()?,
             nonce: reader.u64()?,
             price: reader.u128()?,
             action: read_action(reader)?,
-            metadata: reader.option("metadata", Reader::array)?,
+            metadata: match reader.u16()? {
+                0 => None,
+                METADATA_BYTES => Some(reader.array()?),
+                length => return Err(malformed(format!("metadata of {length} bytes"))),
+            },
         };
         match body.broken_rule() {
             None => Ok(body),
@@ -333,12 +331,8 @@ fn read_action(reader: &mut Reader<'_>) -> Result<L1Action> {
     Ok(match reader.u8()? {
         ACTION_TRANSFERS => L1Action::Transfers {
             triplet: reader.u8()?,
-            transfers: reader.list("transfers", L1_MAX_TRANSFERS, |reader| {
-                Ok(L1Transfer {
-                    recipient: reader.array()?,
-                    amount: reader.u128()?,
-                })
-            })?,
+            token_id: L1TokenId::read(reader)?,
+            transfers: transfer::read(reader)?,
         },
         ACTION_CHANGE_POLICY => L1Action::ChangePolicy {
             triplet: reader.u8()?,

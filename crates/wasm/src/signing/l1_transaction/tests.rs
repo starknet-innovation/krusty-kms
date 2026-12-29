@@ -28,7 +28,7 @@ fn body_of(action: Value, metadata: Value) -> Value {
 }
 
 fn one_transfer() -> Value {
-    json!({ "kind": "transfers", "triplet": 0, "transfers": [
+    json!({ "kind": "transfers", "triplet": 0, "token_id": 0, "transfers": [
         { "recipient": a(1), "amount": "1000000000000000000" },
     ] })
 }
@@ -118,7 +118,7 @@ fn sixteen_transfers() -> Value {
     json!({
         "sender": a(0xaa), "nonce": u64::MAX.to_string(),
         "price": u128::MAX.to_string(),
-        "action": { "kind": "transfers", "triplet": 5, "transfers": transfers },
+        "action": { "kind": "transfers", "triplet": 5, "token_id": 0, "transfers": transfers },
         "metadata": null,
     })
 }

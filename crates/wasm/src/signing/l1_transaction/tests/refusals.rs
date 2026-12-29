@@ -77,6 +77,12 @@ fn l1_refuses_unknown_and_missing_fields() {
     uncapped.as_object_mut().unwrap().remove("delayed_fee_cap");
     let error = encode(&body_of(change(0, uncapped), Value::Null)).unwrap_err();
     assert!(error.contains("delayed_fee_cap"), "{error}");
+    // Nor has a transfer's token.
+    let mut tokenless = one();
+    let action = tokenless["action"].as_object_mut().unwrap();
+    action.remove("token_id");
+    let error = encode(&tokenless).unwrap_err();
+    assert!(error.contains("token_id"), "{error}");
     let mut extra = one();
     extra["action"]["policy"] = single_key_policy();
     assert!(encode(&extra).is_err());
@@ -149,6 +155,14 @@ fn l1_refuses_integers_that_are_not_exact_or_canonical() {
             "{triplet}"
         );
     }
+    for token_id in [json!(65536), json!(-1), json!("0"), json!(null)] {
+        assert!(
+            encode(&with("/action/token_id", token_id.clone())).is_err(),
+            "{token_id}"
+        );
+    }
+    let error = encode(&with("/action/token_id", json!(1))).unwrap_err();
+    assert!(error.contains("unknown token ID 1"), "{error}");
     for level in [json!(256), json!(12), json!("9"), json!(9.5)] {
         assert!(encode(&body_of(
             json!({ "kind": "alert", "level": level }),

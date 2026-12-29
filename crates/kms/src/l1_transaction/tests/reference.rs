@@ -96,6 +96,7 @@ fn action(action: &Value) -> L1Action {
     if let Some(transfer) = action.get("transfer") {
         L1Action::Transfers {
             triplet: small(&transfer["triplet_index"]),
+            token_id: L1TokenId::from_number(small(&transfer["token_id"]).into()).unwrap(),
             transfers: list(&transfer["transfers"], |transfer| L1Transfer {
                 recipient: array(&transfer["recipient"]),
                 amount: parsed(&transfer["amount"]),
@@ -136,12 +137,12 @@ fn bodies_encode_hash_and_decode_as_the_reference_says() {
         longest = longest.max(encoding.len());
     }
     // The longest body the format has, a whole policy with metadata.
-    assert_eq!(longest, 1181);
+    assert_eq!(longest, 1183);
 }
 
 #[test]
 fn bodies_the_reference_refuses_do_not_decode() {
-    for vector in vectors(BODIES, "undecodable", 41) {
+    for vector in vectors(BODIES, "undecodable", 51) {
         let decoded = L1TransactionBody::decode(&bytes(&vector["encoding"]));
         let refused = matches!(decoded, Err(KmsError::DeserializationError(_)));
         assert!(refused, "{}: {decoded:?}", vector["why"]);

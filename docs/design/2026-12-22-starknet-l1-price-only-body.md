@@ -5,8 +5,9 @@ Status: built. It changes the format of
 [2026-12-21](2026-12-21-starknet-l1-transaction-body-wasm.md). The
 deprecated types it keeps are gone since
 [2026-12-24](2026-12-24-starknet-l1-slip27-and-fee-cap.md), which also adds a
-field to a policy and hashes the chain's name where this note has the network's
-id.
+field to a policy, a byte of flags and a transfer's token, changes how the
+metadata is written, and hashes the chain's name where this note has the
+network's id.
 
 ## Context
 

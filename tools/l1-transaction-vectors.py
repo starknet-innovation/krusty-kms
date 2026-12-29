@@ -15,6 +15,9 @@ Usage:
 """
 import hashlib, json, struct
 
+# The one token a transfer pays in.
+STRK = 0
+
 def H(tag, data):
     t = tag.encode()
     return hashlib.blake2s(struct.pack('<I', len(t)) + t + data).digest()
@@ -40,16 +43,19 @@ def policy(p):
     return out
 
 def body(b):
-    out = b'\x01' + hexb(b['sender']) + u(b['nonce'], 8)
+    # The version, then a byte of reserved flags.
+    out = b'\x01\x00' + hexb(b['sender']) + u(b['nonce'], 8)
     out += u(b['price'], 16)
     a = b['action']
     if 'transfers' in a:
-        out += b'\x00' + u(a['triplet'], 1) + lst([hexb(r) + u(m, 16) for r, m in a['transfers']])
+        out += b'\x00' + u(a['triplet'], 1) + u(STRK, 2)
+        out += lst([hexb(r) + u(m, 16) for r, m in a['transfers']])
     elif 'policy' in a:
         out += b'\x01' + u(a['triplet'], 1) + policy(a['policy'])
     else:
         out += b'\x02' + u(a['alert'], 1)
-    return out + opt(b.get('metadata'), hexb)
+    metadata = hexb(b.get('metadata', ''))
+    return out + u(len(metadata), 2) + metadata
 
 def tx_hash(chain_id, encoding):
     return H('SNPQ/TX/v0', chain_id.encode().ljust(32, b'\0') + encoding)

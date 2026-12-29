@@ -24,13 +24,14 @@ and `public_key` (`scheme` and `bytes` in Rust; `scheme_tag` is the name the
   "action": {
     "kind": "transfers",
     "triplet": 0,
+    "token_id": 0,
     "transfers": [{ "recipient": "0x01…01", "amount": "1000000000000000000" }]
   },
   "metadata": null
 }
 ```
 
-- **Action.** `kind` says which: `"transfers"` (with `triplet` and
+- **Action.** `kind` says which: `"transfers"` (with `triplet`, `token_id` and
   `transfers`), `"change_policy"` (with `triplet` and `policy`) or `"alert"`
   (with `level`). A tagged union is what TypeScript narrows on.
 - **Policy.** `keys`, `transfer_triplets`, `change_config_triplets`,
@@ -46,8 +47,8 @@ and `public_key` (`scheme` and `bytes` in Rust; `scheme_tag` is the name the
   to pass a request between its page, its service worker and a dapp. A string
   must be the integer's one decimal form: `"07"`, `"+7"` and `"7.0"` are
   refused, so that two strings never name the same body.
-- **Small integers.** A triplet's position, a threshold, a scheme tag and a
-  delay are numbers, exact and in range. A delay is its tag on the wire, 0 to
+- **Small integers.** A triplet's position, a token's ID, a threshold, a scheme
+  tag and a delay are numbers, exact and in range. The one token is 0, STRK. A delay is its tag on the wire, 0 to
   11, and a scheme its tag, 1 to 4, as everywhere else in the WASM API.
 - **Optional fields.** `metadata`, `guardian`, the two thresholds and a key's
   `second` may be absent, `undefined` or `null`. Nothing else reads as absent.

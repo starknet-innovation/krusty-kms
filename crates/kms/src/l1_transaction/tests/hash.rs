@@ -21,7 +21,10 @@ fn the_hash_commits_to_the_chain_and_every_field_of_a_transfer() {
     changed[4].metadata = Some([0; 32]);
     changed[5].metadata = Some([1; 32]);
     for (at, edit) in [(6, 0), (7, 1)] {
-        let L1Action::Transfers { triplet, transfers } = &mut changed[at].action else {
+        let L1Action::Transfers {
+            triplet, transfers, ..
+        } = &mut changed[at].action
+        else {
             unreachable!()
         };
         if edit == 0 {

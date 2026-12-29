@@ -69,7 +69,7 @@ pub use l1_account::{
 };
 pub use l1_transaction::{
     L1AccountPolicy, L1Action, L1ChainId, L1Delay, L1LogicalKey, L1PublicKey, L1SignedTransaction,
-    L1TransactionBody, L1Transfer, L1Triplet, L1_DEFAULT_DELAYED_FEE_CAP,
+    L1TokenId, L1TransactionBody, L1Transfer, L1Triplet, L1_DEFAULT_DELAYED_FEE_CAP,
     L1_MAX_GUARDIAN_SIGNATURES, L1_MAX_LOGICAL_KEYS, L1_MAX_TRANSFERS, L1_MAX_TRIPLETS,
     L1_MAX_WATCHERS,
 };

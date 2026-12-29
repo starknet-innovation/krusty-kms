@@ -14,8 +14,8 @@
 //!   decimal strings, since a `u64` or a `u128` does not fit a JS number. A
 //!   string is the integer's one decimal form: digits only, no sign, no
 //!   leading zero.
-//! - A triplet's position, a threshold, a scheme tag and a delay are
-//!   numbers, exact and in range. A delay is its tag on the wire, `0` (none)
+//! - A triplet's position, a token's ID, a threshold, a scheme tag and a delay
+//!   are numbers, exact and in range. The one token is `0`, STRK. A delay is its tag on the wire, `0` (none)
 //!   to `11` (eight weeks).
 //! - An optional field is absent, `undefined` or `null`. Nothing else reads
 //!   as absent: the object is read property by property and not through
@@ -36,7 +36,7 @@ mod tests;
 
 use super::l1_account::{from_text, to_text};
 use krusty_kms::{
-    L1AccountPolicy, L1Action, L1ChainId, L1Delay, L1LogicalKey, L1PublicKey, L1Scheme,
+    L1AccountPolicy, L1Action, L1ChainId, L1Delay, L1LogicalKey, L1PublicKey, L1Scheme, L1TokenId,
     L1TransactionBody, L1Transfer, L1Triplet,
 };
 use serde::{Deserialize, Serialize};
@@ -60,7 +60,7 @@ export interface L1AccountPolicy {
 }
 export interface L1Transfer { recipient: string; amount: string }
 export type L1Action =
-  | { kind: "transfers"; triplet: number; transfers: L1Transfer[] }
+  | { kind: "transfers"; triplet: number; token_id: number; transfers: L1Transfer[] }
   | { kind: "change_policy"; triplet: number; policy: L1AccountPolicy }
   | { kind: "alert"; level: number };
 export interface L1TransactionBody {
@@ -123,6 +123,7 @@ struct Transfer {
 enum Action {
     Transfers {
         triplet: u8,
+        token_id: u16,
         transfers: Vec<Transfer>,
     },
     ChangePolicy {
@@ -226,8 +227,14 @@ fn action_in(action: &Action) -> Result<L1Action, String> {
         })
     };
     Ok(match action {
-        Action::Transfers { triplet, transfers } => L1Action::Transfers {
+        Action::Transfers {
+            triplet,
+            token_id,
+            transfers,
+        } => L1Action::Transfers {
             triplet: *triplet,
+            token_id: L1TokenId::from_number(*token_id)
+                .ok_or_else(|| format!("unknown token ID {token_id}"))?,
             transfers: transfers
                 .iter()
                 .map(transfer)
