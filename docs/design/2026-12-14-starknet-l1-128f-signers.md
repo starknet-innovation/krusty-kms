@@ -7,6 +7,9 @@ both of which have landed:
    scheme (tag 3).
 2. `l1_account`'s SLH-DSA-SHA2-128f scheme (tag 4), held to NIST's vectors.
 
+The labels under "Keys" are those of Krusty 4.3.0.
+[2026-12-24](2026-12-24-starknet-l1-slip27-and-fee-cap.md) replaces them.
+
 It extends [2026-12-09](2026-12-09-starknet-l1-signers.md), which holds the
 key derivation, the address, the signed message and the interface. None of
 those change.

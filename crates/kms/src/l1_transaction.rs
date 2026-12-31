@@ -11,13 +11,14 @@
 //!
 //! Integers are fixed-width little-endian, a list is a one-byte count then
 //! its items, an optional field is one byte (0 absent, 1 present) then the
-//! value, and nothing is padded:
+//! value, and nothing is padded. The metadata alone is preceded by its length:
 //!
 //! ```text
-//! body    = version (1 byte, 1) || sender (32) || nonce (u64)
-//!        || price (u128) || action
-//!        || metadata (0 | 1 || 32 bytes)
-//! action  = 0 || triplet (1 byte) || count || count * (recipient (32) || amount (u128))
+//! body    = version (1 byte, 1) || flags (1 byte, 0) || sender (32)
+//!        || nonce (u64) || price (u128) || action
+//!        || metadata length (u16, 0 or 32) || metadata
+//! action  = 0 || triplet (1 byte) || token ID (u16, 0)
+//!             || count || count * (recipient (32) || amount (u128))
 //!         | 1 || triplet (1 byte) || policy
 //!         | 2 || alert level (a delay)
 //! policy  = count || count * key
@@ -27,17 +28,21 @@
 //!        || count || count * watcher address (32)
 //!        || threshold as guardian (0 | 1 || 1 byte)
 //!        || threshold as watcher (0 | 1 || 1 byte)
+//!        || delayed fee cap (u128)
 //! key     = 1 || public key | 2 || public key || public key
 //! public key  = scheme tag (1 byte, 1 to 4) || 32 bytes
 //! triplet row = guardian required (0 | 1) || owner threshold (1 byte) || delay
 //! delay   = 1 byte, 0 to 11
-//! tx_hash = BLAKE2s-256(u32le(10) || "SNPQ/TX/v0" || network (u64) || body)
+//! tx_hash = BLAKE2s-256(u32le(10) || "SNPQ/TX/v0" || chain ID (32) || body)
 //! ```
 //!
-//! The network's id is not in the body. It is in the hash, so a signature
-//! for one network is not valid on another, but the body's bytes do not say
-//! which network they are for: the caller gives it to
-//! [`L1TransactionBody::tx_hash`].
+//! The flags are reserved, and a node refuses any that is set. They are not a
+//! field of [`L1TransactionBody`], as there is nothing to choose.
+//!
+//! The chain ID is a name padded with zeros ([`L1ChainId`]). It is in the
+//! hash and not in the body, so a signature for one chain is not valid on
+//! another, but the body's bytes do not say which chain they are for: the
+//! caller gives it to [`L1TransactionBody::tx_hash`].
 //!
 //! # What is checked
 //!
@@ -55,9 +60,8 @@
 //! Decoding takes untrusted bytes: no input makes it panic, a count is held
 //! to its cap before anything is allocated, and trailing bytes are an error.
 //!
-//! A node also refuses a policy with a key none of whose schemes the network
-//! has enabled, and a price outside the bounds the network sets (an alert
-//! has no upper bound). Those need the network's parameters, which this
+//! A node also refuses a price outside the bounds the network sets (an alert
+//! has no upper bound). That needs the network's parameters, which this
 //! module does not have.
 //!
 //! Everything that reads the state is the network's to judge: the nonce, the
@@ -70,38 +74,30 @@
 //! the sender's then the guardian's. Its documentation gives the layout
 //! and the rules.
 //!
-//! # The format of 4.3.0
-//!
-//! Krusty 4.3.0 released this body with a `priority` after the price, which
-//! the network has since dropped. Its types, `L1ActionBody` and
-//! `L1Transaction`, still read and write that format and are deprecated: a
-//! node reads the format above and not theirs. Both formats have the same
-//! version byte and hash tag, so nothing in the bytes tells them apart.
-//!
 //! # Provisional
 //!
 //! The format tracks the network's reference implementation, the
 //! `starknet-pq-ledger-core` crate, which is not released. The version byte
-//! is still 1. The hash tag is `SNPQ/TX/v0`. If the format changes again, so does this
-//! module.
+//! is still 1. The hash tag is `SNPQ/TX/v0`. If the format changes again, so
+//! does this module.
 
+mod chain_id;
 mod codec;
 mod policy;
 mod signed;
+mod transfer;
 mod triplet;
-mod with_priority;
 
 #[cfg(test)]
 mod tests;
 
-use ::blake2::{Blake2s256, Digest};
-use codec::{malformed, over_cap, write_list, write_option, Reader};
+pub use chain_id::L1ChainId;
+use codec::{malformed, Reader};
 use krusty_kms_common::{KmsError, Result};
 pub use policy::{L1AccountPolicy, L1LogicalKey, L1PublicKey};
 pub use signed::L1SignedTransaction;
+pub use transfer::{L1TokenId, L1Transfer};
 pub use triplet::{L1Delay, L1Triplet};
-#[allow(deprecated)]
-pub use with_priority::{L1ActionBody, L1Transaction};
 
 /// Bytes of an address and a transaction hash.
 pub(crate) const L1_HASH_BYTES: usize = 32;
@@ -117,24 +113,23 @@ pub const L1_MAX_GUARDIAN_SIGNATURES: usize = 6;
 pub const L1_MAX_TRIPLETS: usize = 6;
 /// Most watchers in a policy.
 pub const L1_MAX_WATCHERS: usize = 6;
+/// The [`delayed_fee_cap`](L1AccountPolicy::delayed_fee_cap) the network's
+/// reference implementation gives a policy whose owner chose none: 10,000
+/// STRK, in base units.
+pub const L1_DEFAULT_DELAYED_FEE_CAP: u128 = 10_000 * 10u128.pow(18);
 
 /// The version of the format, a body's first byte.
 const VERSION: u8 = 1;
+/// The flags after the version, all reserved.
+const FLAGS: u8 = 0;
+/// Bytes of a body's metadata, when it has any.
+const METADATA_BYTES: u16 = 32;
 /// Domain tag of a body's hash, framed by its length as the network's hash
 /// does.
 const TX_HASH_TAG: &[u8; 10] = b"SNPQ/TX/v0";
 const ACTION_TRANSFERS: u8 = 0;
 const ACTION_CHANGE_POLICY: u8 = 1;
 const ACTION_ALERT: u8 = 2;
-
-/// One transfer of a transaction.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct L1Transfer {
-    /// The address that is paid.
-    pub recipient: [u8; 32],
-    /// The amount in base units, above zero.
-    pub amount: u128,
-}
 
 /// What a transaction does when it executes.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -146,6 +141,9 @@ pub enum L1Action {
         /// the one the signers meet. It is signed, so the signatures cannot
         /// be counted against another.
         triplet: u8,
+        /// The token that every recipient is paid in. It is signed too, also
+        /// when there is no recipient.
+        token_id: L1TokenId,
         /// At most [`L1_MAX_TRANSFERS`], and possibly none, by strictly
         /// increasing recipient, none of them the sender.
         transfers: Vec<L1Transfer>,
@@ -188,32 +186,12 @@ fn triplet_out_of_range(triplet: u8) -> Option<String> {
         .then(|| format!("triplet {triplet}, at or above the {L1_MAX_TRIPLETS} a policy holds"))
 }
 
-/// The first rule the transfers of `sender` break.
-fn transfers_broken_rule(sender: &[u8; 32], transfers: &[L1Transfer]) -> Option<String> {
-    if let Some(rule) = over_cap(transfers.len(), "transfers", L1_MAX_TRANSFERS) {
-        return Some(rule);
-    }
-    if transfers.iter().any(|transfer| transfer.amount == 0) {
-        return Some("a transfer of no amount".into());
-    }
-    if transfers
-        .iter()
-        .any(|transfer| transfer.recipient == *sender)
-    {
-        return Some("a transfer to the sender".into());
-    }
-    transfers
-        .windows(2)
-        .any(|pair| pair[0].recipient >= pair[1].recipient)
-        .then(|| "recipients that do not strictly increase".into())
-}
-
 /// The first rule that `action`, sent by `sender`, breaks.
 fn action_broken_rule(sender: &[u8; 32], action: &L1Action) -> Option<String> {
     match action {
-        L1Action::Transfers { triplet, transfers } => {
-            triplet_out_of_range(*triplet).or_else(|| transfers_broken_rule(sender, transfers))
-        }
+        L1Action::Transfers {
+            triplet, transfers, ..
+        } => triplet_out_of_range(*triplet).or_else(|| transfer::broken_rule(sender, transfers)),
         L1Action::ChangePolicy { triplet, policy } => {
             triplet_out_of_range(*triplet).or_else(|| policy.broken_rule(sender))
         }
@@ -232,63 +210,6 @@ fn unbroken(rule: Option<String>) -> Result<()> {
     }
 }
 
-/// The encoding of a body with these fields, whatever rule it breaks.
-/// `prices` is the price alone, or in the format of 4.3.0 the price and the
-/// priority. A list longer than 255 items would not be written whole.
-fn write_body(
-    sender: &[u8; 32],
-    nonce: u64,
-    prices: &[u128],
-    action: &L1Action,
-    metadata: Option<&[u8; 32]>,
-) -> Vec<u8> {
-    let mut out = Vec::with_capacity(128);
-    out.push(VERSION);
-    out.extend_from_slice(sender);
-    out.extend_from_slice(&nonce.to_le_bytes());
-    for price in prices {
-        out.extend_from_slice(&price.to_le_bytes());
-    }
-    match action {
-        L1Action::Transfers { triplet, transfers } => {
-            out.extend_from_slice(&[ACTION_TRANSFERS, *triplet]);
-            write_list(&mut out, transfers, |out, transfer| {
-                out.extend_from_slice(&transfer.recipient);
-                out.extend_from_slice(&transfer.amount.to_le_bytes());
-            });
-        }
-        L1Action::ChangePolicy { triplet, policy } => {
-            out.extend_from_slice(&[ACTION_CHANGE_POLICY, *triplet]);
-            policy.write(&mut out);
-        }
-        L1Action::Alert(level) => out.extend_from_slice(&[ACTION_ALERT, level.tag()]),
-    }
-    write_option(&mut out, metadata, |out, metadata| {
-        out.extend_from_slice(metadata);
-    });
-    out
-}
-
-/// Reads the version byte, which must be [`VERSION`].
-fn read_version(reader: &mut Reader<'_>) -> Result<()> {
-    match reader.u8()? {
-        VERSION => Ok(()),
-        version => Err(malformed(format!("version {version}, not {VERSION}"))),
-    }
-}
-
-/// The hash, on the network with the id `network`, of the body with that
-/// encoding.
-fn hash_of_encoding(network: u64, encoding: &[u8]) -> [u8; 32] {
-    Blake2s256::new()
-        .chain_update((TX_HASH_TAG.len() as u32).to_le_bytes())
-        .chain_update(TX_HASH_TAG)
-        .chain_update(network.to_le_bytes())
-        .chain_update(encoding)
-        .finalize()
-        .into()
-}
-
 impl L1TransactionBody {
     /// The first rule of the module documentation that the body breaks.
     fn broken_rule(&self) -> Option<String> {
@@ -304,7 +225,7 @@ impl L1TransactionBody {
         unbroken(self.broken_rule())
     }
 
-    /// The body's canonical encoding. The network's id is not part of it.
+    /// The body's canonical encoding. The chain ID is not part of it.
     ///
     /// # Errors
     ///
@@ -317,17 +238,39 @@ impl L1TransactionBody {
     /// The encoding, whatever rule the body breaks. A list longer than 255
     /// items would not be written whole: [`Self::encode`] checks first.
     fn write(&self) -> Vec<u8> {
-        write_body(
-            &self.sender,
-            self.nonce,
-            &[self.price],
-            &self.action,
-            self.metadata.as_ref(),
-        )
+        let mut out = Vec::with_capacity(128);
+        out.extend_from_slice(&[VERSION, FLAGS]);
+        out.extend_from_slice(&self.sender);
+        out.extend_from_slice(&self.nonce.to_le_bytes());
+        out.extend_from_slice(&self.price.to_le_bytes());
+        match &self.action {
+            L1Action::Transfers {
+                triplet,
+                token_id,
+                transfers,
+            } => {
+                out.extend_from_slice(&[ACTION_TRANSFERS, *triplet]);
+                out.extend_from_slice(&token_id.number().to_le_bytes());
+                transfer::write(&mut out, transfers);
+            }
+            L1Action::ChangePolicy { triplet, policy } => {
+                out.extend_from_slice(&[ACTION_CHANGE_POLICY, *triplet]);
+                policy.write(&mut out);
+            }
+            L1Action::Alert(level) => out.extend_from_slice(&[ACTION_ALERT, level.tag()]),
+        }
+        match &self.metadata {
+            None => out.extend_from_slice(&0u16.to_le_bytes()),
+            Some(metadata) => {
+                out.extend_from_slice(&METADATA_BYTES.to_le_bytes());
+                out.extend_from_slice(metadata);
+            }
+        }
+        out
     }
 
     /// The body that `bytes` encode: all of them, in canonical form. Takes
-    /// untrusted bytes. The bytes do not say which network the body is for.
+    /// untrusted bytes. The bytes do not say which chain the body is for.
     ///
     /// # Errors
     ///
@@ -344,13 +287,24 @@ impl L1TransactionBody {
 
     /// The body at the reader, held to the rules.
     fn read(reader: &mut Reader<'_>) -> Result<Self> {
-        read_version(reader)?;
+        match reader.u8()? {
+            VERSION => {}
+            version => return Err(malformed(format!("version {version}, not {VERSION}"))),
+        }
+        match reader.u8()? {
+            FLAGS => {}
+            flags => return Err(malformed(format!("flags {flags}, all of them reserved"))),
+        }
         let body = Self {
             sender: reader.array()?,
             nonce: reader.u64()?,
             price: reader.u128()?,
             action: read_action(reader)?,
-            metadata: reader.option("metadata", Reader::array)?,
+            metadata: match reader.u16()? {
+                0 => None,
+                METADATA_BYTES => Some(reader.array()?),
+                length => return Err(malformed(format!("metadata of {length} bytes"))),
+            },
         };
         match body.broken_rule() {
             None => Ok(body),
@@ -358,18 +312,18 @@ impl L1TransactionBody {
         }
     }
 
-    /// The transaction's hash on the network with the id `network`: what its
-    /// signers sign, and what that network knows it by. It covers the
-    /// network's id and the whole body, and no signature.
+    /// The transaction's hash on the chain `chain_id`: what its signers sign,
+    /// and what that chain knows it by. It covers the chain ID and the whole
+    /// body, and no signature.
     ///
-    /// The same body has another hash on another network, so a wallet must
-    /// pass the id of the network it sends to.
+    /// The same body has another hash on another chain, so a wallet must pass
+    /// the ID of the chain it sends to.
     ///
     /// # Errors
     ///
     /// As [`Self::check`].
-    pub fn tx_hash(&self, network: u64) -> Result<[u8; 32]> {
-        Ok(hash_of_encoding(network, &self.encode()?))
+    pub fn tx_hash(&self, chain_id: L1ChainId) -> Result<[u8; 32]> {
+        Ok(chain_id.hash_of_encoding(&self.encode()?))
     }
 }
 
@@ -377,12 +331,8 @@ fn read_action(reader: &mut Reader<'_>) -> Result<L1Action> {
     Ok(match reader.u8()? {
         ACTION_TRANSFERS => L1Action::Transfers {
             triplet: reader.u8()?,
-            transfers: reader.list("transfers", L1_MAX_TRANSFERS, |reader| {
-                Ok(L1Transfer {
-                    recipient: reader.array()?,
-                    amount: reader.u128()?,
-                })
-            })?,
+            token_id: L1TokenId::read(reader)?,
+            transfers: transfer::read(reader)?,
         },
         ACTION_CHANGE_POLICY => L1Action::ChangePolicy {
             triplet: reader.u8()?,

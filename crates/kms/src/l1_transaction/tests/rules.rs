@@ -11,6 +11,7 @@ fn transfers(triplet: u8, amounts: &[u128]) -> L1TransactionBody {
     };
     body(L1Action::Transfers {
         triplet,
+        token_id: L1TokenId::Strk,
         transfers: amounts.iter().enumerate().map(transfer).collect(),
     })
 }
@@ -23,6 +24,7 @@ fn paying(recipients: &[u8]) -> L1TransactionBody {
     };
     body(L1Action::Transfers {
         triplet: 0,
+        token_id: L1TokenId::Strk,
         transfers: recipients.iter().map(transfer).collect(),
     })
 }
@@ -40,6 +42,7 @@ fn policy() -> L1AccountPolicy {
         watchers: vec![address(0x10), address(0x11)],
         threshold_as_guardian: Some(2),
         threshold_as_watcher: Some(1),
+        delayed_fee_cap: 1,
     }
 }
 
@@ -147,6 +150,26 @@ fn broken_triplets_and_roles() -> Vec<(L1TransactionBody, &'static str)> {
     ]
 }
 
+/// A transfer can wait by its triplet alone, or by a watcher alone.
+fn broken_fee_caps() -> Vec<(L1TransactionBody, &'static str)> {
+    vec![
+        (
+            edited(|p| {
+                p.watchers.clear();
+                p.delayed_fee_cap = 0;
+            }),
+            "fee cap of zero",
+        ),
+        (
+            edited(|p| {
+                p.transfer_triplets.pop();
+                p.delayed_fee_cap = 0;
+            }),
+            "fee cap of zero",
+        ),
+    ]
+}
+
 #[test]
 fn bodies_that_break_a_rule_neither_encode_nor_decode() {
     let mut rules = vec![
@@ -165,12 +188,16 @@ fn bodies_that_break_a_rule_neither_encode_nor_decode() {
     }
     rules.extend(broken_keys());
     rules.extend(broken_triplets_and_roles());
+    rules.extend(broken_fee_caps());
     for (body, why) in rules {
         let error = body.check().unwrap_err();
         assert!(matches!(error, KmsError::SerializationError(_)), "{why}");
         assert!(error.to_string().contains(why), "{error}");
         assert_eq!(body.encode().unwrap_err().to_string(), error.to_string());
-        assert_eq!(body.tx_hash(1).unwrap_err().to_string(), error.to_string());
+        assert_eq!(
+            body.tx_hash(L1ChainId::DEVNET).unwrap_err().to_string(),
+            error.to_string()
+        );
 
         let error = L1TransactionBody::decode(&body.write()).unwrap_err();
         assert!(
@@ -202,7 +229,7 @@ fn lists_past_a_one_byte_count_do_not_encode() {
         ),
     ];
     for (body, why) in long {
-        let error = body.tx_hash(1).unwrap_err().to_string();
+        let error = body.tx_hash(L1ChainId::DEVNET).unwrap_err().to_string();
         assert!(error.contains(why), "{error}");
     }
 }
@@ -221,6 +248,7 @@ fn bodies_at_the_edge_of_a_rule_encode() {
         paying(&[0xa9, 0xab]),
         body(L1Action::Transfers {
             triplet: 0,
+            token_id: L1TokenId::Strk,
             transfers: [[1, 0xff], [2, 0]]
                 .map(|[first, rest]| {
                     let mut recipient = address(rest);
@@ -234,6 +262,7 @@ fn bodies_at_the_edge_of_a_rule_encode() {
         }),
         body(L1Action::Transfers {
             triplet: 0,
+            token_id: L1TokenId::Strk,
             transfers: [[0xaa, 0], [0xaa, 1]]
                 .map(|[first, last]| {
                     let mut recipient = address(first);
@@ -255,6 +284,12 @@ fn bodies_at_the_edge_of_a_rule_encode() {
         edited(|p| p.watchers = vec![address(0x20), address(0xaa)]),
         // The same bytes under another scheme are another public key.
         edited(|p| p.keys[1].second = Some(public_key(3, 5))),
+        // No fee cap, when only a policy change can wait.
+        edited(|p| {
+            p.transfer_triplets.pop();
+            p.watchers.clear();
+            p.delayed_fee_cap = 0;
+        }),
         // No guardian, when no triplet asks for one.
         edited(|p| {
             p.guardian = None;

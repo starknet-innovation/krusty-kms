@@ -31,9 +31,9 @@ public final class L1Smoke {
     public static void main(String[] args) {
         HexFormat hex = HexFormat.of();
         byte[] expectedKey =
-            hex.parseHex("2e0fd44e977ac9c842538370e3f546957bc418d8c0f8ce6a28e46f0828cfeb0b");
+            hex.parseHex("37c79b8875d14395c586d2ab5f20a1a1ab01c671077946a993f5f53f5599682f");
         byte[] expectedAddress =
-            hex.parseHex("ab6f456fbb5bc4fbdd01eb755f32d9dabd1fefe3c01b919232549730fceb52f8");
+            hex.parseHex("ca86e4176008a134de1adfe2fc42c7c1857067cd465d5a15511d6d807d5da8a9");
         byte[] hash =
             hex.parseHex("030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc");
         L1Scheme scheme = L1Scheme.SLH_BLAKE2S_128F;
