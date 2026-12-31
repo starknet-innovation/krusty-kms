@@ -88,16 +88,16 @@
     "slip21_path": [
       "Starknet L1 account",
       "0",
-      "SLH-BLAKE2s-128s"
+      "Starknet-SLH-BLAKE2s-128s"
     ],
     "slip21_leaf_keys": {
-      "SK.seed": "0xf4b1701d95ff79b52ed75ddfd06cd3bfef5fcf28c285960223f7549564eb15f0",
-      "SK.prf": "0xa2a917b5bf0b02be30841c87a73f3e508e379edf3ea8b3aa2bd5b5b14d01698d",
-      "PK.seed": "0x1231573ae86453cc7d32e5fc596a794e3ec735487dab281e2014f80b5cb1b001"
+      "SK.seed": "0x34f80a4d7dca06ee4359c582e58090cfd23e06074d35daef6dd5859af333ce6c",
+      "SK.prf": "0x425802888b4a905826b4259ad613a7b2d9a98eb1514d19e20af2696650090873",
+      "PK.seed": "0x5d225f361938f93c26f7209a767a69df0f725c68b683dcbd9ae2e2ae87a16887"
     },
-    "keygen_seed": "0xf4b1701d95ff79b52ed75ddfd06cd3bfa2a917b5bf0b02be30841c87a73f3e501231573ae86453cc7d32e5fc596a794e",
-    "public_key": "0x1231573ae86453cc7d32e5fc596a794e5ec224d1397aac0adae2b70ecacb6a73",
-    "address": "0x2e9a4d23fceca6445098065edf80aed2050836f4bcbca6644f508e514fb8c31d"
+    "keygen_seed": "0x34f80a4d7dca06ee4359c582e58090cf425802888b4a905826b4259ad613a7b25d225f361938f93c26f7209a767a69df",
+    "public_key": "0x5d225f361938f93c26f7209a767a69dfbd78e47b59400b4b69f0f9c78d690d92",
+    "address": "0xd29e4031769269ba121f98da193b32b915961a68c027cff32c47af3ebef470a6"
   },
   {
     "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
@@ -108,16 +108,16 @@
     "slip21_path": [
       "Starknet L1 account",
       "1",
-      "SLH-BLAKE2s-128s"
+      "Starknet-SLH-BLAKE2s-128s"
     ],
     "slip21_leaf_keys": {
-      "SK.seed": "0xff17f4f6406edfcfa4cd3d2d8728296ef3be0e866b55e39dce0d8dc9928670ba",
-      "SK.prf": "0xd7c61bcf212946e9dfbf38526fb4e92466799c501347ba8b60cff069caf713cb",
-      "PK.seed": "0xc2f92e7316f9195ef514d7f644687e9cfb5ccb9dc2fb8365ac95de29e61c3890"
+      "SK.seed": "0x502a71c60e25b7a1c5124763fe2d36eefd71e4fe10ea661e88896bf45f51cf65",
+      "SK.prf": "0x48b5747c243e9ae649017db7a3668649032cec8c9922df1234e6a05db898883a",
+      "PK.seed": "0x0c8f0782cb201138bff5e985cfddfc462befd604884944cbfb938ce0c30fecb8"
     },
-    "keygen_seed": "0xff17f4f6406edfcfa4cd3d2d8728296ed7c61bcf212946e9dfbf38526fb4e924c2f92e7316f9195ef514d7f644687e9c",
-    "public_key": "0xc2f92e7316f9195ef514d7f644687e9c9960b03ac4c00ebc7e74c913c88cf258",
-    "address": "0x5f932820d8b8b16c8447ba0f32977b530052aeeab13a2b1e9c797f6c8df2a1c3"
+    "keygen_seed": "0x502a71c60e25b7a1c5124763fe2d36ee48b5747c243e9ae649017db7a36686490c8f0782cb201138bff5e985cfddfc46",
+    "public_key": "0x0c8f0782cb201138bff5e985cfddfc46f15e174598e9f8b5b6e111cd356b2754",
+    "address": "0xe853b6b19ad699d613e7046ab921f9fa54c30aae8a36dd80e97752c127ccc733"
   },
   {
     "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
@@ -128,16 +128,16 @@
     "slip21_path": [
       "Starknet L1 account",
       "0",
-      "SLH-BLAKE2s-128s"
+      "Starknet-SLH-BLAKE2s-128s"
     ],
     "slip21_leaf_keys": {
-      "SK.seed": "0xed3c7ab1b7a14286b798d71c36be62f839646d58ff7b78aac6b884e8fe75d647",
-      "SK.prf": "0x0f9d7ab5ef0439428b930196cf43c8b2ea338f1ffdc0835e1b656f6ddf4d09f2",
-      "PK.seed": "0x79f74fd169d73f44526def6a221896d67701128d93a81fb5f727c0f93126401d"
+      "SK.seed": "0x7569c8b3e716575ca022e4950e5566075f6aeb6eecaeedfa71d16a45dadc90cf",
+      "SK.prf": "0xb0d773b847e9e964942f01d5692b569ffd0d4a9ef59fe6f68b0779977d37a355",
+      "PK.seed": "0x795a260342abcc0a6aa51cc60e42f5088ebe5b1ff6277939f7419431e8ecc627"
     },
-    "keygen_seed": "0xed3c7ab1b7a14286b798d71c36be62f80f9d7ab5ef0439428b930196cf43c8b279f74fd169d73f44526def6a221896d6",
-    "public_key": "0x79f74fd169d73f44526def6a221896d63f34a4f990e80d845756163667885c30",
-    "address": "0xa5743c5a00c301fe5cd8ab4a67acf0001298f0488121b65cc6864ff6f4ab4cc8"
+    "keygen_seed": "0x7569c8b3e716575ca022e4950e556607b0d773b847e9e964942f01d5692b569f795a260342abcc0a6aa51cc60e42f508",
+    "public_key": "0x795a260342abcc0a6aa51cc60e42f5084cfb768c5c26bca3414d1f2bacfda838",
+    "address": "0x04968622826f4592db2d4ddc02ee7ef2c22127d38ca8f5c21eca1beebfc921ab"
   },
   {
     "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
@@ -148,16 +148,16 @@
     "slip21_path": [
       "Starknet L1 account",
       "2147483647",
-      "SLH-BLAKE2s-128s"
+      "Starknet-SLH-BLAKE2s-128s"
     ],
     "slip21_leaf_keys": {
-      "SK.seed": "0x6798804f06f0e5da581f79dc6c99ab1d843679cf77e1d5df5354b6a5381eb8b0",
-      "SK.prf": "0xb916dd4818a2d0953ec230c37adbccb9f265ea8fad9061f601bc2f6bc94c1b49",
-      "PK.seed": "0x77f12795560a09bab37ed2fb1481b1aad8fb6645482fccfd18e78473d407623f"
+      "SK.seed": "0xcbb5e7dacaf23af63ddf82e30c3c61308295f0db1c333c01e1c647a5762b5a10",
+      "SK.prf": "0xdd92e653780e80e9de67cc90a7491b9225789f6bc4527ed33d797c6e6a2f2b6c",
+      "PK.seed": "0x0d5b09f1328a661c15b1f1d6d41b71309a831f7256fdf1e1d581c4099a77d638"
     },
-    "keygen_seed": "0x6798804f06f0e5da581f79dc6c99ab1db916dd4818a2d0953ec230c37adbccb977f12795560a09bab37ed2fb1481b1aa",
-    "public_key": "0x77f12795560a09bab37ed2fb1481b1aa9e17ae2dc95fea256553ab8a6860497d",
-    "address": "0xfebe0a8c73ed70db98b38e106038b732e7d0e1b55955225611d7f3643ab8698d"
+    "keygen_seed": "0xcbb5e7dacaf23af63ddf82e30c3c6130dd92e653780e80e9de67cc90a7491b920d5b09f1328a661c15b1f1d6d41b7130",
+    "public_key": "0x0d5b09f1328a661c15b1f1d6d41b71302154df09543f42de345d6758ab28fec0",
+    "address": "0xf84d669ed86e9149822ddaf7c7a226e476bf84af4ebba931759333d659cdc65e"
   },
   {
     "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
@@ -168,16 +168,16 @@
     "slip21_path": [
       "Starknet L1 account",
       "0",
-      "SLH-BLAKE2s-128f"
+      "Starknet-SLH-BLAKE2s-128f"
     ],
     "slip21_leaf_keys": {
-      "SK.seed": "0x0336cfae56c974b3e7d3d62a7d05529c6517e0d43209cbec4870709d6b5c4d42",
-      "SK.prf": "0x3b642982ece92a2ed09709ae96533bc146f3fc2635e8111d415bdedbfbbf5a7b",
-      "PK.seed": "0x3f4eff323c45d547dc7de9202c1bbb881f5fc5fe84fee1722be2a26f759b4e4b"
+      "SK.seed": "0x2bbb162f812478d9ed75b4c682eead5229bc27a3fd4b32c1bd409c2416a36849",
+      "SK.prf": "0x32bbaa4ce03c5df5ad8b618b5263315793613a0a425cc749d7d4255744477537",
+      "PK.seed": "0x3b46e695488ccbedd457353882f22a1b7602f890a1cd959af145288039fe6e7c"
     },
-    "keygen_seed": "0x0336cfae56c974b3e7d3d62a7d05529c3b642982ece92a2ed09709ae96533bc13f4eff323c45d547dc7de9202c1bbb88",
-    "public_key": "0x3f4eff323c45d547dc7de9202c1bbb88d43d9a0cdb99c4b0a25293658f6fe76d",
-    "address": "0x982aab49e81cc0a3c8db62fc289ef927d34089378b88b551a4dfc7f948a9c6af"
+    "keygen_seed": "0x2bbb162f812478d9ed75b4c682eead5232bbaa4ce03c5df5ad8b618b526331573b46e695488ccbedd457353882f22a1b",
+    "public_key": "0x3b46e695488ccbedd457353882f22a1b60d1c5982f7727948ab5dbaf427be574",
+    "address": "0x719ccccdc87d3ccbb0c6b3a1539964b7f273798e705e621e4b824d35b8f5fa60"
   },
   {
     "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
@@ -188,16 +188,16 @@
     "slip21_path": [
       "Starknet L1 account",
       "1",
-      "SLH-BLAKE2s-128f"
+      "Starknet-SLH-BLAKE2s-128f"
     ],
     "slip21_leaf_keys": {
-      "SK.seed": "0x744fe6eb84b2074f3604a6cb91216d2ae7cf2d570f205c307a122cee6f44a50c",
-      "SK.prf": "0xd1db651c2ef07ebb5f4f79eac4c95bdc8879792590226ed612dd1cd1770bb871",
-      "PK.seed": "0x0d991c7e661750c080849393136313b2de6f767b8d351535b0c929c7cfa6f574"
+      "SK.seed": "0xe15a5e725a11726887887bb87ba9a7223434812b2d00c30431968c41f7ff9f1f",
+      "SK.prf": "0x813b101d0cd75be64b2a5a74f6a36b2dd02aa9adb9a0306397c337f64122ce08",
+      "PK.seed": "0x37c79b8875d14395c586d2ab5f20a1a1bef922963ca1c3f7124f61b390ef2acf"
     },
-    "keygen_seed": "0x744fe6eb84b2074f3604a6cb91216d2ad1db651c2ef07ebb5f4f79eac4c95bdc0d991c7e661750c080849393136313b2",
-    "public_key": "0x0d991c7e661750c080849393136313b2e7581a868e894845d485bbda3a303183",
-    "address": "0x94724113beed81fa2c4c0b5ff26f878f28227a7868765f75140b277ce22fcdfa"
+    "keygen_seed": "0xe15a5e725a11726887887bb87ba9a722813b101d0cd75be64b2a5a74f6a36b2d37c79b8875d14395c586d2ab5f20a1a1",
+    "public_key": "0x37c79b8875d14395c586d2ab5f20a1a1ab01c671077946a993f5f53f5599682f",
+    "address": "0xca86e4176008a134de1adfe2fc42c7c1857067cd465d5a15511d6d807d5da8a9"
   },
   {
     "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
@@ -208,16 +208,16 @@
     "slip21_path": [
       "Starknet L1 account",
       "0",
-      "SLH-BLAKE2s-128f"
+      "Starknet-SLH-BLAKE2s-128f"
     ],
     "slip21_leaf_keys": {
-      "SK.seed": "0x5e8eb8e5326ced2410c23c3b926bf23abb51a1f5c9387089ae33311a0eb5c983",
-      "SK.prf": "0xac06d69c45de89e09f3c94665ffd4bd5834047a852908e90f0482132cf2b4fda",
-      "PK.seed": "0xe0997e129ee2290fd03cec703c5a397e4be02337c65c9c8af632b1d5a86dba05"
+      "SK.seed": "0x77f7e6b2dbc48e20a9cb6d9030cb39b60eb380af6e4c324a324b34fb74ebce77",
+      "SK.prf": "0xbf5ff0af33f37b5a1e9163634b097caaa7e06851cd87fcfd336e21bdf7ba547f",
+      "PK.seed": "0x96ac68848c5f003915dd487ba12eb04df31208d535e71f1a192b4fd85a879ffd"
     },
-    "keygen_seed": "0x5e8eb8e5326ced2410c23c3b926bf23aac06d69c45de89e09f3c94665ffd4bd5e0997e129ee2290fd03cec703c5a397e",
-    "public_key": "0xe0997e129ee2290fd03cec703c5a397e4ef08070b59c42df640dd9786cbc9400",
-    "address": "0x5d364a1bf655c4aae1689355906ea98a4f2d3c5f540cdba36966fbf2a06b9c6c"
+    "keygen_seed": "0x77f7e6b2dbc48e20a9cb6d9030cb39b6bf5ff0af33f37b5a1e9163634b097caa96ac68848c5f003915dd487ba12eb04d",
+    "public_key": "0x96ac68848c5f003915dd487ba12eb04db9a41fd8fd279a3fc1e377a12baaf46d",
+    "address": "0x4c2ae50b337f30ec5e574f0d032210047d5ddac7d07eca5f65526c3299388726"
   },
   {
     "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
@@ -228,16 +228,16 @@
     "slip21_path": [
       "Starknet L1 account",
       "2147483647",
-      "SLH-BLAKE2s-128f"
+      "Starknet-SLH-BLAKE2s-128f"
     ],
     "slip21_leaf_keys": {
-      "SK.seed": "0xc89509eb87255e2b67beb10cd0982552ae18620757b378c222911fe9b6835c0e",
-      "SK.prf": "0x10549f3ee5842d79fb55e7cb3a85b80bf8a312b7ccf051b0a1af9343d0f36bb9",
-      "PK.seed": "0xa8ca17cb0d36bd7621de5a991d4136f72106a2d3828618675c265e2b3e9a77b2"
+      "SK.seed": "0x05f879814c489d437df8a1e23c311bbc61a3aa7a0cbe769c9435cd4fd3ca6707",
+      "SK.prf": "0xa412a35386dab4fedad30a692134d65d41cb1300a81f73653d55a1ab8b7842ff",
+      "PK.seed": "0x0ff4d0b022dba36e5be1ede0a10a7f9e8c42b9c79f28082653ccd0292f1b1df2"
     },
-    "keygen_seed": "0xc89509eb87255e2b67beb10cd098255210549f3ee5842d79fb55e7cb3a85b80ba8ca17cb0d36bd7621de5a991d4136f7",
-    "public_key": "0xa8ca17cb0d36bd7621de5a991d4136f7190b998cade0a63f81e6ef1df7c7f3f2",
-    "address": "0xcbfdd2f8b87bff5cc5b4becb8fb9b392e4f323f9512bc4bbaec56dfbc3bd471c"
+    "keygen_seed": "0x05f879814c489d437df8a1e23c311bbca412a35386dab4fedad30a692134d65d0ff4d0b022dba36e5be1ede0a10a7f9e",
+    "public_key": "0x0ff4d0b022dba36e5be1ede0a10a7f9ea5adc5ff5b326bf4c7d97ca9f113b8f5",
+    "address": "0x0d4cce6ba6fa067fb26b865becd8f9d9988d217fbfa76cb8b946b943a80f9e77"
   },
   {
     "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",

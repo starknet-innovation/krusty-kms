@@ -72,10 +72,9 @@ fn tags_round_trip_and_unknown_tags_fail() {
     assert_eq!(named.count(), L1Scheme::ALL.len());
 }
 
-/// A scheme's name is a label of its key derivation paths, so it must not
-/// move.
+/// A scheme's label is part of its key derivation paths, so it must not move.
 #[test]
-fn scheme_names_are_pinned() {
+fn scheme_names_and_derivation_labels_are_pinned() {
     let names = SCHEMES.map(L1Scheme::name);
     assert_eq!(
         names,
@@ -83,6 +82,16 @@ fn scheme_names_are_pinned() {
             "SLH-DSA-SHA2-128s",
             "SLH-BLAKE2s-128s",
             "SLH-BLAKE2s-128f",
+            "SLH-DSA-SHA2-128f"
+        ]
+    );
+    let labels = SCHEMES.map(L1Scheme::derivation_label);
+    assert_eq!(
+        labels,
+        [
+            "SLH-DSA-SHA2-128s",
+            "Starknet-SLH-BLAKE2s-128s",
+            "Starknet-SLH-BLAKE2s-128f",
             "SLH-DSA-SHA2-128f"
         ]
     );

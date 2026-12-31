@@ -48,10 +48,12 @@ All notable changes to the published Rust crates are documented here.
   BIP-39 seed changes, under all four schemes. The network's wallet convention
   moved to the structure of draft SLIP-0027: `SK.seed`, `SK.prf` and `PK.seed`
   are each the first 16 bytes of the SLIP-0021 key at
-  `m / "Starknet L1 account" / <index> / <scheme name> / <input>`. The
-  signatures of the functions do not change, in Rust, WASM, the C ABI, Swift
-  or the JVM. Nothing derives the keys of 4.3.0 any more:
-  `docs/migration-5.0.md` says how to reach an account made with them. See
+  `m / "Starknet L1 account" / <index> / <scheme label> / <input>`. The label
+  is the scheme's name, with `Starknet-` before it for the two BLAKE2s schemes:
+  `L1Scheme::name` does not change. The signatures of the functions do not
+  change, in Rust, WASM, the C ABI, Swift or the JVM. Nothing derives the keys
+  of 4.3.0 any more: `docs/migration-5.0.md` says how to reach an account made
+  with them. See
   `docs/design/2026-12-24-starknet-l1-slip27-and-fee-cap.md`.
 - **Breaking:** `L1AccountPolicy` has a new field, `delayed_fee_cap`, the most
   that an account's waiting transfers may have paid in fees together. It is

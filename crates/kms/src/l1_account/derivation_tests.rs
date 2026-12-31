@@ -80,8 +80,9 @@ fn every_vector_of_the_wallet_convention_is_reproduced() {
             ("PK.seed", pk_seed),
         ];
         for (label, leaf_key) in leaves {
-            let [context, decimal, name] = &vector.slip21_path;
-            let path = [context, decimal, name, label].map(str::as_bytes);
+            let [context, decimal, scheme_label] = &vector.slip21_path;
+            assert_eq!(scheme_label, scheme.derivation_label(), "{case}");
+            let path = [context, decimal, scheme_label, label].map(str::as_bytes);
             assert_eq!(text(&*slip21_key(seed.as_ref(), &path).unwrap()), *leaf_key);
             let derived = input_leaf_key(seed.as_ref(), scheme, index, label.as_bytes()).unwrap();
             assert_eq!(text(&*derived), *leaf_key, "{case} {label}");

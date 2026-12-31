@@ -20,7 +20,7 @@
 //!
 //! ```text
 //! S       = BIP-39 seed of (mnemonic, passphrase)
-//! base    = SLIP-0021 path m / "Starknet L1 account" / decimal(i) / <scheme name>
+//! base    = SLIP-0021 path m / "Starknet L1 account" / decimal(i) / <scheme label>
 //! SK.seed = Key(base / "SK.seed")[0..16]
 //! SK.prf  = Key(base / "SK.prf")[0..16]
 //! PK.seed = Key(base / "PK.seed")[0..16]
@@ -33,10 +33,11 @@
 //! are not label bytes. `Key` is the last 32 bytes of a node, and each input
 //! of the key generation is the first 16 bytes of its own leaf's key, so no
 //! input gives another. The index is in decimal ASCII with no leading zero,
-//! so index 0 is `"0"`. SLIP-0027 does not register the two BLAKE2s scheme
-//! names: using them here extends it.
+//! so index 0 is `"0"`. The scheme label is the name in the table above, with
+//! `Starknet-` before it for BLAKE2s (`"Starknet-SLH-BLAKE2s-128f"`).
+//! SLIP-0027 does not register those two labels: using them here extends it.
 //!
-//! The scheme name is in the path, so no secret is ever used under two hash
+//! The scheme label is in the path, so no secret is ever used under two hash
 //! functions or two parameter sets. No network is in the path: one mnemonic
 //! gives the same keys on every Starknet L1 network. This mapping is a
 //! compatibility contract: changing it for valid inputs is a breaking change.
@@ -152,7 +153,7 @@ fn input_leaf_key(
     let labels = [
         SLIP21_CONTEXT,
         index.as_bytes(),
-        scheme.name().as_bytes(),
+        scheme.derivation_label().as_bytes(),
         input_label,
     ];
     slip21_key(seed, &labels)

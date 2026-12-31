@@ -60,14 +60,26 @@ impl L1Scheme {
         }
     }
 
-    /// The scheme's name. It is also a label of the scheme's key derivation
-    /// paths, so it never changes.
+    /// The scheme's display name, the one the network's reference
+    /// implementation uses. The scheme's label in key derivation paths is
+    /// not always this name.
     pub fn name(self) -> &'static str {
         match self {
             Self::SlhDsaSha2_128s => "SLH-DSA-SHA2-128s",
             Self::SlhBlake2s128s => "SLH-BLAKE2s-128s",
             Self::SlhBlake2s128f => "SLH-BLAKE2s-128f",
             Self::SlhDsaSha2_128f => "SLH-DSA-SHA2-128f",
+        }
+    }
+
+    /// The scheme's label in its SLIP-0021 key derivation paths. The BLAKE2s
+    /// schemes are the network's own, and their labels say so. Another label
+    /// gives other keys, so changing one is a breaking change.
+    pub(super) fn derivation_label(self) -> &'static str {
+        match self {
+            Self::SlhBlake2s128s => "Starknet-SLH-BLAKE2s-128s",
+            Self::SlhBlake2s128f => "Starknet-SLH-BLAKE2s-128f",
+            Self::SlhDsaSha2_128s | Self::SlhDsaSha2_128f => self.name(),
         }
     }
 

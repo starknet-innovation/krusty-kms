@@ -5,7 +5,7 @@ implementation, `starknet-innovation/starknet-pq`, is read at two commits:
 
 - `ddcd499`, its `main` on 28 December 2026, for the transaction format and the
   signature schemes a network takes;
-- `8ea47ee`, the head of its pull request 2, for the key derivation. It was
+- `c536b37`, the head of its pull request 2, for the key derivation. It was
   open when this note was written. This change must not be released before
   that pull request is merged.
 
@@ -18,7 +18,7 @@ transaction hash of [2026-12-22](2026-12-22-starknet-l1-price-only-body.md).
 
 ```text
 S       = BIP-39 seed of (mnemonic, passphrase)
-base    = SLIP-0021 path m / "Starknet L1 account" / decimal(i) / <scheme name>
+base    = SLIP-0021 path m / "Starknet L1 account" / decimal(i) / <scheme label>
 SK.seed = Key(base / "SK.seed")[0..16]
 SK.prf  = Key(base / "SK.prf")[0..16]
 PK.seed = Key(base / "PK.seed")[0..16]
@@ -27,7 +27,17 @@ seed    = SK.seed || SK.prf || PK.seed
 
 `Key` is the last 32 bytes of a SLIP-0021 node. Each of the four labels of a
 path is a level of its own. The index is decimal ASCII with no leading zero,
-from 0 to 2^31 - 1.
+from 0 to 2^31 - 1. The scheme label is not always the scheme's name:
+
+| Tag | Scheme name | Scheme label |
+|---|---|---|
+| 1 | `SLH-DSA-SHA2-128s` | the same |
+| 2 | `SLH-BLAKE2s-128s` | `Starknet-SLH-BLAKE2s-128s` |
+| 3 | `SLH-BLAKE2s-128f` | `Starknet-SLH-BLAKE2s-128f` |
+| 4 | `SLH-DSA-SHA2-128f` | the same |
+
+`L1Scheme::name` keeps the name, which is public and which the network uses.
+The label is private to the derivation.
 
 Before, an account had one label, `"Starknet L1 account:<scheme>:<index>"`,
 and one HMAC-SHA512 expanded its key into the three inputs. The network's
@@ -39,7 +49,10 @@ keys a derivation other wallets can share.
 - **The draft can move.** The convention pins the revision, and a later one
   needs a review there first. Krusty follows the convention, not the draft.
 - **BLAKE2s is an extension.** SLIP-0027 registers neither
-  `SLH-BLAKE2s-128s` nor `SLH-BLAKE2s-128f`.
+  `Starknet-SLH-BLAKE2s-128s` nor `Starknet-SLH-BLAKE2s-128f`. The prefix says
+  that these are the network's variants. An earlier revision of the convention
+  used the bare names, which give other keys. No released version of Krusty
+  used either label in these paths.
 - **A signer needs four levels.** A device that gives an application only the
   key of a child of the master node cannot follow this path, which was why
   4.3.0 used one label. The convention leaves device support to be checked on
@@ -169,7 +182,7 @@ were to go in the next major version.
 - `tools/l1-transaction-vectors.py` writes the same format, and the
   WASM tests replay its output and the account vectors.
 - Outside the repository, a throwaway program linked Krusty and the reference,
-  at `ddcd499` merged with `8ea47ee`:
+  at `c536b37`, which has `ddcd499` merged in:
   - 96 random BIP-39 seeds and indices, 24 under each scheme, gave the same
     keys and addresses, and sixteen authorizations were the same bytes;
   - on about four and a half million mutated bodies the two accepted the same

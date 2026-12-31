@@ -167,7 +167,8 @@ pub fn l1_verify_tx(authorization: &[u8], tx_hash: &[u8; 32]) -> Result<bool>;
 
 `L1Scheme` is `#[non_exhaustive]`: the set of schemes is an open question, and
 a third variant would otherwise be a breaking change. `name` is the display
-name and a part of the derivation label at once, so it never changes.
+name. In 4.3.0 it was also part of the derivation label; since then the label
+is separate, as the note linked at the top says.
 
 WASM: `l1PublicKey`, `l1Address`, `authorizeL1Transaction`,
 `verifyL1Authorization`. Byte strings cross the boundary as `0x` and lowercase

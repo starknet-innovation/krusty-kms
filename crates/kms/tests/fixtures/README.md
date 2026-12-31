@@ -78,7 +78,7 @@ are held to every entry.
 
 | File here | File there | Commit |
 |---|---|---|
-| `l1_wallet_key_derivation_vectors.json` | `wallet_key_derivation_vectors.json` | `8ea47ee`, the head of its pull request 2, not merged when this was written |
+| `l1_wallet_key_derivation_vectors.json` | `wallet_key_derivation_vectors.json` | `c536b37`, the head of its pull request 2, not merged when this was written |
 | `l1_reference_transaction_vectors.json` | `transaction_vectors.json` | `ddcd499` |
 | `l1_reference_signed_transaction_vectors.json` | `signed_transaction_vectors.json` | `ddcd499` |
 
